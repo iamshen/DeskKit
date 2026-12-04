@@ -43,11 +43,11 @@ with tempfile.TemporaryDirectory() as tmp:
                "tabs": [{"tab_id": "files", "target_path": str(desktop), "is_mapped_folder": True}]} for i in (0, 1)]
     fences[1]["icon_size_override"] = 24
     fences[1]["opacity"] = .6
-    fences[1]["theme_override"] = {"mode": "dark"}
+    fences[1]["theme_override"] = {"mode": "dark", "preset": "indigo"}
     layout = profile / "layout.json"
     layout.write_text(json.dumps({"version": 2, "theme": {"global_opacity": 1, "future": 7, "mode": "light"}, "displays": [
         {"device_id": "fixture", "resolution": {"width": 1920, "height": 1080}, "fences": fences}]}), encoding="utf8")
-    def change(proc, tray, value, button, mode=None, size=None):
+    def change(proc, tray, value, button, mode=None, size=None, palette=None):
         assert rules.post(tray, 0x111, 12, 0)
         dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(rules.SETTINGS))
         select_page(dialog, APPEARANCE)
@@ -57,6 +57,8 @@ with tempfile.TemporaryDirectory() as tmp:
             send(child(dialog, 242), 0x14e, mode, 0)
         if size is not None:
             send(child(dialog, 243), 0x14e, size, 0)
+        if palette is not None:
+            send(child(dialog, 245), 0x14e, palette, 0)
         rules.close(proc, dialog, button)
     def handles(proc):
         return [rules.wait_for(lambda i=i: rules.windows(proc.pid).get(("DeskKit.DesktopFence", "↗ " + str(i)))) for i in (0, 1)]
@@ -107,5 +109,27 @@ with tempfile.TemporaryDirectory() as tmp:
         rules.wait_for(lambda: [body(h, item=True) for h in hwnds] == final_icons)
     rules.run(profile, desktop, sizes)
     rules.run(profile, desktop, recovered_sizes)
+    def palettes(proc, tray):
+        global final_color
+        hwnds = handles(proc)
+        original = body(hwnds[1])
+        seen = []
+        for index, name in enumerate(("obsidian", "mist", "sky", "sage", "sand", "indigo"), 1):
+            change(proc, tray, "", 1, palette=index)
+            seen.append(body(hwnds[0]))
+            assert body(hwnds[1]) == original and handles(proc) == hwnds
+            assert json.loads(layout.read_text(encoding="utf8"))["theme"]["preset"] == name
+        assert len(set(seen)) == 6, seen
+        final_color = seen[-1]
+    def default_palette(proc, tray):
+        hwnds = handles(proc)
+        assert body(hwnds[0]) == final_color
+        change(proc, tray, "", 2, palette=0)
+        assert body(hwnds[0]) == final_color
+        change(proc, tray, "", 1, palette=0)
+        assert "preset" not in json.loads(layout.read_text(encoding="utf8"))["theme"]
+    rules.run(profile, desktop, palettes)
+    rules.run(profile, desktop, default_palette)
+    print("Six preset colors, overridden fence, restart, cancel and reset passed")
     print("Four distinct native icon presentations; local override, cancel and restart passed")
 print("Global opacity changed inherited pixels on same HWND, override preserved; cancel, restart and theme default passed")

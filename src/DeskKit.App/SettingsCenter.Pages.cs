@@ -14,7 +14,7 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 33 : canRebuild ? 40 : 38));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 35 : canRebuild ? 42 : 40));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -28,6 +28,8 @@ internal sealed partial class SettingsCenter
         template.Item(186, 52, 125, 85, IconSizeId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 77, 218, 12, 240, 0x82, "全局不透明度（0–100%，留空使用主题默认值）", child);
         template.Item(122, 93, 65, 15, 241, 0x81, "", child | tab | 0x80, 0x200);
+        template.Item(122, 119, 62, 14, 244, 0x82, "默认格子配色", child);
+        template.Item(186, 116, 125, 100, PaletteId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
         template.Item(122, 51, 218, 12, RuleExclusionLabelId, 0x82, "排除文件名（通配符，每行一个）", child);
         template.Item(122, 64, 218, 28, RuleExclusionId, 0x81, "", child | tab | 0x002010c4, 0x200);
@@ -102,7 +104,7 @@ internal sealed partial class SettingsCenter
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
         0 => [104],
-        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241],
+        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, 244, PaletteId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
@@ -114,6 +116,13 @@ internal sealed partial class SettingsCenter
     private static readonly string[] ThemeModes = ["system", "light", "dark"];
     private const int IconSizeId = 243;
     private static readonly int[] IconSizes = [24, 32, 48, 64];
+    private const int PaletteId = 245;
+    private static readonly (string? Key, string Name)[] Palettes =
+    [
+        (null, "跟随主题"), ("obsidian", "极夜曜黑"), ("mist", "经典雾白"), ("sky", "晴空浅蓝"),
+        ("sage", "鼠尾草绿"), ("sand", "暖沙米灰"), ("indigo", "静谧靛蓝")
+    ];
+    private int originalPalette;
     private int originalIconSize;
     private int originalMode;
     private string? originalOpacityText;
@@ -131,7 +140,9 @@ internal sealed partial class SettingsCenter
         int iconIndex = (int)SendMessageW(GetDlgItem(hwnd, IconSizeId), 0x147, 0, 0);
         if ((uint)iconIndex >= IconSizes.Length) throw new InvalidDataException("请选择图标大小。");
         int iconSize = IconSizes[iconIndex];
-        if (text == originalOpacityText && mode == originalMode && iconSize == originalIconSize) return;
+        int palette = (int)SendMessageW(GetDlgItem(hwnd, PaletteId), 0x147, 0, 0);
+        if ((uint)palette >= Palettes.Length) throw new InvalidDataException("请选择格子配色。");
+        if (text == originalOpacityText && mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
         double? value = null;
         if (text.Length != 0)
         {
@@ -144,11 +155,13 @@ internal sealed partial class SettingsCenter
         if (text != originalOpacityText) next.SetGlobalOpacity(value);
         if (mode != originalMode) next.SetThemeMode(ThemeModes[mode]);
         if (iconSize != originalIconSize) next.SetGlobalIconSize(iconSize);
+        if (palette != originalPalette) next.SetGlobalPalette(Palettes[palette].Key);
         next.Save();
         applyAppearance?.Invoke(next);
         originalOpacityText = text;
         originalMode = mode;
         originalIconSize = iconSize;
+        originalPalette = palette;
     }
 
     private void ShowAppearanceStatus(nint hwnd)
@@ -169,6 +182,10 @@ internal sealed partial class SettingsCenter
                     SendListText(sizes, 0x143, 0, $"{size} DIP");
                 originalIconSize = theme.IconSize ?? 32;
                 SendMessageW(sizes, 0x14e, (nuint)Array.IndexOf(IconSizes, originalIconSize), 0);
+                nint presets = GetDlgItem(hwnd, PaletteId);
+                foreach (var preset in Palettes) SendListText(presets, 0x143, 0, preset.Name);
+                originalPalette = Math.Max(0, Array.FindIndex(Palettes, preset => string.Equals(preset.Key, theme.Preset, StringComparison.OrdinalIgnoreCase)));
+                SendMessageW(presets, 0x14e, (nuint)originalPalette, 0);
                 originalOpacityText = theme.Opacity is double alpha ? (alpha * 100).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "";
                 SetWindowTextW(GetDlgItem(hwnd, 241), originalOpacityText);
             }

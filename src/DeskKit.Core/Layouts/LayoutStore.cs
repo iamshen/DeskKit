@@ -40,6 +40,13 @@ public sealed partial class LayoutStore
         else theme["global_opacity"] = value.Value;
     }
 
+    public void SetGlobalPalette(string? preset)
+    {
+        var theme = EditableTheme();
+        if (preset is null) theme.Remove("preset");
+        else theme["preset"] = preset;
+    }
+
     public void SetGlobalIconSize(int size)
     {
         if (size is not (24 or 32 or 48 or 64)) throw new ArgumentOutOfRangeException(nameof(size));
