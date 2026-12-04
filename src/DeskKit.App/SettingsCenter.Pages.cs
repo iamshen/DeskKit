@@ -14,7 +14,7 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 31 : canRebuild ? 38 : 36));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 32 : canRebuild ? 39 : 37));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -22,7 +22,8 @@ internal sealed partial class SettingsCenter
         template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", child | visible);
 
         template.Item(122, 35, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
-        template.Item(122, 35, 218, 14, AppearanceThemeId, 0x82, "", child);
+        template.Item(122, 34, 62, 14, AppearanceThemeId, 0x82, "格子主题", child);
+        template.Item(186, 31, 125, 68, ThemeModeId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 55, 218, 14, AppearanceIconSizeId, 0x82, "", child);
         template.Item(122, 77, 218, 12, 240, 0x82, "全局不透明度（0–100%，留空使用主题默认值）", child);
         template.Item(122, 93, 65, 15, 241, 0x81, "", child | tab | 0x80, 0x200);
@@ -100,7 +101,7 @@ internal sealed partial class SettingsCenter
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
         0 => [104],
-        1 => [AppearanceThemeId, AppearanceIconSizeId, 240, 241],
+        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, 240, 241],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
@@ -108,9 +109,12 @@ internal sealed partial class SettingsCenter
         _ => []
     };
 
+    private const int ThemeModeId = 242;
+    private static readonly string[] ThemeModes = ["system", "light", "dark"];
+    private int originalMode;
     private string? originalOpacityText;
 
-    private unsafe void SaveGlobalOpacity(nint hwnd)
+    private unsafe void SaveAppearance(nint hwnd)
     {
         if (originalOpacityText is null) return;
         nint field = GetDlgItem(hwnd, 241);
@@ -118,7 +122,9 @@ internal sealed partial class SettingsCenter
         string text;
         fixed (char* chars = buffer)
             text = new string(chars, 0, GetWindowTextW(field, chars, buffer.Length)).Trim();
-        if (text == originalOpacityText) return;
+        int mode = (int)SendMessageW(GetDlgItem(hwnd, ThemeModeId), 0x147, 0, 0); // CB_GETCURSEL
+        if ((uint)mode >= ThemeModes.Length) throw new InvalidDataException("请选择格子主题。");
+        if (text == originalOpacityText && mode == originalMode) return;
         double? value = null;
         if (text.Length != 0)
         {
@@ -128,10 +134,12 @@ internal sealed partial class SettingsCenter
             value = (double)(percent / 100m);
         }
         var next = LayoutStore.Load(directory);
-        next.SetGlobalOpacity(value);
+        if (text != originalOpacityText) next.SetGlobalOpacity(value);
+        if (mode != originalMode) next.SetThemeMode(ThemeModes[mode]);
         next.Save();
         applyAppearance?.Invoke(next);
         originalOpacityText = text;
+        originalMode = mode;
     }
 
     private void ShowAppearanceStatus(nint hwnd)
@@ -143,11 +151,14 @@ internal sealed partial class SettingsCenter
             LayoutTheme theme = LayoutStore.Load(directory).Theme;
             if (originalOpacityText is null)
             {
+                nint combo = GetDlgItem(hwnd, ThemeModeId);
+                foreach (string name in new[] { "跟随系统", "浅色", "深色" })
+                    SendListText(combo, 0x143, 0, name); // CB_ADDSTRING
+                originalMode = Math.Max(0, Array.FindIndex(ThemeModes, mode => string.Equals(mode, theme.Mode, StringComparison.OrdinalIgnoreCase)));
+                SendMessageW(combo, 0x14e, (nuint)originalMode, 0); // CB_SETCURSEL
                 originalOpacityText = theme.Opacity is double alpha ? (alpha * 100).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "";
                 SetWindowTextW(GetDlgItem(hwnd, 241), originalOpacityText);
             }
-            string mode = theme.Mode switch { "light" => "浅色", "dark" => "深色", _ => "跟随系统" };
-            SetWindowTextW(themeStatus, $"格子主题 · {mode}");
             SetWindowTextW(iconStatus, theme.IconSize is int size ? $"全局图标大小 · {size} DIP" : "全局图标大小 · 默认");
         }
         catch (Exception error) when (IsSettingsError(error))

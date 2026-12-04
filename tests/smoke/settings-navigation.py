@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
             assert post(nav, 0x100, 0x28, 0)  # Down Arrow delivered to the native LISTBOX.
             wait(lambda: text(child(dialog, 114)) == titles[index], f"Keyboard navigation failed for {titles[index]}")
             if index == APPEARANCE:
-                assert text(child(dialog, 116)) == "格子主题 · 深色" and text(child(dialog, 117)) == "全局图标大小 · 48 DIP"
+                assert text(child(dialog, 116)) == "格子主题" and send(child(dialog, 242), 0x147, 0, 0) == 2 and text(child(dialog, 117)) == "全局图标大小 · 48 DIP"
             if index == RULES:
                 assert visible(child(dialog, 119)) and send(child(dialog, 119), 0xf0, 0, 0) == 0
             assert not visible(child(dialog, 104))

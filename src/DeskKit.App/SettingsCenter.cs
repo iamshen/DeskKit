@@ -56,7 +56,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
 
     private void Save(nint hwnd, CalendarDisplay value, bool startAtLogin, string? folder)
     {
-        SaveGlobalOpacity(hwnd);
+        SaveAppearance(hwnd);
         if (tray is not null)
         {
             int size = GetWindowTextLengthW(GetDlgItem(hwnd, 108)) + 1;

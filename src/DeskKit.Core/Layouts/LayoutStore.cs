@@ -35,12 +35,23 @@ public sealed partial class LayoutStore
     {
         if (value is double alpha && (!double.IsFinite(alpha) || alpha is < 0 or > 1))
             throw new ArgumentOutOfRangeException(nameof(value));
+        var theme = EditableTheme();
+        if (value is null) theme.Remove("global_opacity");
+        else theme["global_opacity"] = value.Value;
+    }
+
+    public void SetThemeMode(string mode)
+    {
+        if (mode is not ("system" or "light" or "dark")) throw new ArgumentOutOfRangeException(nameof(mode));
+        EditableTheme()["mode"] = mode;
+    }
+
+    private JsonObject EditableTheme()
+    {
         if (document["theme"] is JsonValue legacy && legacy.TryGetValue<string>(out var preset))
             document["theme"] = new JsonObject { ["preset"] = preset };
         if (document["theme"] is null) document["theme"] = new JsonObject();
-        var theme = AsObject(document["theme"], "主题");
-        if (value is null) theme.Remove("global_opacity");
-        else theme["global_opacity"] = value.Value;
+        return AsObject(document["theme"], "主题");
     }
 
     public void SetSearchHotkey(string hotkey)
