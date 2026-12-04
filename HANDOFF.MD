@@ -57,6 +57,8 @@
 
 - 目录格子的 100 ms 合并窗口可用于提前恢复冷 Direct2D 资源。窗口线程先提交文件名和删除，异步 Shell 结果只补当前可见项。fence-refresh.py 以 QPC 标记实际层窗口提交，并以 PrintWindow 验证名称、图标和删除像素；采样上界与帧提交分开记录。冷 Shell 图标只有提前发送当前视口可容纳的实际路径才获得稳定减量。每批只尝试一个，读取器忙时跳过，发布时按可见文件完整身份采用。
 
+- 启动图标读回用 `fence-startup-pairs.py` 同基线交替验证完整原生首帧、正文像素及托盘可用，另验空白、折叠、双格和读取器空闲退出。提前开进程或提前提交第一批路径的单格小幅变化无法跨到双格稳定复现。
+
 - 待办自绘原生列表需保留 `LBS_HASSTRINGS`，用 `LB_ADDSTRING` 提供辅助技术读取的完成状态和正文。`LB_GETITEMRECT` 以 `LB_ERR` 代表失败。`tests/smoke/todo-panel.ps1` 使用 MSAA 读名称，并通过 `PrintWindow` 默认标志从普通对话框读取勾选与删除线像素。
 
 - 重复待办在同一 SQLite 事务内保留完成记录和唯一后续实例。每月重复需保留原定日号，避免 1 月 31 日经过 2 月后把周期永久改到 28 日。用 `tests/smoke/todo-panel.ps1` 复验短月、重启和 31 日恢复；`python -B tests/smoke/todo-reminders.py` 核对实际定时器、弹窗和 Shell 接受回执。
