@@ -14,6 +14,8 @@ internal sealed record NoteImage(Stream Stream, string Extension, Action? Releas
 
 internal static unsafe class NoteClipboard
 {
+    private const uint Dib = 8, DibV5 = 17;
+    private const int InfoHeaderSize = 40, V5HeaderSize = 124, RgbMasksSize = 12;
     private static readonly uint Png = RegisterClipboardFormatW("PNG");
 
     internal static NoteImage ReadFixture(string path)
@@ -40,7 +42,13 @@ internal static unsafe class NoteClipboard
             return null;
         try
         {
-            var image = (Png == 0 ? null : ReadFormat(Png, true)) ?? ReadFormat(17, false) ?? ReadFormat(8, false);
+            var image = Png == 0 ? null : ReadFormat(Png, true);
+            if (image is null)
+            {
+                // Obtain the classic representation before requesting a synthesized V5 from Windows.
+                nint classic = GetClipboardData(Dib);
+                image = ReadFormat(DibV5, false, classic) ?? ReadFormat(Dib, false);
+            }
             if (image is not null)
                 return image;
         }
@@ -53,7 +61,7 @@ internal static unsafe class NoteClipboard
         return null;
     }
 
-    private static NoteImage? ReadFormat(uint format, bool png)
+    private static NoteImage? ReadFormat(uint format, bool png, nint classic = 0)
     {
         nint memory = GetClipboardData(format);
         if (memory == 0)
@@ -69,11 +77,12 @@ internal static unsafe class NoteClipboard
         {
             ReadOnlySpan<byte> bytes = new(data, (int)length);
             var source = new UnmanagedMemoryStream(data, (long)length);
+            uint extraMasks = format == DibV5 && HasConfirmedDuplicateMasks(bytes, classic) ? RgbMasksSize : 0u;
             NoteImage? image = Wrap(source, bytes, (uint)length, png, () =>
             {
                 GlobalUnlock(memory);
                 CloseClipboard();
-            });
+            }, extraMasks);
             retained = image is not null;
             if (!retained)
                 source.Dispose();
@@ -86,16 +95,56 @@ internal static unsafe class NoteClipboard
         }
     }
 
-    private static NoteImage? Wrap(Stream stream, ReadOnlySpan<byte> data, uint length, bool png, Action? release = null)
+    private static bool HasConfirmedDuplicateMasks(ReadOnlySpan<byte> v5, nint memory)
+    {
+        const int shiftedPixels = V5HeaderSize + RgbMasksSize;
+        const uint Bitfields = 3, Srgb = 0x73524742;
+        if (v5.Length <= shiftedPixels || BinaryPrimitives.ReadUInt32LittleEndian(v5) != V5HeaderSize ||
+            BinaryPrimitives.ReadUInt16LittleEndian(v5[14..]) != 32 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(v5[16..]) != Bitfields ||
+            BinaryPrimitives.ReadUInt32LittleEndian(v5[32..]) != 0 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(v5[56..]) != Srgb ||
+            BinaryPrimitives.ReadUInt64LittleEndian(v5[112..]) != 0)
+            return false;
+        int width = BinaryPrimitives.ReadInt32LittleEndian(v5[4..]);
+        int height = BinaryPrimitives.ReadInt32LittleEndian(v5[8..]);
+        int pixelBytes = v5.Length - shiftedPixels;
+        if (width <= 0 || height == 0 || pixelBytes % 4 != 0 || (long)width * Math.Abs((long)height) != pixelBytes / 4 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(v5[20..]) != pixelBytes ||
+            !v5.Slice(InfoHeaderSize, RgbMasksSize).SequenceEqual(v5[V5HeaderSize..shiftedPixels]))
+            return false;
+
+        // Synthesized V5 can repeat the masks of the corresponding classic clipboard DIB.
+        // A matching classic payload distinguishes that layout from standard V5 pixels and trailing bytes.
+        const int classicPixels = InfoHeaderSize + RgbMasksSize;
+        if (memory == 0 || GlobalSize(memory) != (nuint)(classicPixels + pixelBytes))
+            return false;
+        byte* data = (byte*)GlobalLock(memory);
+        if (data == null)
+            return false;
+        try
+        {
+            ReadOnlySpan<byte> classic = new(data, classicPixels + pixelBytes);
+            return BinaryPrimitives.ReadUInt32LittleEndian(classic) == InfoHeaderSize &&
+                BinaryPrimitives.ReadUInt32LittleEndian(classic[32..]) == 0 &&
+                classic[4..24].SequenceEqual(v5[4..24]) &&
+                classic[InfoHeaderSize..classicPixels].SequenceEqual(v5[InfoHeaderSize..classicPixels]) &&
+                classic[classicPixels..].SequenceEqual(v5[shiftedPixels..]);
+        }
+        finally { GlobalUnlock(memory); }
+    }
+
+    private static NoteImage? Wrap(Stream stream, ReadOnlySpan<byte> data, uint length, bool png, Action? release = null,
+        uint extraMasks = 0)
     {
         if (png)
             return data.Length >= 8 && BinaryPrimitives.ReadUInt64BigEndian(data) == 0x89504E470D0A1A0A
                 ? new(stream, ".png", release) : null;
-        byte[]? header = BitmapFileHeader(data, length);
+        byte[]? header = BitmapFileHeader(data, length, extraMasks);
         return header is null ? null : new(new PrefixedBitmap(header, stream), ".bmp", release);
     }
 
-    private static byte[]? BitmapFileHeader(ReadOnlySpan<byte> dib, uint length)
+    private static byte[]? BitmapFileHeader(ReadOnlySpan<byte> dib, uint length, uint extraMasks)
     {
         if (dib.Length < 40)
             return null;
@@ -107,7 +156,7 @@ internal static unsafe class NoteClipboard
             return null;
         if (depth <= 8 && colors == 0)
             colors = 1u << depth;
-        ulong offset = size + (colors * 4ul) + (size == 40 ? compression switch { 3 => 12u, 6 => 16u, _ => 0u } : 0u);
+        ulong offset = size + (colors * 4ul) + extraMasks + (size == 40 ? compression switch { 3 => 12u, 6 => 16u, _ => 0u } : 0u);
         if (offset >= length)
             return null;
         byte[] header = new byte[14];

@@ -56,7 +56,7 @@
 - 重复待办在同一 SQLite 事务内保留完成记录和唯一后续实例。每月重复需保留原定日号，避免 1 月 31 日经过 2 月后把周期永久改到 28 日。用 `tests/smoke/todo-panel.ps1` 复验短月、重启和 31 日恢复；`python -B tests/smoke/todo-reminders.py` 核对实际定时器、弹窗和 Shell 接受回执。
 
 - 便签置顶窗口若与其他便签共享托盘 owner，Windows 会连带重排层级，曾使重启恢复的首张置顶失效。便签采用独立顶层工具窗或经宿主挂载为 Explorer 子窗口。用 `python -X utf8 -B tests/smoke/note-layer.py` 核对真实父层、图标层顺序、DPI 感知与重启，多屏与 Win+D 另有实机条件。
-- 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 从临时文件将 PNG 与 DIB 交给真实 `WM_PASTE` 处理链路，再用 `PrintWindow` 检查 WIC 缩放像素和重启恢复；WinSta0 剪贴板内容不参与测试。
+- 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 验证原生 `WM_PASTE` 与 WIC。Windows 合成的 CF_DIBV5 可在 V5 头后重复 12 字节 RGB 掩码。先取得经典 DIB，再取得 V5，以经典 DIB 像素交叉验证 BMP 偏移。`tests/smoke/note-screenshot-sandbox.ps1` 在关闭剪贴板重定向的来宾中校验真实截图、Ctrl+V 和像素。
 - 便签 DirectWrite 正文保留工厂默认行距，避免用零高度和基线重设行距触发参数异常。分层窗口的子控件像素用父窗 `PrintWindow` 后按子控件裁剪，见 `tests/smoke/note-preview.py`。
 
 - 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，副本规范为 DELETE 日志模式。运行中导入先保留 SQLite 写事务，再复核本地提交版本并在同一事务导入，SQLite 自行管理活动 WAL。桌面嵌入后，子窗口的禁用状态不足以识别模态编辑，实际编辑作用域须覆盖对话框与保存。用 `python -X utf8 -B tests/smoke/widget-sync-live.py --mounted` 复验草稿、活动 WAL、并发写和同进程刷新。

@@ -13,7 +13,8 @@
 - [x] 4.22 [便签选区文字颜色](../archive/2026-12-04-color-note-text/tasks.md)，验证主题对应色、更换、清除、撤销、导出和重启。
 - [x] 4.23 [便签选区高亮](../archive/2026-12-04-highlight-note-text/tasks.md)，验证折行和滚动、与文字颜色组合、撤销、导出和重启。
 - [x] 4.5 [便签独立透明度](../archive/2026-12-04-adjust-note-opacity/tasks.md)、[标题条与贴边自动隐藏](../archive/2026-12-04-roll-up-desktop-notes/tasks.md)、[便签桌面嵌入和置顶](../archive/2026-12-04-switch-note-layer/tasks.md)及[选屏](../archive/2026-12-04-pin-note-to-monitor/tasks.md)。已验证独立窗口属性、重启、真实 Explorer 父层和图标层顺序、当前屏选择及离线屏回退。
-- [ ] 4.6 在支持的 Win11 24H2+ 交互桌面使用真实截图剪贴板 Ctrl+V、拖入独立窗口、固定副屏并重启。验证原图、位置、跨 DPI 和 Win+D。当前证据覆盖原生消息链路和单一显示器。
+- [x] 4.6 [隔离桌面的真实截图剪贴板](../archive/2026-12-04-preserve-note-screenshot-colors/tasks.md)。Windows Sandbox 来宾 22H2 用正常便携宿主、独立置顶便签和来宾 Ctrl+V，读回全部 14,400 个 RGB 像素。
+- [ ] 4.6 实机联调。在支持的 Win11 24H2+ 双屏交互桌面复验真实截图粘贴、拖入独立窗口、固定副屏并重启，核对原图、位置、跨 DPI 和 Win+D。
 
 ## 2. 桌面待办
 
