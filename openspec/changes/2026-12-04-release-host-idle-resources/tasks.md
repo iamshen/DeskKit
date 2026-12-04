@@ -36,3 +36,17 @@ App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 
 在 7ae383e 同一产品基线上复测。正式 AOT 包 SHA256 为 bd10094a9ec4a3e5905c77278bb9beb201e2e1e7ed3f1e161f01250b886d8c7c。沿用已归档的 measure-preview-and-guard.ps1，映射格持续可见，三次宿主与守护合计 22,315,008 / 22,327,296 / 22,134,784 B。
 
 只把 App 发布参数改为 OptimizationPreference=Size，EXE 为 5,922,816 B。原口径三次合计 23,318,528 / 23,408,640 / 23,371,776 B，静置占用更高。产品项目保持既有配置。两组均超过阶段门槛，1.3 继续开放。
+
+## 4. Windows 可见分层页归因
+
+使用相同的 12 文件映射格及现有守护握手。原样本为 320×450，保持 OLE 和原始 `WorkingSet64` 口径。独立诊断在静置读数之后，用 Windows `QueryWorkingSet` 对目标进程页分组，以 `VirtualQueryEx` 区分私有、映射及映像，托盘只隐藏隔离的测试格子后再采样。页分布辅助归因，验收继续读取未经调整的进程工作集。另试两个尺寸仅定位分配行为。
+
+| 测试格尺寸 | 可见私有页 | 隐藏私有页 | 退去 |
+| --- | ---: | ---: | ---: |
+| 160×225 | 3,518,464 B | 1,556,480 B | 1,961,984 B |
+| 320×450 | 4,419,584 B | 1,654,784 B | 2,764,800 B |
+| 640×900 | 7,831,552 B | 1,609,728 B | 6,221,824 B |
+
+三种尺寸均出现约 1,499,136 B 固定私有区。另一块随窗口像素数近似成比例，320×450 时为 1,265,664 B。固定匿名映射 577,536 B 在 320×450 的隐藏前后均存在。静置页中未观察到 D2D、DirectWrite、DXGI 或 D3D11 映像常驻。归因方法参见 [Windows 工作集信息](https://learn.microsoft.com/en-us/windows/win32/psapi/working-set-information)。
+
+在 `0c5def9` 对照原产品与预先固定 HWND 几何、以 `psize=NULL` 上传的诊断发布版。固定口径基线 21,975,040 / 21,934,080 / 21,975,040 B，试验 21,417,984 / 21,315,584 / 21,327,872 B，少一份约 0.58 MB 匿名映射；但亚克力动态切换时真实 `PrintWindow` 持续为黑，因此舍弃。预设几何后保留明确 `psize`（21,946,368 B），以及改用 `UpdateLayeredWindowIndirect(ULW_ALPHA | ULW_EX_NORESIZE)`（21,958,656 B）均通过亚克力原生像素，与基线同量级。产品维持已经验证的逐像素上传。尺寸参数语义见 [UpdateLayeredWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatelayeredwindow)。
