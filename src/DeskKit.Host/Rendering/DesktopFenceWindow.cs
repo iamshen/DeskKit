@@ -347,13 +347,15 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         return Math.Max(0, rows - completeRows);
     }
 
-    private int Hit(nint packed)
+    private int Hit(nint packed) => Hit(MousePoint(packed));
+
+    private int Hit(Point point)
     {
         if (collapsed || dpi == 0)
             return -1;
         var layout = Cells();
-        float x = unchecked((short)(long)packed) * 96f / dpi - FenceTokens.Padding;
-        float y = unchecked((short)((long)packed >> 16)) * 96f / dpi - layout.Top;
+        float x = point.X * 96f / dpi - FenceTokens.Padding;
+        float y = point.Y * 96f / dpi - layout.Top;
         if (x < 0 || y < 0 || x >= layout.Width * layout.Columns || y + layout.Top >= height * 96f / dpi - FenceTokens.Padding)
             return -1;
         int index = (firstRow + (int)(y / layout.Height)) * layout.Columns + (int)(x / layout.Width);
@@ -492,24 +494,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 }
                 break;
             case 0x007B: // WM_CONTEXTMENU
-                if (window.HeaderMenuRequested is not null)
-                {
-                    Point point = new() { X = unchecked((short)(long)lParam), Y = unchecked((short)((long)lParam >> 16)) };
-                    if (lParam == -1)
-                    {
-                        point = default;
-                        if (ClientToScreen(hwnd, ref point))
-                            window.HeaderMenuRequested(point.X, point.Y);
-                        return 0;
-                    }
-
-                    Point client = point;
-                    if (ScreenToClient(hwnd, ref client) && client.Y >= 0 && client.Y * 96f / window.dpi < FenceTokens.Header)
-                    {
-                        window.HeaderMenuRequested(point.X, point.Y);
-                        return 0;
-                    }
-                }
+                if (window.ShowContextMenu(lParam))
+                    return 0;
                 break;
             case 0x0111 when lParam == 0: // WM_COMMAND from a native menu
                 window.HeaderCommandRequested?.Invoke((uint)wParam & 0xffff);

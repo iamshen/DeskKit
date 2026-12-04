@@ -1,6 +1,7 @@
 using DeskKit.Core.Desktop;
 using DeskKit.Core.Layouts;
 using DeskKit.Host.Rendering;
+using DeskKit.Shell.ContextMenu;
 using DeskKit.Shell.Desktop;
 
 namespace DeskKit.App;
@@ -123,6 +124,8 @@ internal sealed partial class FenceSession : IDisposable
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(window, fence.Display, placement);
             window.ItemInvoked += path => OpenItem(view, path);
+            window.ItemMenuRequested += (path, screenX, screenY) => RunCommand(window.Hwnd,
+                () => FileContextMenu.Show(window.Hwnd, path, screenX, screenY));
             window.BackRequested += () => Back(view);
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,
                 view.CanGoBack, view.MappedRoot is not null, placement, Appearance(globalTheme, placement).IconSize);
