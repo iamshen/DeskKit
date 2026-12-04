@@ -19,25 +19,31 @@ try
 
     PathResolver.Initialize();
 
-    using var stopping = new CancellationTokenSource();
-    Task? listener = null;
-    try
+    while (true)
     {
-        return DesktopManager.Run(hwnd =>
+        bool restart = false;
+        using var stopping = new CancellationTokenSource();
+        Task? listener = null;
+        try
         {
-            listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), stopping.Token);
-            if (listener.IsFaulted)
-                listener.GetAwaiter().GetResult();
-            return null;
-        });
-    }
-    finally
-    {
-        stopping.Cancel();
-        listener?.GetAwaiter().GetResult();
+            int result = DesktopManager.Run(hwnd =>
+            {
+                listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), stopping.Token);
+                if (listener.IsFaulted)
+                    listener.GetAwaiter().GetResult();
+                return new TrayIcon(hwnd, () => restart = true);
+            });
+            if (result != 0 || !restart)
+                return result;
+        }
+        finally
+        {
+            stopping.Cancel();
+            listener?.GetAwaiter().GetResult();
+        }
     }
 }
-catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException)
+catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
 {
     StartupDialog.ShowError(exception.Message);
     return 1;

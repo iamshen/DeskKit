@@ -1,0 +1,155 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace DeskKit.App;
+
+internal sealed unsafe class TrayIcon : IDisposable
+{
+    private const string Name = "DeskKit.Tray";
+    private const uint Callback = 0x8001;
+    private const uint RestartCommand = 1, ExitCommand = 2;
+    private static TrayIcon? current;
+    private readonly nint module = GetModuleHandleW(null);
+    private readonly nint host;
+    private readonly Action restart;
+    private readonly uint taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
+    private nint window;
+    private IconData icon;
+
+    public TrayIcon(nint host, Action restart)
+    {
+        this.host = host;
+        this.restart = restart;
+        fixed (char* name = Name)
+        {
+            WindowClass wc = new() { Size = (uint)sizeof(WindowClass), Module = module, Procedure = &Proc, Name = name };
+            if (RegisterClassExW(ref wc) == 0)
+                throw new Win32Exception();
+        }
+        current = this;
+        try
+        {
+            window = CreateWindowExW(0x80, Name, "桌匣", 0x80000000, 0, 0, 0, 0, 0, 0, module, 0);
+            if (window == 0 || taskbarCreated == 0)
+                throw new Win32Exception();
+            icon.Size = (uint)sizeof(IconData);
+            icon.Window = window;
+            icon.Id = 1;
+            icon.Flags = 1 | 2 | 4; // NIF_MESSAGE, NIF_ICON, NIF_TIP
+            icon.Message = Callback;
+            icon.Icon = LoadIconW(0, 32512);
+            fixed (char* tip = icon.Tip)
+                "DeskKit 桌匣".AsSpan().CopyTo(new Span<char>(tip, 128));
+            if (icon.Icon == 0 || !Shell_NotifyIconW(0, ref icon))
+                throw new InvalidOperationException("无法注册桌匣托盘图标。");
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (window != 0)
+        {
+            Shell_NotifyIconW(2, ref icon);
+            DestroyWindow(window);
+            window = 0;
+        }
+        current = null;
+        UnregisterClassW(Name, module);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint Proc(nint hwnd, uint message, nuint wParam, nint lParam)
+    {
+        var self = current;
+        if (self != null && hwnd == self.window)
+        {
+            if (message == self.taskbarCreated)
+                Shell_NotifyIconW(0, ref self.icon);
+            if (message == Callback && (uint)lParam is 0x205 or 0x7B or 0x203)
+                self.ShowMenu();
+            if (message == 0x111)
+                self.Command((uint)wParam & 0xffff);
+        }
+        return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
+
+    private void ShowMenu()
+    {
+        nint menu = CreatePopupMenu();
+        if (menu == 0)
+            return;
+        try
+        {
+            AppendMenuW(menu, 0, RestartCommand, "重启桌面图标");
+            AppendMenuW(menu, 0, ExitCommand, "退出桌匣");
+            GetCursorPos(out Point point);
+            SetForegroundWindow(window);
+            uint command = TrackPopupMenu(menu, 0x102, point.X, point.Y, 0, window, 0);
+            PostMessageW(window, 0, 0, 0);
+            Command(command);
+        }
+        finally { DestroyMenu(menu); }
+    }
+
+    private void Command(uint command)
+    {
+        if (command == RestartCommand)
+            restart();
+        if (command is RestartCommand or ExitCommand)
+            PostMessageW(host, 0x10, 0, 0);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowClass
+    {
+        public uint Size, Style;
+        public delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> Procedure;
+        public int ClassExtra, WindowExtra;
+        public nint Module, Icon, Cursor, Background, Menu;
+        public char* Name;
+        public nint SmallIcon;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IconData
+    {
+        public uint Size;
+        public nint Window;
+        public uint Id, Flags, Message;
+        public nint Icon;
+        public fixed char Tip[128];
+        public uint State, StateMask;
+        public fixed char Info[256];
+        public uint Version;
+        public fixed char Title[64];
+        public uint InfoFlags;
+        public Guid IconGuid;
+        public nint BalloonIcon;
+    }
+
+    [DllImport("shell32", ExactSpelling = true)] private static extern bool Shell_NotifyIconW(uint op, ref IconData data);
+    [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint GetModuleHandleW(string? name);
+    [DllImport("user32", ExactSpelling = true, SetLastError = true)] private static extern ushort RegisterClassExW(ref WindowClass wc);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool UnregisterClassW(string name, nint module);
+    [DllImport("user32", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)] private static extern nint CreateWindowExW(uint ex, string name, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint module, nint param);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern uint RegisterWindowMessageW(string name);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint LoadIconW(nint module, nint resource);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint DefWindowProcW(nint hwnd, uint msg, nuint wp, nint lp);
+    [DllImport("user32")] private static extern bool DestroyWindow(nint hwnd);
+    [DllImport("user32")] private static extern nint CreatePopupMenu();
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool AppendMenuW(nint menu, uint flags, nuint id, string text);
+    [DllImport("user32")] private static extern bool GetCursorPos(out Point point);
+    [DllImport("user32")] private static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32")] private static extern uint TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint owner, nint rect);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool PostMessageW(nint hwnd, uint msg, nuint wp, nint lp);
+    [DllImport("user32")] private static extern bool DestroyMenu(nint menu);
+}

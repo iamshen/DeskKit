@@ -8,7 +8,7 @@
 - [ ] 1.4 同类软件冲突。涉及文件：Host/Desktop/ConflictDetector.cs、tests/smoke/conflicts.ps1。验收：`./tests/smoke/conflicts.ps1`。预期：四类模拟进程命中、无冲突放行，命中时图标未改动。
 - [x] 1.5 [动态挂载透明宿主](../archive/2026-12-04-mount-desktop-host/tasks.md)。涉及文件：Host/Desktop/DesktopManager.cs、Host/Interop/NativeMethods.txt、App/AppController.cs、tests/smoke/mount.ps1。验收：`./tests/smoke/mount.ps1`。预期：输出实际父窗口类、宿主 HWND；未知窗口树安全退出。
 - [ ] 1.6 层级与 DPI。涉及文件：Host/Desktop/HostWindow.cs、App/app.manifest、tests/smoke/display.ps1。验收：`./tests/smoke/display.ps1`。预期：Win+D 循环、锁屏解锁及副屏热插拔后底层可见；100%/150% 屏幕尺寸正确。
-- [ ] 1.7 托盘生命周期。涉及文件：App/TrayIcon.cs、App/AppController.cs、tests/smoke/tray.ps1。验收：`./tests/smoke/tray.ps1`。预期：重启桌面图标动作成功，退出后托盘项消失。
+- [x] 1.7 [托盘生命周期](../archive/2026-12-04-manage-tray/tasks.md)。涉及文件：App/TrayIcon.cs、App/AppController.cs、tests/smoke/tray.ps1。验收：`./tests/smoke/tray.ps1`。预期：重启桌面图标动作成功，退出后托盘项消失。
 - [ ] 1.8 图标接管和崩溃恢复。涉及文件：Host/Desktop/IconRecovery.cs、App/Program.cs、tests/smoke/recovery.ps1。验收：`./tests/smoke/recovery.ps1`。预期：正常退出、强杀及重复恢复后状态与接管前一致。
 - [ ] 1.9 本地 IPC 状态探测。涉及文件：Core/HostProtocol.cs、App/HostPipe.cs、Cli/Program.cs、tests/smoke/ping.ps1。验收：`./tests/smoke/ping.ps1`。预期：健康响应含有效句柄和底层检查结果；离线与异常层级退出非零。
 

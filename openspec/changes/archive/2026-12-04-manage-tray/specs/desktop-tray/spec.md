@@ -1,0 +1,9 @@
+## ADDED Requirements
+### Requirement: 托盘管理宿主
+系统 SHALL 提供原生托盘菜单以重启桌面图标或正常退出桌匣。
+#### Scenario: 重启桌面图标
+- **WHEN** 用户选择重启菜单项
+- **THEN** 释放本轮桌面资源并建立新的底板
+#### Scenario: 退出
+- **WHEN** 用户选择退出菜单项
+- **THEN** 释放桌面资源并删除托盘图标
