@@ -31,37 +31,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 roots = tray is null ? [] : FileSearchRoots.Read(directory),
                 preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
                 syncFolder = WidgetSyncFolder.Read(directory) };
-            bool canRebuild = tray is not null && search is not null;
-            using var template = new NativeDialogTemplate("设置中心", 254,
-                (short)(tray is null ? 197 : canRebuild ? 335 : 311), (ushort)(tray is null ? 12 : canRebuild ? 19 : 17));
-            const uint child = 0x50000000, tab = 0x10000;
-            template.Item(8, 8, 185, 12, 103, 0x82, "常规设置", child);
-            template.Item(8, 25, 185, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
-            template.Item(8, 47, 185, 12, 100, 0x82, "轻办公组件", child);
-            template.Item(8, 65, 185, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
-            template.Item(8, 84, 185, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
-            template.Item(8, 105, 230, 12, 200, 0x82, "轻办公同步目录", child);
-            template.Item(8, 120, 178, 15, SyncFolderId, 0x81, "", child | tab | 0x80, 0x200);
-            template.Item(192, 119, 54, 17, PickFolderId, 0x80, "选择目录…", child | tab);
-            template.Item(8, 141, 54, 17, SynchronizeId, 0x80, "立即同步", child | tab);
-            template.Item(69, 140, 177, 32, SyncStatusId, 0x82, "", child);
-            if (tray is not null)
-            {
-                template.Item(8, 174, 230, 12, 105, 0x82, "快捷搜索组合键", child);
-                template.Item(8, 188, 238, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
-                template.Item(8, 207, 238, 16, 109, 0x80, "优先使用 Everything", child | tab | 3);
-                template.Item(8, 231, 230, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
-                template.Item(8, 245, 238, 37, 108, 0x81, string.Join(Environment.NewLine, center.roots),
-                    child | tab | 0x002010c4, 0x200);
-                if (canRebuild)
-                {
-                    template.Item(8, 287, 92, 18, RebuildId, 0x80, "重建本地索引", child | tab);
-                    template.Item(106, 290, 140, 13, RebuildStatusId, 0x82, "", child);
-                }
-            }
-            short buttonsY = (short)(tray is null ? 172 : canRebuild ? 311 : 287);
-            template.Item(144, buttonsY, 49, 18, 1, 0x80, "保存", child | tab | 1);
-            template.Item(197, buttonsY, 49, 18, 2, 0x80, "取消", child | tab);
+            using var template = center.BuildPages();
             var state = GCHandle.Alloc(center);
             try
             {
@@ -177,6 +147,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             if (center.HasPendingImport())
                 SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), "已找到新快照。下次启动桌匣时导入。");
             if (GetDlgItem(hwnd, 109) != 0) CheckDlgButton(hwnd, 109, center.preferEverything ? 1u : 0u);
+            center.InitializeNavigation(hwnd);
             return 1;
         }
         if (message == 0x10 || (message == 0x111 && wp == 2))
@@ -185,7 +156,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             return 1;
         }
         bool rebuildTick = message == 0x113 && wp == RebuildTimer;
-        if (!rebuildTick && (message != 0x111 || wp is not (1 or PickFolderId or SynchronizeId or RebuildId))) return 0;
+        if (!rebuildTick && (message != 0x111 || wp is not (1 or PickFolderId or SynchronizeId or RebuildId or PageSelectionChanged))) return 0;
         try
         {
             var center = (SettingsCenter)GCHandle.FromIntPtr(GetWindowLongPtrW(hwnd, offset)).Target!;
@@ -196,6 +167,9 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             }
             switch (wp)
             {
+                case PageSelectionChanged:
+                    center.ShowSelectedPage(hwnd);
+                    break;
                 case RebuildId:
                     center.StartIndexRebuild(hwnd);
                     break;

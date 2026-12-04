@@ -1,5 +1,7 @@
 # 工程交接
 
+- 设置中心的原生控件 ID 跨页保持，冒烟先用 `tests/smoke/settings_window.py` 选择页面再操作。跨进程读取编辑框当前草稿用 `WM_GETTEXT`；`GetWindowTextW` 可能只读到旧窗口文字。
+
 - 手动重建在缓存目录创建新 SQLite 库后同目录替换旧文件。Windows 目标拒绝删除共享时 `File.Move` 可返回 5（Access Denied），重建在后台短暂重试。AOT 后用 `python -B tests/smoke/index-rebuild.py` 验证损坏恢复、取消和占用失败时的旧缓存保护。
 
 - Everything 联动实测 `python tests/smoke/quick-search.py --everything` 只查询工作树内带随机唯一文件名的临时文件。运行中的索引可能延迟收录新文件，脚本反复查该唯一名称。`--files --fallback` 和 `--files --timeout` 分别复验隔离实例缺席和无回执。

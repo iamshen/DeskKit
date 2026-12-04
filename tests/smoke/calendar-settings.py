@@ -9,6 +9,7 @@ import ctypes as c
 from ctypes import wintypes as w
 
 from calendar_window import api, child, is_window, owned, publish, root, send, text
+from settings_window import WIDGETS, select_page
 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
 exe = root / "DeskKit.App" / publish / "DeskKit.exe"
@@ -36,7 +37,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-settings-") as temp:
             term_button = next(child(panel, i) for i in range(100, 142) if text(child(panel, i)).startswith("2026-10-08"))
             def settings():
                 assert post(tray, 0x111, 12, 0)
-                return owned(proc, "#32770", "设置中心")
+                dialog = owned(proc, "#32770", "设置中心")
+                select_page(dialog, WIDGETS)
+                return dialog
             original = text(button)
             if attempt == 0:
                 assert "寒露" in text(term_button)

@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from calendar_window import api, child, find, is_window, owned, publish, root, send
+from settings_window import SEARCH, select_page
 
 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
@@ -77,6 +78,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-index-rebuild-") as directory:
     def settings_dialog(process, tray):
         assert post(tray, 0x111, 12, 0)
         dialog = owned(process, "#32770", "设置中心")
+        select_page(dialog, SEARCH)
         assert wait(lambda: child(dialog, 110), "Rebuild button not found")
         return dialog
 

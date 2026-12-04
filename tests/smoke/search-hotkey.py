@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import time
 from calendar_window import api, child, find, is_window, owned, publish, root, send, text
+from settings_window import SEARCH, select_page
 
 register = api("RegisterHotKey", w.BOOL, w.HWND, c.c_int, w.UINT, w.UINT)
 unregister = api("UnregisterHotKey", w.BOOL, w.HWND, c.c_int)
@@ -42,7 +43,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-hotkey-") as temp:
             tray = owned(proc, "DeskKit.Tray")
             def settings():
                 assert post(tray, 0x111, 12, 0)
-                return owned(proc, "#32770", "设置中心")
+                dialog = owned(proc, "#32770", "设置中心")
+                select_page(dialog, SEARCH)
+                return dialog
             dlg = settings()
             field = child(dlg, 106)
             if attempt == 0:

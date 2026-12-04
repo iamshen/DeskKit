@@ -12,6 +12,7 @@ import time
 import zipfile
 
 from calendar_window import child, find, owned, publish, root, send, text
+from settings_window import WIDGETS, select_page
 
 app = root / "DeskKit.App" / publish / "DeskKit.exe"
 cli = root / "DeskKit.Cli" / publish / "deskkit-cli.exe"
@@ -59,6 +60,7 @@ def settings(data, expected_error=None):
 
 
 def sync(dialog, directory, expected):
+    select_page(dialog, WIDGETS)
     assert send_text(child(dialog, 201), 0xC, 0, str(directory))
     send(dialog, 0x111, 203, 0)
     status = text(child(dialog, 204))

@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from calendar_window import api, child, owned, publish, root, send, text
+from settings_window import WIDGETS, select_page
 
 app = root / "DeskKit.App" / publish / "DeskKit.exe"
 cli = root / "DeskKit.Cli" / publish / "deskkit-cli.exe"
@@ -42,6 +43,7 @@ def publish_revision(source):
     with subprocess.Popen([app, "--preview-widget-sync", source]) as process:
         try:
             window = owned(process, "#32770", "设置中心")
+            select_page(window, WIDGETS)
             send(window, 0x111, 203, 0)
             assert text(child(window, 204)) == "已发布本机快照。"
             stop_window(process, window)
@@ -123,6 +125,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-watch-") as tempora
 
         assert post(tray, 0x111, 12, 0)
         panel = owned(process, "#32770", "设置中心")
+        select_page(panel, WIDGETS)
         assert send_text(child(panel, 201), 0xC, 0, "")
         send(panel, 0x111, 1, 0)
         add(empty, "old folder after clearing")

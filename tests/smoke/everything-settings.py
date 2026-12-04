@@ -9,6 +9,7 @@ import time
 from uuid import uuid4
 
 from calendar_window import api, child, is_window, owned, publish, root, send
+from settings_window import SEARCH, select_page
 
 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
@@ -33,6 +34,7 @@ def control_text(control, message=0x0D, index=0):
 def settings_window(process, tray, expected):
     assert post(tray, 0x111, 12, 0)
     dialog = owned(process, "#32770", "设置中心")
+    select_page(dialog, SEARCH)
     checkbox = wait(lambda: child(dialog, 109), "Everything checkbox missing")
     assert send(checkbox, 0xf0, 0, 0) == expected
     assert control_text(checkbox) == "优先使用 Everything"

@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from calendar_window import api, child, is_window, owned, publish, root, send, text
+from settings_window import SEARCH, select_page
 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
 exe = root / "DeskKit.App" / publish / "DeskKit.exe"
@@ -36,6 +37,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-index-settings-") as directory:
         for active in (True, False):
             assert post(tray, 0x111, 12, 0)
             dialog = owned(proc, "#32770", "设置中心")
+            select_page(dialog, SEARCH)
             paths = child(dialog, 108)
             wait(lambda: bool(child(dialog, 108)))
             paths = child(dialog, 108)
