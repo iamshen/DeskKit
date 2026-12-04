@@ -19,3 +19,12 @@ DeskKit 的搜索冒烟 SHALL 优先使用指定宿主同目录的发布 CLI 创
 #### Scenario: 使用解压便携包
 - **WHEN** 指定包中的宿主且同目录存在 CLI
 - **THEN** 以同包 CLI 填充临时资料并在指定宿主执行查询。
+
+### Requirement: 同源原生守护可重复构建
+
+发布构建 SHALL 在源码和工具链相同的条件下生成字节一致的 DeskKit.Guard.exe。
+
+#### Scenario: 独立构建守护
+
+- **WHEN** 在不同时间和输出目录重建守护
+- **THEN** 两个 EXE 的 SHA-256 相同。

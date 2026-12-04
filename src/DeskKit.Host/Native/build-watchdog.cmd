@@ -5,5 +5,5 @@ for /f "usebackq delims=" %%V in (`"%vswhere%" -latest -products * -requires Mic
 if not defined toolchain exit /b 1
 call "%toolchain%\VC\Auxiliary\Build\vcvars64.bat" >nul
 if errorlevel 1 exit /b 1
-cl /nologo /W4 /WX /O1 /MT /guard:cf /Fo"%~1\IconWatchdog.obj" /Fe"%~1\DeskKit.Guard.exe" "%~dp0IconWatchdog.c" /link /SUBSYSTEM:WINDOWS /ENTRY:GuardEntry /guard:cf /INCLUDE:_load_config_used kernel32.lib
+cl /nologo /W4 /WX /O1 /MT /guard:cf /Fo"%~1\IconWatchdog.obj" /Fe"%~1\DeskKit.Guard.exe" "%~dp0IconWatchdog.c" /link /Brepro /SUBSYSTEM:WINDOWS /ENTRY:GuardEntry /guard:cf /INCLUDE:_load_config_used kernel32.lib
 exit /b %errorlevel%
