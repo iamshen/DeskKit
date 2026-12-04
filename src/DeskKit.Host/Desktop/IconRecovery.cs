@@ -10,6 +10,7 @@ public sealed class IconRecovery : IDisposable
 {
     private const string WatchArgument = "--watch-icon-recovery";
     private const int SnapshotVersion = 1;
+    private const int StagingCleanupLimit = 32;
     private const int SnapshotSize = sizeof(int) + 16 + sizeof(int) + sizeof(long) + sizeof(byte);
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
     private static readonly NamedWaitHandleOptions LocalUser = new() { CurrentUserOnly = true, CurrentSessionOnly = true };
@@ -31,7 +32,9 @@ public sealed class IconRecovery : IDisposable
     public static void RepairPending(string cacheDirectory)
     {
         using var recoveryLock = RecoveryLock.Acquire();
-        RepairStoppedOwner(GetSnapshotPath(cacheDirectory));
+        string path = GetSnapshotPath(cacheDirectory);
+        RepairStoppedOwner(path);
+        CleanupStaging(path);
     }
 
     public static IconRecovery? TakeOver(string cacheDirectory) => Start(cacheDirectory, measureOnly: false);
@@ -314,19 +317,60 @@ public sealed class IconRecovery : IDisposable
 
     private static void WriteSnapshot(string path, Snapshot snapshot)
     {
-        var temporary = path + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
-        using (var writer = new BinaryWriter(stream))
+        string temporary = $"{path}.{snapshot.Token:N}.tmp";
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
         {
-            writer.Write(SnapshotVersion);
-            writer.Write(snapshot.Token.ToByteArray());
-            writer.Write(snapshot.OwnerId);
-            writer.Write(snapshot.OwnerCreated);
-            writer.Write(snapshot.OriginalHidden);
-            stream.Flush(flushToDisk: true);
-        }
+            using (stream)
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write(SnapshotVersion);
+                writer.Write(snapshot.Token.ToByteArray());
+                writer.Write(snapshot.OwnerId);
+                writer.Write(snapshot.OwnerCreated);
+                writer.Write(snapshot.OriginalHidden);
+                stream.Flush(flushToDisk: true);
+            }
 
-        File.Move(temporary, path, overwrite: true);
+            File.Move(temporary, path, overwrite: true);
+        }
+        catch
+        {
+            TryDeleteStaging(temporary);
+            throw;
+        }
+    }
+
+    private static void CleanupStaging(string path)
+    {
+        // A crashed writer may have left unpublished staging files. Only inspect this user's names.
+        TryDeleteStaging(path + ".tmp");
+        string prefix = Path.GetFileName(path) + ".";
+        try
+        {
+            foreach (string file in Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(path)!).Take(StagingCleanupLimit))
+            {
+                ReadOnlySpan<char> name = Path.GetFileName(file.AsSpan());
+                if (name.Length == prefix.Length + 32 + 4 &&
+                    name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                    name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) &&
+                    Guid.TryParseExact(name.Slice(prefix.Length, 32), "N", out _))
+                    TryDeleteStaging(file);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The new snapshot has its own name and does not depend on stale file cleanup.
+        }
+    }
+
+    private static void TryDeleteStaging(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Do not let an unavailable staging file hide a publication failure.
+        }
     }
 
     private sealed record Snapshot(Guid Token, int OwnerId, long OwnerCreated, bool OriginalHidden);
