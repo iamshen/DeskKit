@@ -1,3 +1,7 @@
+## Purpose
+
+<说明能力的用途及受益者>
+
 ## ADDED Requirements
 
 ### Requirement: <能力要求>

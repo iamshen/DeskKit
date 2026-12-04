@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 2026-12-04-standardize-local-delivery. Update Purpose after archive.
+规定 DeskKit 主控如何为一个可独立验收的成果立项，如何记录实际构建、测试和实机验证结果，以及通过验收后怎样将限定范围内的变更提交并快进合并到本地集成分支。
 
 ## Requirements
 
@@ -16,3 +16,10 @@ TBD - created by archiving change 2026-12-04-standardize-local-delivery. Update 
 #### Scenario: 验收失败
 - **WHEN** 必需验收失败
 - **THEN** 保留未勾选状态并继续排障
+
+### Requirement: 归档后复核正式规范
+主控 SHALL 在提交前对归档后的正式规范执行严格校验。
+
+#### Scenario: 归档新能力
+- **WHEN** CLI 同步新能力至正式规范
+- **THEN** 用途明确且全量严格校验通过
