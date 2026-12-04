@@ -1,0 +1,82 @@
+{
+  "editor": {
+    "note": {
+      "hwnd": 393944,
+      "pid": 7164,
+      "thread": 6216,
+      "role": "DeskKit.Note"
+    },
+    "editor": {
+      "hwnd": 196690,
+      "pid": 7164,
+      "thread": 6216,
+      "role": "Edit"
+    },
+    "popup": {
+      "hwnd": 262924,
+      "pid": 7164,
+      "thread": 6216,
+      "role": "Static"
+    },
+    "original": [
+      96,
+      151,
+      384,
+      304
+    ],
+    "editing": [
+      96,
+      151,
+      384,
+      304
+    ],
+    "name_before": "便签正文",
+    "name_during": "便签正文",
+    "note_still_embedded": true
+  },
+  "selection_and_undo": {
+    "selection": [
+      0,
+      7
+    ],
+    "restored_text": "恢复与搜索测量"
+  },
+  "pinyin": {
+    "layout": 134481924,
+    "imm": true,
+    "name": "",
+    "ime_window": {
+      "hwnd": 66304,
+      "pid": 7164,
+      "thread": 6216,
+      "role": "IME"
+    },
+    "trials": [
+      {
+        "shift_toggled": false,
+        "open_status": 1,
+        "before_space": "恢复与搜索测量",
+        "after_space": "恢复与搜索测量",
+        "after_candidate_number": "恢复与搜索测量"
+      },
+      {
+        "shift_toggled": true,
+        "open_status": 1,
+        "before_space": "恢复与搜索测量nihao",
+        "after_space": "恢复与搜索测量nihao "
+      }
+    ],
+    "foreground_after_composition": {
+      "hwnd": 262924,
+      "pid": 7164,
+      "thread": 6216,
+      "role": "Static"
+    },
+    "root_after_composition": {
+      "hwnd": 262924,
+      "pid": 7164,
+      "thread": 6216,
+      "role": "Static"
+    }
+  }
+}

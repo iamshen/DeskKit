@@ -1,0 +1,397 @@
+diff --git a/src/DeskKit.App/NoteWindow.EditorSession.cs b/src/DeskKit.App/NoteWindow.EditorSession.cs
+new file mode 100644
+index 0000000..9340e90
+--- /dev/null
++++ b/src/DeskKit.App/NoteWindow.EditorSession.cs
+@@ -0,0 +1,114 @@
++using System.ComponentModel;
++using System.Runtime.InteropServices;
++using DeskKit.Shell.Desktop;
++using DeskKit.Widgets;
++
++namespace DeskKit.App;
++
++internal sealed unsafe partial class NoteWindow
++{
++    private const uint EndEditorSessionMessage = 0x804C;
++    private nint editorSession;
++    private Rect editorSessionBounds;
++    private ShellFileDrop? editorSessionDrop;
++
++    private void BeginEditorSession()
++    {
++        if (editorSession != 0 || !embedded || enlarged || note.Collapsed || ActiveBody != editor)
++            return;
++        if (!GetWindowRect(editor, out Rect bounds))
++            throw new Win32Exception();
++
++        var origin = new CursorPoint { X = bounds.Left, Y = bounds.Top };
++        if (!ScreenToClient(window, ref origin))
++            throw new Win32Exception();
++        editorSessionBounds = new Rect { Left = origin.X, Top = origin.Y,
++            Right = bounds.Right - bounds.Left, Bottom = bounds.Bottom - bounds.Top };
++
++        nint popup = CreateWindowExW(0x00080080, "STATIC", "便签正文", 0x82000000,
++            bounds.Left, bounds.Top, editorSessionBounds.Right, editorSessionBounds.Bottom, 0, 0, module, 0);
++        if (popup == 0)
++            throw new Win32Exception();
++        editorSession = popup;
++        try
++        {
++            if (!SetWindowSubclass(popup, &EditorSessionProc, 1, (nuint)GCHandle.ToIntPtr(self)))
++                throw new Win32Exception();
++            nint accessibleLabel = CreateWindowExW(0, "STATIC", "便签正文", VisibleChild, 0, 0, 0, 0, popup, 0, module, 0);
++            if (accessibleLabel == 0 || SetParent(editor, popup) == 0 || GetParent(editor) != popup)
++                throw new Win32Exception();
++            if (!SetWindowPos(editor, accessibleLabel, 0, 0, editorSessionBounds.Right, editorSessionBounds.Bottom, 0x10))
++                throw new Win32Exception();
++            ApplyEditorSessionOpacity();
++            editorSessionDrop = ShellFileDrop.TryRegister(popup,
++                path => NoteStore.IsImageExtension(Path.GetExtension(path)), ImportImages);
++            ShowWindow(popup, 5);
++            if (GetForegroundWindow() != popup)
++                SetForegroundWindow(popup);
++            SetFocus(editor);
++        }
++        catch
++        {
++            CloseEditorSession();
++            throw;
++        }
++    }
++
++    private void LayoutEditorSession(int x, int y, int width, int height)
++    {
++        editorSessionBounds = new Rect { Left = x, Top = y, Right = width, Bottom = height };
++        AlignEditorSession();
++        MoveWindow(editor, 0, 0, width, height, true);
++    }
++
++    private void AlignEditorSession()
++    {
++        if (editorSession == 0)
++            return;
++        var point = new CursorPoint { X = editorSessionBounds.Left, Y = editorSessionBounds.Top };
++        if (ClientToScreen(window, ref point))
++            SetWindowPos(editorSession, 0, point.X, point.Y, editorSessionBounds.Right, editorSessionBounds.Bottom, 0x14);
++    }
++
++    private void ApplyEditorSessionOpacity()
++    {
++        if (editorSession != 0)
++            SetLayeredWindowAttributes(editorSession, 0, (byte)Math.Round(Math.Clamp(note.Opacity, 0, 1) * 255), 2);
++    }
++
++    private void CloseEditorSession()
++    {
++        nint popup = editorSession;
++        if (popup == 0)
++            return;
++        if (GetParent(editor) == popup && (SetParent(editor, window) == 0 || GetParent(editor) != window))
++            throw new Win32Exception();
++        editorSession = 0;
++        editorSessionDrop?.Dispose();
++        editorSessionDrop = null;
++        SetWindowPos(editor, label, editorSessionBounds.Left, editorSessionBounds.Top,
++            editorSessionBounds.Right, editorSessionBounds.Bottom, 0x10);
++        DestroyWindow(popup);
++    }
++
++    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
++    private static nint EditorSessionProc(nint hwnd, uint message, nuint wp, nint lp, nuint id, nuint reference)
++    {
++        var note = (NoteWindow)GCHandle.FromIntPtr((nint)reference).Target!;
++        if (note.editorSession == hwnd)
++        {
++            if (message is 0x111 or 0x133)
++                return SendMessageW(note.window, message, wp, lp);
++            if (message == 0x10 || message == 6 && (wp & 0xffff) == 0)
++            {
++                PostMessageW(note.window, EndEditorSessionMessage, (nuint)hwnd, 0);
++                return 0;
++            }
++        }
++        return DefSubclassProc(hwnd, message, wp, lp);
++    }
++
++    [DllImport("user32")] private static extern nint GetForegroundWindow();
++    [DllImport("user32", ExactSpelling = true)] private static extern bool PostMessageW(nint hwnd, uint message, nuint wp, nint lp);
++}
++
+diff --git a/src/DeskKit.App/NoteWindow.Layer.cs b/src/DeskKit.App/NoteWindow.Layer.cs
+index 70dd8a7..da9a51a 100644
+--- a/src/DeskKit.App/NoteWindow.Layer.cs
++++ b/src/DeskKit.App/NoteWindow.Layer.cs
+@@ -48,6 +48,7 @@ internal sealed unsafe partial class NoteWindow
+ 
+     private void ApplyLayer(bool topmost)
+     {
++        CloseEditorSession();
+         if (!GetWindowRect(window, out Rect bounds))
+             throw new Win32Exception();
+         uint style = unchecked((uint)GetWindowLongPtrW(window, StyleIndex));
+diff --git a/src/DeskKit.App/NoteWindow.Preview.cs b/src/DeskKit.App/NoteWindow.Preview.cs
+index b40c6cd..ec76313 100644
+--- a/src/DeskKit.App/NoteWindow.Preview.cs
++++ b/src/DeskKit.App/NoteWindow.Preview.cs
+@@ -50,7 +50,13 @@ internal sealed unsafe partial class NoteWindow
+     private void LayoutBody(int x, int y, int width, int height)
+     {
+         nint visible = ActiveBody;
+-        MoveWindow(visible, x, y, width, height, true);
++        if (editorSession != 0 && visible == editor && !enlarged)
++            LayoutEditorSession(x, y, width, height);
++        else
++        {
++            CloseEditorSession();
++            MoveWindow(visible, x, y, width, height, true);
++        }
+         ShowWindow(editor, !enlarged && visible == editor ? 8 : 0);
+         if (previewBody == 0)
+             return;
+diff --git a/src/DeskKit.App/NoteWindow.cs b/src/DeskKit.App/NoteWindow.cs
+index 5fb16c6..07f1326 100644
+--- a/src/DeskKit.App/NoteWindow.cs
++++ b/src/DeskKit.App/NoteWindow.cs
+@@ -231,6 +231,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
+         MoveWindow(colorPreset, bounds.Right - padding - colorWidth, Dip(3), colorWidth, Dip(26), true);
+         if (note.Collapsed)
+         {
++            CloseEditorSession();
+             RollUpToHeader();
+             return;
+         }
+@@ -403,6 +404,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
+         if (disposed)
+             return;
+         disposed = true;
++        Try(window, CloseEditorSession);
+         fileDrop?.Dispose();
+         if (window != 0)
+         {
+@@ -478,6 +480,17 @@ internal sealed unsafe partial class NoteWindow : IDisposable
+             case 5: // WM_SIZE
+                 note.Layout();
+                 break;
++            case 3: // WM_MOVE
++                note.AlignEditorSession();
++                break;
++            case EndEditorSessionMessage:
++                if (note.editorSession != 0 && (nint)wp == note.editorSession &&
++                    GetForegroundWindow() != note.editorSession)
++                {
++                    Try(hwnd, note.CloseEditorSession);
++                    Try(hwnd, note.Flush);
++                }
++                return 0;
+             case 0x007E when !note.desktopHosted && note.HasPinnedMonitor: // WM_DISPLAYCHANGE in preview.
+                 Try(hwnd, () => note.RestorePinnedMonitor(FenceMonitors.Read()));
+                 break;
+@@ -571,6 +584,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
+         if (note.embedded && ((message == 0x104 && wp == 32) ||
+             (message == 0x7B && (lp == -1 || hwnd == note.colorPreset))))
+         {
++            Try(note.window, note.CloseEditorSession);
+             note.ShowEmbeddedSystemMenu(lp == -1 || message == 0x104 ? -1 : lp);
+             return 0;
+         }
+@@ -585,6 +599,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
+             return 0;
+         if (message == 0x100 && wp == 9)
+         {
++            Try(note.window, note.CloseEditorSession);
+             Span<nint> order = stackalloc nint[5];
+             int count = 0;
+             order[count++] = note.colorPreset;
+@@ -611,6 +626,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
+         // Recheck on release because Explorer may finish switching its active window during the press.
+         if (message is 0x201 or 0x202 && note.embedded && hwnd == note.editor && GetFocus() != hwnd)
+             SetFocus(hwnd);
++        if (message == 0x202 && hwnd == note.editor && note.embedded)
++            Try(note.window, note.BeginEditorSession);
+         return result;
+     }
+ }
+diff --git a/tests/smoke/installed-note-ime-session-sandbox.py b/tests/smoke/installed-note-ime-session-sandbox.py
+new file mode 100644
+index 0000000..9812282
+--- /dev/null
++++ b/tests/smoke/installed-note-ime-session-sandbox.py
+@@ -0,0 +1,177 @@
++"""Exercise the same EDIT in a temporary native top-level during real Microsoft Pinyin editing."""
++import argparse
++import base64
++import ctypes as c
++from ctypes import wintypes as w
++from importlib import import_module
++import json
++import os
++from pathlib import Path
++import subprocess
++import time
++
++from calendar_window import child, find, is_window, owned, send
++
++focus_probe = import_module("installed-note-focus-sandbox")
++installed = focus_probe.installed
++native = focus_probe.input_probe
++
++
++def shell_powershell(source):
++    command = base64.b64encode(source.encode("utf-16-le")).decode("ascii")
++    return subprocess.check_output(
++        ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
++        timeout=12, creationflags=subprocess.CREATE_NO_WINDOW, encoding="utf8").strip()
++
++
++def accessible_name(window):
++    return shell_powershell(r"""
++    $ErrorActionPreference = 'Stop'
++    $ProgressPreference = 'SilentlyContinue'
++    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
++    Add-Type -AssemblyName Accessibility
++    Add-Type -ReferencedAssemblies Accessibility @'
++    using System;
++    using System.Runtime.InteropServices;
++    public static class NoteName {
++        [DllImport("oleacc")] static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint obj,
++            ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible accessible);
++        public static string Read(IntPtr hwnd) {
++            var iid = typeof(Accessibility.IAccessible).GUID;
++            Accessibility.IAccessible accessible;
++            Marshal.ThrowExceptionForHR(AccessibleObjectFromWindow(hwnd, unchecked((uint)-4), ref iid, out accessible));
++            try { return accessible.get_accName(0); }
++            finally { Marshal.ReleaseComObject(accessible); }
++        }
++    }
++'@
++    [NoteName]::Read([IntPtr]""" + str(window) + ")")
++
++
++def press(key):
++    native.inject(native.key(key), native.key(key, 2))
++    time.sleep(.12)
++
++
++def chord(letter):
++    key = ord(letter)
++    native.inject(native.key(0x11), native.key(key), native.key(key, 2), native.key(0x11, 2))
++    time.sleep(.23)
++
++
++def click_editor(editor):
++    point = native.middle(editor)
++    native.move(*point)
++    assert native.at(w.POINT(*point)) == editor
++    native.inject(native.button(2))
++    time.sleep(.08)
++    native.inject(native.button(4))
++    popup = native.wait(lambda: native.get_root(editor, 2) if focus_probe.foreground() == native.get_root(editor, 2)
++                        and native.pid(native.get_root(editor, 2)) == native.pid(editor)
++                        and (state := focus_probe.gui_state(0)["focus"]) and state["hwnd"] == editor else None,
++                        "The note's native EDIT did not become foreground in its session")
++    return popup
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--output", type=Path, required=True)
++    args = parser.parse_args()
++    if os.environ.get("USERNAME", "").casefold() != "wdagutilityaccount":
++        parser.error("Use the isolated Windows Sandbox account")
++    app = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "DeskKit" / "DeskKit.exe"
++    data = Path(os.environ["APPDATA"]) / "DeskKit"
++    assert app.is_file() and not data.exists() and not app.with_name("portable.flag").exists()
++    workspace = Path.home() / "DeskKitImeSession"
++    workspace.mkdir()
++    desktop = workspace / "RedirectedDesktop"
++    installed.redirect_desktop(desktop)
++    for index in range(12):
++        (desktop / f"z{index:02d}.txt").write_text("DeskKit IME fixture", encoding="utf8")
++    installed.seed(app.with_name("deskkit-cli.exe"), data, desktop)
++    prior = native.api("SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4)
++    assert prior
++    process = subprocess.Popen([app], cwd=app.parent)
++    evidence = {}
++
++    def save():
++        args.output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
++
++    try:
++        tray = owned(process, "DeskKit.Tray")
++        note = owned(process, "DeskKit.Note", focus_probe.PRIMARY, descendants=True)
++        installed.icon_list_ready(dict(preference_hidden=True, list_visible=False))
++        native.wait(lambda: native.visible(note) and native.embedded_in_explorer(note), "Desktop note not ready")
++        editor = child(note, 302)
++        original_text = focus_probe.contents(editor)
++        expected_name = accessible_name(editor)
++        original = native.frame(editor)
++        popup = click_editor(editor)
++        evidence["editor"] = dict(note=focus_probe.describe(note), editor=focus_probe.describe(editor), popup=focus_probe.describe(popup),
++                                  original=original, editing=native.frame(editor), name_before=expected_name,
++                                  name_during=accessible_name(editor), note_still_embedded=bool(native.embedded_in_explorer(note)))
++        save()
++        assert popup != note and native.pid(popup) == process.pid and native.embedded_in_explorer(note)
++        assert original == native.frame(editor)
++        assert evidence["editor"]["name_during"] == expected_name == "便签正文"
++
++        native.inject(native.key(0x23, 1), native.key(0x23, 3))
++        native.inject(native.key(0x10), native.key(0x24, 1), native.key(0x24, 3), native.key(0x10, 2))
++        time.sleep(.2)
++        selection = send(editor, 0xB0, 0, 0)
++        assert selection & 0xffff == 0 and selection >> 16 == len(original_text), (selection, original_text)
++        press(ord("Q"))
++        assert focus_probe.contents(editor) == "q"
++        chord("Z")
++        assert focus_probe.contents(editor) == original_text
++        evidence["selection_and_undo"] = dict(selection=[0, selection >> 16], restored_text=original_text)
++
++        layout_thread = focus_probe.describe(editor)["thread"]
++        if focus_probe.keyboard_layout(layout_thread) & 0xffff != 0x0804:
++            native.inject(native.key(0x5B), native.key(0x20), native.key(0x20, 2), native.key(0x5B, 2))
++            native.wait(lambda: focus_probe.keyboard_layout(layout_thread) & 0xffff == 0x0804,
++                        "Could not activate Microsoft Pinyin")
++            time.sleep(.7)
++        popup = click_editor(editor)
++        evidence["pinyin"] = {}
++        pinyin = focus_probe.verify_pinyin(editor, evidence["pinyin"])
++        evidence["pinyin"]["foreground_after_composition"] = focus_probe.describe(focus_probe.foreground())
++        evidence["pinyin"]["root_after_composition"] = focus_probe.describe(native.get_root(editor, 2))
++        assert pinyin == "你好"
++        assert focus_probe.contents(editor) == original_text + "你好"
++        shell_powershell("[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); Set-Clipboard -Value '粘贴测试'")
++        chord("V")
++        expected = original_text + "你好粘贴测试"
++        assert focus_probe.contents(editor) == expected
++        evidence["paste"] = dict(text=expected)
++        save()
++
++        press(9)
++        native.wait(lambda: not is_window(popup) and child(note, 302) == editor, "Tab did not restore the EDIT parent")
++        assert focus_probe.gui_state(focus_probe.describe(editor)["thread"])["focus"]["hwnd"] == child(note, 307)
++        evidence["tab"] = dict(returned_same_editor=True, next_control=307)
++
++        popup = click_editor(editor)
++        subprocess.Popen([Path(os.environ["WINDIR"]) / "explorer.exe", workspace])
++        folder = native.wait(lambda: find(None, None, "CabinetWClass", workspace.name), "Explorer folder not ready")
++        left, top, _, _ = original
++        focus_probe.place_folder(folder, left + 680, top)
++        native.wait(lambda: not is_window(popup) and child(note, 302) == editor,
++                    "External focus did not close the temporary editor window")
++        assert native.frame(editor) == original and native.embedded_in_explorer(note)
++        assert focus_probe.saved_notes(data)[focus_probe.PRIMARY] == expected
++        evidence["external_focus"] = dict(focus=focus_probe.describe(focus_probe.foreground()), persisted=expected,
++                                          popup_destroyed=True, restored_bounds=native.frame(editor))
++        send(tray, 0x111, 2, 0)
++        assert process.wait(timeout=6) == 0
++        installed.icon_list_ready(dict(preference_hidden=False, list_visible=True))
++        evidence["exit"] = dict(status=0, result="PASS")
++    finally:
++        if process.poll() is None:
++            process.kill()
++            process.wait()
++        save()
++
++
++if __name__ == "__main__":
++    main()
