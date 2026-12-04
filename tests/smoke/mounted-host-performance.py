@@ -238,6 +238,40 @@ def refresh_latency(view, files):
                             add_pixel_upper_ms=round(milliseconds(start, pixel_added), 2),
                             delete_ms=round(milliseconds(start_delete, deleted), 2),
                             delete_pixel_upper_ms=round(milliseconds(start_delete, pixel_deleted), 2)))
+    # Same-extension files can have identical icons. Calibrate against a distinct
+    # directory and require its actual Shell pixels, including after a cold worker start.
+    folder = files / "a-folder"
+    start = ticks()
+    folder.mkdir()
+    view.submitted(start, 13, 13)
+    reference = view.capture()
+    assert all(new != old for new, old in zip(reference, previous))
+    folder.rmdir()
+    view.changed(previous, lambda pixels, expected: pixels == expected)
+    for delay in (1.3, .12):
+        time.sleep(delay)
+        start = ticks()
+        folder.mkdir()
+        name_seen = None
+        def complete_frame():
+            nonlocal name_seen
+            pixels = view.capture()
+            observed = ticks()
+            if name_seen is None and pixels[0] == reference[0]:
+                name_seen = observed
+            return observed if pixels == reference else None
+        complete = wait_for(complete_frame, "The mounted directory icon did not match its Shell pixels")
+        submitted = view.submitted(start, 13, 13)
+        time.sleep(delay)
+        removed = ticks()
+        folder.rmdir()
+        restored = view.changed(previous, lambda current, expected: current == expected)
+        deleted = view.submitted(removed, 12, 12)
+        results.append(dict(item="folder", delay=delay, add_ms=round(milliseconds(start, submitted), 2),
+                            add_pixel_upper_ms=round(milliseconds(start, name_seen), 2),
+                            icon_pixel_upper_ms=round(milliseconds(start, complete), 2),
+                            delete_ms=round(milliseconds(removed, deleted), 2),
+                            delete_pixel_upper_ms=round(milliseconds(removed, restored), 2)))
     return results
 
 
@@ -350,7 +384,7 @@ def main():
                         [r["first_idle"]["total"], r["settled_refresh"]["total"], r["combined_visible"]["total"]] +
                         [s["total"] for s in r["final_idle"]]) > 25_000_000],
                     refresh=[r["trial"] for r in measurements if any(
-                        max(s["add_ms"], s["delete_ms"], s["add_pixel_upper_ms"], s["delete_pixel_upper_ms"]) > 200
+                        max(s["add_ms"], s["delete_ms"], s["add_pixel_upper_ms"], s["delete_pixel_upper_ms"], s.get("icon_pixel_upper_ms", 0)) > 200
                         for s in r["latency"])])
         print(json.dumps({"over_threshold": over}), flush=True)
         if args.check_thresholds:

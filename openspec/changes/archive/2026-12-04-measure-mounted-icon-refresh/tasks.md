@@ -1,0 +1,1 @@
+- [x] Windows 11 22631、11f55b0 Native AOT。mounted-host-performance.py --rounds 1 --settle 3 从实际挂载窗口同一帧读取名称和图标；两次目录新增和删除像素均在 200 ms 内，强杀守护恢复通过。原始数据见 mounted-11f55b0.jsonl。四窗静置超过 25 MB。
