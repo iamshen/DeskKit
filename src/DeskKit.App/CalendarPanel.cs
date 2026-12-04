@@ -64,6 +64,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
             var button = GetDlgItem(window, 100 + i);
             string suffix = day == DateTime.Today ? " 今天" : "";
             if (day == selected) suffix += " 已选择";
+            suffix += HolidaySchedule.Mark(day) switch { "休" => " 放假休息", "班" => " 调休上班", _ => "" };
             SetWindowTextW(button, $"{day:yyyy-MM-dd} {MonthCalendar.LunarLabel(day)}{suffix}");
             InvalidateRect(button, 0, false);
         }
@@ -142,7 +143,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                     var date = panel.firstCell.AddDays(item->Id - 100);
                     panel.renderer?.Draw(item->Dc, item->Bounds.Right, item->Bounds.Bottom, GetDpiForWindow(hwnd),
                         date.Day.ToString(), MonthCalendar.LunarLabel(date), date == DateTime.Today,
-                        date == panel.selected, date.Month != panel.selected.Month);
+                        date == panel.selected, date.Month != panel.selected.Month, HolidaySchedule.Mark(date));
                     if ((item->State & 0x10) != 0) DrawFocusRect(item->Dc, in item->Bounds);
                     return 1;
             }

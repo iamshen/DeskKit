@@ -9,15 +9,15 @@ public sealed class CalendarCellRenderer : IDisposable
 {
     private readonly FenceDrawing drawing = new();
     public void Draw(nint dc, int width, int height, uint dpi, string day, string lunar,
-        bool today, bool selected, bool adjacent)
-        => drawing.DrawCalendarCell(dc, width, height, dpi, day, lunar, today, selected, adjacent);
+        bool today, bool selected, bool adjacent, string holiday)
+        => drawing.DrawCalendarCell(dc, width, height, dpi, day, lunar, today, selected, adjacent, holiday);
     public void Dispose() => drawing.Dispose();
 }
 
 internal sealed unsafe partial class FenceDrawing
 {
     internal void DrawCalendarCell(nint dc, int width, int height, uint dpi, string day, string lunar,
-        bool today, bool selected, bool adjacent)
+        bool today, bool selected, bool adjacent, string holiday)
     {
         if (width <= 0 || height <= 0) return;
         Prepare(dc, width, height, dpi, preferHardware: false);
@@ -48,6 +48,11 @@ internal sealed unsafe partial class FenceDrawing
         Text(day, gridText, 0, 0, w, h * .6f, foreground, false);
         foreground.a = .5f;
         Text(lunar, gridText, 0, h * .53f, w, h * .47f, foreground, false);
+        if (holiday.Length != 0)
+        {
+            var badge = FenceTokens.Color(holiday == "休" ? 0x10B981u : 0xEF4444u, 1);
+            Text(holiday, gridText, w - 15, 0, 15, h * .52f, badge, false);
+        }
         var result = target->EndDraw(null, null);
         if (result.Failed) ReleaseTarget();
     }
