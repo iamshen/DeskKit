@@ -32,6 +32,7 @@ public sealed partial class TodoStore(string dataDirectory)
                 CREATE TABLE IF NOT EXISTS todo_repeat_links (
                     task_id TEXT PRIMARY KEY NOT NULL, successor_id TEXT NOT NULL UNIQUE
                 );
+                CREATE TABLE IF NOT EXISTS todo_monthly_anchors (task_id TEXT PRIMARY KEY NOT NULL, month_day INTEGER NOT NULL);
                 """ + additionalSchema);
 
     public string Add(string list, string content)
@@ -61,13 +62,18 @@ public sealed partial class TodoStore(string dataDirectory)
         using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "UPDATE todos SET content=$content,priority=$priority,due_date=$due,repeat_rule=$repeat WHERE id=$id";
+        command.CommandText = """
+            DELETE FROM todo_monthly_anchors WHERE task_id=$id
+              AND EXISTS (SELECT 1 FROM todos WHERE id=$id AND (due_date IS NOT $due OR repeat_rule IS NOT $repeat));
+            UPDATE todos SET content=$content,priority=$priority,due_date=$due,repeat_rule=$repeat WHERE id=$id;
+            SELECT changes();
+            """;
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$content", content);
         command.Parameters.AddWithValue("$priority", priority);
         command.Parameters.AddWithValue("$due", (object?)dueAt?.ToUnixTimeSeconds() ?? DBNull.Value);
         command.Parameters.AddWithValue("$repeat", (object?)TodoRecurrence.Key(repeat) ?? DBNull.Value);
-        bool found = command.ExecuteNonQuery() == 1;
+        bool found = (long)command.ExecuteScalar()! == 1;
         if (found)
         {
             command.CommandText = reminderDialog

@@ -39,6 +39,8 @@
 
 - 待办自绘原生列表需保留 `LBS_HASSTRINGS`，用 `LB_ADDSTRING` 提供辅助技术读取的完成状态和正文。`LB_GETITEMRECT` 以 `LB_ERR` 代表失败。`tests/smoke/todo-panel.ps1` 使用 MSAA 读名称，并通过 `PrintWindow` 默认标志从普通对话框读取勾选与删除线像素。
 
+- 重复待办在同一 SQLite 事务内保留完成记录和唯一后续实例。每月重复需保留原定日号，避免 1 月 31 日经过 2 月后把周期永久改到 28 日。用 `tests/smoke/todo-panel.ps1` 复验短月、重启和 31 日恢复；`python -B tests/smoke/todo-reminders.py` 核对实际定时器、弹窗和 Shell 接受回执。
+
 - 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 从临时文件将 PNG 与 DIB 交给真实 `WM_PASTE` 处理链路，再用 `PrintWindow` 检查 WIC 缩放像素和重启恢复；WinSta0 剪贴板内容不参与测试。
 
 - 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。用 M2 驻留减量归档内的 `measure-preview-and-guard.ps1` 对 AOT 预览宿主与原生守护采集 `WorkingSet64`。隔离 M2 合计三轮均低于 20 MB，见桌面 COM 延迟初始化归档；完整接管组合待独立桌面复验。

@@ -9,7 +9,7 @@ namespace DeskKit.App;
 internal sealed unsafe partial class TodoPanel
 {
     private const string DueFormat = "yyyy-MM-dd HH:mm";
-    private static readonly string[] RepeatNames = ["不重复", "每天", "工作日", "每周"];
+    private static readonly string[] RepeatNames = ["不重复", "每天", "工作日", "每周", "每月"];
 
     private sealed class DetailsPrompt(TodoItem item)
     {

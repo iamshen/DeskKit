@@ -28,18 +28,22 @@ public sealed partial class TodoStore
         using var candidate = connection.CreateCommand();
         candidate.Transaction = transaction;
         candidate.CommandText = """
-            SELECT due_date,repeat_rule FROM todos
+            SELECT due_date,repeat_rule,(SELECT month_day FROM todo_monthly_anchors WHERE task_id=$id) FROM todos
             WHERE id=$id AND coalesce(is_completed,0)=0 AND due_date IS NOT NULL
-              AND repeat_rule IN ('daily','weekdays','weekly')
+              AND repeat_rule IN ('daily','weekdays','weekly','monthly')
               AND NOT EXISTS (SELECT 1 FROM todo_repeat_links WHERE task_id=$id);
             """;
         candidate.Parameters.AddWithValue("$id", id);
         DateTimeOffset? next;
+        int day = 0;
         using (var row = candidate.ExecuteReader())
         {
             if (!row.Read() || ReadDue(row, 0) is not DateTimeOffset due)
                 return;
-            next = TodoRecurrence.Next(TodoRecurrence.Read(row.GetString(1)), due, DateTimeOffset.UtcNow, TimeZoneInfo.Local);
+            var repeat = TodoRecurrence.Read(row.GetString(1));
+            if (repeat == TodoRepeat.Monthly)
+                day = row.IsDBNull(2) ? due.ToLocalTime().Day : Math.Clamp(row.GetInt32(2), 1, 31);
+            next = TodoRecurrence.Next(repeat, due, DateTimeOffset.UtcNow, TimeZoneInfo.Local, day);
         }
         if (next is null)
             return;
@@ -51,10 +55,12 @@ public sealed partial class TodoStore
             SELECT $next,list_name,content,priority,$due,repeat_rule,unixepoch() FROM todos WHERE id=$id;
             INSERT INTO todo_repeat_links(task_id,successor_id) VALUES ($id,$next);
             INSERT INTO todo_dialog_reminders(task_id) SELECT $next FROM todo_dialog_reminders WHERE task_id=$id;
+            INSERT INTO todo_monthly_anchors(task_id,month_day) SELECT $next,$day WHERE $day > 0;
             """;
         insert.Parameters.AddWithValue("$id", id);
         insert.Parameters.AddWithValue("$next", Guid.NewGuid().ToString("N"));
         insert.Parameters.AddWithValue("$due", next.Value.ToUnixTimeSeconds());
+        insert.Parameters.AddWithValue("$day", day);
         insert.ExecuteNonQuery();
     }
 }
