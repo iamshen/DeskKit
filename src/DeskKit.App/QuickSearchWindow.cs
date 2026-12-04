@@ -62,7 +62,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private const int LabelId = 201, InputId = 202, CategoryId = 203, StatusId = 204, ResultsId = 205;
     private const uint WmClose = 0x10, WmDrawItem = 0x2B, WmInitDialog = 0x110, WmCommand = 0x111, WmTimer = 0x113;
     private const uint WmActivate = 0x06, WmEraseBackground = 0x14, WmEditColor = 0x133, WmListColor = 0x134;
-    private const uint WmDpiChanged = 0x02E0, WmAccept = 0x8064;
+    private const uint WmDpiChanged = 0x02E0, WmAccept = 0x8064, WmCheckFocus = 0x8065;
     private const uint LbAddString = 0x180, LbResetContent = 0x184, LbSetCurSel = 0x186, LbGetCurSel = 0x188, LbSetItemHeight = 0x1A0;
     private const int QueryLimit = 256;
     private readonly nint owner;
@@ -489,6 +489,10 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             return 0;
         switch (message)
         {
+            case WmCheckFocus:
+                if (GetForegroundWindow() != window)
+                    panel.Dispose();
+                return 1;
             case WmClose:
                 panel.Dispose();
                 return 1;
@@ -537,6 +541,8 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private static nint KeyboardProc(nint window, uint message, nuint key, nint parameter, nuint id, nuint reference)
     {
         var panel = (QuickSearchWindow)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (message == 0x0008 && panel.hwnd != 0) // WM_KILLFOCUS
+            PostMessageW(panel.hwnd, WmCheckFocus, 0, 0);
         if (message == 0x10D) // WM_IME_STARTCOMPOSITION
             panel.composing = true;
         else if (message == 0x10E)
