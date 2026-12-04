@@ -179,10 +179,16 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             return 1;
         }
         bool rebuildTick = message == 0x113 && wp == RebuildTimer;
-        if (!rebuildTick && (message != 0x111 || wp is not (1 or PickFolderId or SynchronizeId or RebuildId or PageSelectionChanged))) return 0;
+        bool ruleDrag = dragListMessage != 0 && message == dragListMessage && wp == RuleListId;
+        if (!rebuildTick && !ruleDrag && message != 0x111) return 0;
+        nint state = GetWindowLongPtrW(hwnd, offset);
+        if (state == 0)
+            return 0;
         try
         {
-            var center = (SettingsCenter)GCHandle.FromIntPtr(GetWindowLongPtrW(hwnd, offset)).Target!;
+            var center = (SettingsCenter)GCHandle.FromIntPtr(state).Target!;
+            if (ruleDrag)
+                return center.HandleRuleDrag(hwnd, (DragListInfo*)lp);
             if (rebuildTick)
             {
                 center.FinishIndexRebuild(hwnd);
@@ -210,6 +216,8 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                         IsDlgButtonChecked(hwnd, 104) == 1, ReadFolder(hwnd, verify: false));
                     EndDialog(hwnd, 1);
                     break;
+                default:
+                    return center.selectedPage == 2 && center.RuleCommand(hwnd, wp) ? 1 : 0;
             }
         }
         catch (Exception error) when (IsSettingsError(error))

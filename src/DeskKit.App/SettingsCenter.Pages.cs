@@ -14,7 +14,7 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 22 : canRebuild ? 29 : 27));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 29 : canRebuild ? 36 : 34));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -26,8 +26,15 @@ internal sealed partial class SettingsCenter
         template.Item(122, 55, 218, 14, AppearanceIconSizeId, 0x82, "", child);
         template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
         template.Item(122, 51, 218, 12, RuleExclusionLabelId, 0x82, "排除文件名（通配符，每行一个）", child);
-        template.Item(122, 64, 218, 62, RuleExclusionId, 0x81, "", child | tab | 0x002010c4, 0x200);
-        template.Item(122, 130, 218, 16, RulesStateId, 0x82, "", child);
+        template.Item(122, 64, 218, 28, RuleExclusionId, 0x81, "", child | tab | 0x002010c4, 0x200);
+        template.Item(122, 96, 218, 12, RuleListLabelId, 0x82, "自定义规则（从上到下优先匹配）", child);
+        template.Item(122, 109, 218, 40, RuleListId, 0x83, "", child | tab | 0x00200001, 0x200);
+        template.Item(122, 151, 42, 16, AddRuleId, 0x80, "新增…", child | tab);
+        template.Item(166, 151, 42, 16, EditRuleId, 0x80, "编辑…", child | tab);
+        template.Item(210, 151, 42, 16, DeleteRuleId, 0x80, "删除", child | tab);
+        template.Item(254, 151, 42, 16, MoveRuleUpId, 0x80, "上移", child | tab);
+        template.Item(298, 151, 42, 16, MoveRuleDownId, 0x80, "下移", child | tab);
+        template.Item(236, 34, 104, 12, RulesStateId, 0x82, "", child);
 
         template.Item(122, 35, 218, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
         template.Item(122, 54, 218, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
@@ -92,7 +99,8 @@ internal sealed partial class SettingsCenter
     {
         0 => [104],
         1 => [AppearanceThemeId, AppearanceIconSizeId],
-        2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RulesStateId],
+        2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
+            EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
         4 => [105, 106, 109, 107, 108, RebuildId, RebuildStatusId],
         _ => []

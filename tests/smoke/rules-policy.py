@@ -57,77 +57,82 @@ def run(profile, desktop, exercise):
             process.wait()
 
 
-with tempfile.TemporaryDirectory(prefix="DeskKit-rule-policy-") as temp:
-    root = Path(temp)
-    profile, desktop = root / "profile", root / "desktop"
-    profile.mkdir()
-    desktop.mkdir()
-    rules = profile / "rules.json"
-    layout = profile / "layout.json"
-    marker = root / "opened.marker"
-    source = desktop / "sample.cmd"
-    contents = b'@echo opened>"%~dp0..\\opened.marker"\r\n'
-    rule = {"id": "commands", "target_fence_id": "fixture", "priority": 3,
-            "conditions": {"match_type": "extension", "extensions": [".cmd"]}, "unrecognized": 25}
-    initial = {"version": 2, "auto_organize_new_files": False, "rules": [rule], "future": {"value": 17}}
-    rules.write_text(json.dumps(initial), encoding="utf-8")
+def main():
+    with tempfile.TemporaryDirectory(prefix="DeskKit-rule-policy-") as temp:
+        root = Path(temp)
+        profile, desktop = root / "profile", root / "desktop"
+        profile.mkdir()
+        desktop.mkdir()
+        rules = profile / "rules.json"
+        layout = profile / "layout.json"
+        marker = root / "opened.marker"
+        source = desktop / "sample.cmd"
+        contents = b'@echo opened>"%~dp0..\\opened.marker"\r\n'
+        rule = {"id": "commands", "target_fence_id": "fixture", "priority": 3,
+                "conditions": {"match_type": "extension", "extensions": [".cmd"]}, "unrecognized": 25}
+        initial = {"version": 2, "auto_organize_new_files": False, "rules": [rule], "future": {"value": 17}}
+        rules.write_text(json.dumps(initial), encoding="utf-8")
 
-    def edit(process, tray):
-        send(tray, 0x111, 6, 0)
-        baseline = layout.read_bytes()
-        fence = wait_for(lambda: windows(process.pid).get(("DeskKit.DesktopFence", "fixture")))
-        source.write_bytes(contents)
-        time.sleep(.45)
-        activate(fence)
-        assert not marker.exists()
+        def edit(process, tray):
+            send(tray, 0x111, 6, 0)
+            baseline = layout.read_bytes()
+            fence = wait_for(lambda: windows(process.pid).get(("DeskKit.DesktopFence", "fixture")))
+            source.write_bytes(contents)
+            time.sleep(.45)
+            activate(fence)
+            assert not marker.exists()
 
-        dialog = open_settings(process, tray)
-        assert send(child(dialog, AUTOMATIC), 0xf0, 0, 0) == 0
-        send(child(dialog, AUTOMATIC), 0xf1, 1, 0)
-        set_exclusions(dialog, "discard*")
-        close(process, dialog, 1)
-        time.sleep(.35)
-        activate(fence)
-        wait_for(marker.exists)
-        marker.unlink()
-        assert json.loads(rules.read_text(encoding="utf-8")) == {
-            **initial, "auto_organize_new_files": True, "excluded_patterns": ["discard*"],
-        }
+            dialog = open_settings(process, tray)
+            assert send(child(dialog, AUTOMATIC), 0xf0, 0, 0) == 0
+            send(child(dialog, AUTOMATIC), 0xf1, 1, 0)
+            set_exclusions(dialog, "discard*")
+            close(process, dialog, 1)
+            time.sleep(.35)
+            activate(fence)
+            wait_for(marker.exists)
+            marker.unlink()
+            assert json.loads(rules.read_text(encoding="utf-8")) == {
+                **initial, "auto_organize_new_files": True, "excluded_patterns": ["discard*"],
+            }
 
-        dialog = open_settings(process, tray)
-        set_exclusions(dialog, "sample*\r\ndiscard*")
-        close(process, dialog, 1)
-        time.sleep(.35)
-        activate(fence)
-        time.sleep(.25)
-        assert not marker.exists()
-        assert windows(process.pid)["DeskKit.DesktopFence", "fixture"] == fence
-        assert source.read_bytes() == contents and layout.read_bytes() == baseline
+            dialog = open_settings(process, tray)
+            set_exclusions(dialog, "sample*\r\ndiscard*")
+            close(process, dialog, 1)
+            time.sleep(.35)
+            activate(fence)
+            time.sleep(.25)
+            assert not marker.exists()
+            assert windows(process.pid)["DeskKit.DesktopFence", "fixture"] == fence
+            assert source.read_bytes() == contents and layout.read_bytes() == baseline
 
-        dialog = open_settings(process, tray)
-        set_exclusions(dialog, "")
-        close(process, dialog, 2)
-        assert json.loads(rules.read_text(encoding="utf-8"))["excluded_patterns"] == ["sample*", "discard*"]
+            dialog = open_settings(process, tray)
+            set_exclusions(dialog, "")
+            close(process, dialog, 2)
+            assert json.loads(rules.read_text(encoding="utf-8"))["excluded_patterns"] == ["sample*", "discard*"]
 
-    run(profile, desktop, edit)
+        run(profile, desktop, edit)
 
-    def reopen(process, tray):
-        dialog = open_settings(process, tray)
-        assert send(child(dialog, AUTOMATIC), 0xf0, 0, 0) == 1
-        assert read_exclusions(dialog) == "sample*\r\ndiscard*"
-        close(process, dialog, 2)
+        def reopen(process, tray):
+            dialog = open_settings(process, tray)
+            assert send(child(dialog, AUTOMATIC), 0xf0, 0, 0) == 1
+            assert read_exclusions(dialog) == "sample*\r\ndiscard*"
+            close(process, dialog, 2)
 
-    run(profile, desktop, reopen)
-    layout.unlink()
-    malformed = b'{"version":2,"rules":['
-    rules.write_bytes(malformed)
+        run(profile, desktop, reopen)
+        layout.unlink()
+        malformed = b'{"version":2,"rules":['
+        rules.write_bytes(malformed)
 
-    def corrupt(process, tray):
-        dialog = open_settings(process, tray)
-        assert not c.windll.user32.IsWindowEnabled(child(dialog, AUTOMATIC))
-        assert not c.windll.user32.IsWindowEnabled(child(dialog, EXCLUSIONS))
-        close(process, dialog, 1)
-        assert rules.read_bytes() == malformed
+        def corrupt(process, tray):
+            dialog = open_settings(process, tray)
+            assert not c.windll.user32.IsWindowEnabled(child(dialog, AUTOMATIC))
+            assert not c.windll.user32.IsWindowEnabled(child(dialog, EXCLUSIONS))
+            close(process, dialog, 1)
+            assert rules.read_bytes() == malformed
 
-    run(profile, desktop, corrupt)
-    print("native_rules=True automatic_refresh=True excluded_from_existing_fence=True cancel=True restart=True preserved=True malformed_untouched=True")
+        run(profile, desktop, corrupt)
+        print("native_rules=True automatic_refresh=True excluded_from_existing_fence=True cancel=True restart=True preserved=True malformed_untouched=True")
+
+
+if __name__ == "__main__":
+    main()
