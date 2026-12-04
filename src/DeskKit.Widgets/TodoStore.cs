@@ -6,34 +6,13 @@ public sealed record TodoItem(string Id, string ListName, string Content, bool C
 
 public sealed class TodoStore(string dataDirectory)
 {
-    private SqliteConnection Open()
-    {
-        Directory.CreateDirectory(dataDirectory);
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = Path.GetFullPath(Path.Combine(dataDirectory, "deskkit.db")),
-            Pooling = false
-        }.ToString());
-        try
-        {
-            connection.Open();
-            using var schema = connection.CreateCommand();
-            schema.CommandText = """
+    private SqliteConnection Open() => WidgetDatabase.Open(dataDirectory, """
                 CREATE TABLE IF NOT EXISTS todos (
                     id TEXT PRIMARY KEY NOT NULL, list_name TEXT DEFAULT 'default', content TEXT NOT NULL,
                     is_completed INTEGER DEFAULT 0, priority INTEGER DEFAULT 1, due_date INTEGER,
                     repeat_rule TEXT, created_at INTEGER NOT NULL, completed_at INTEGER
                 );
-                """;
-            schema.ExecuteNonQuery();
-            return connection;
-        }
-        catch
-        {
-            connection.Dispose();
-            throw;
-        }
-    }
+                """);
 
     public string Add(string list, string content)
     {
