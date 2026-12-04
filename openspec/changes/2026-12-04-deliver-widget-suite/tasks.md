@@ -1,0 +1,35 @@
+# M4 轻办公验收
+
+首次审计基线 `2818b20`。目前原生窗口与产物证据主要覆盖 Windows 11 企业版 22631、win-x64、.NET SDK 11.0.100。
+
+## 1. 图片便签
+
+- [x] 4.1 [本地存储](../archive/2026-12-04-persist-desktop-notes/tasks.md)与[独立原生便签](../archive/2026-12-04-show-desktop-notes/tasks.md)。验证多窗口、正文保存、独立位置、关闭前保存、重启恢复和可访问名称。
+- [x] 4.2 [WIC 降采样与放大视图](../archive/2026-12-04-show-desktop-notes/tasks.md)、[图片拖入](../archive/2026-12-04-drop-note-images/tasks.md)与[原图另存](../archive/2026-12-04-save-note-original/tasks.md)。验证隔离 PNG/DIB 经真实 `WM_PASTE`、实际绘制像素、原图字节和恢复。
+- [x] 4.3 [标题栏六色切换](../archive/2026-12-04-switch-note-colors/tasks.md)、[便签回收与恢复](../archive/2026-12-04-restore-deleted-notes/tasks.md)及[历史便签快捷搜索入口](../archive/2026-12-04-build-quick-search/tasks.md)。
+- [x] 4.4 [Markdown 行内加粗、斜体和删除线](../archive/2026-12-04-format-note-markdown/tasks.md)，验证真实系统菜单、中文选区、撤销、光标与重启读回。
+- [ ] 4.20 补齐轻量富文本渲染及 Markdown 导出，核对字号、文字颜色/高亮、无序/有序列表与内联勾选清单。
+- [ ] 4.5 补齐并验证便签独立透明度、收成标题条和贴边自动隐藏，以及轻办公原生桌面嵌入、置顶切换和副屏绑定行为。
+- [ ] 4.6 在支持的 Win11 24H2+ 交互桌面使用真实截图剪贴板 Ctrl+V、拖入独立窗口、固定副屏并重启。验证原图、位置、跨 DPI 和 Win+D。当前证据覆盖原生消息链路和单一显示器。
+
+## 2. 桌面待办
+
+- [x] 4.7 [快速回车新增、勾选/恢复和完成项沉底](../archive/2026-12-04-show-desktop-todos/tasks.md)及[全部、今日、已完成和自建清单](../archive/2026-12-04-organize-todo-lists/tasks.md)。
+- [x] 4.8 [正文、优先级和截止时间](../archive/2026-12-04-edit-todo-details/tasks.md)、[每天/工作日/每周](../archive/2026-12-04-repeat-todo-tasks/tasks.md)及[每月重复](../archive/2026-12-04-repeat-todos-monthly/tasks.md)。
+- [x] 4.9 [到期弹窗和 Shell 通知](../archive/2026-12-04-remind-due-todos/tasks.md)。已验证托盘时钟、实际弹窗、Shell 接受、完成排除、改期通知、重启去重和日程回归。
+- [ ] 4.10 在设置中心提供待办完成项自动折叠，并保留查看、恢复已完成任务的入口。
+
+## 3. 桌面月历和轻办公设置
+
+- [x] 4.11 [原生月历](../archive/2026-12-04-show-desktop-calendar/tasks.md)、[二十四节气](../archive/2026-12-04-show-calendar-solar-terms/tasks.md)、[放假与调休标记](../archive/2026-12-04-mark-calendar-holidays/tasks.md)和[农历及节假日设置](../archive/2026-12-04-configure-calendar-display/tasks.md)。
+- [x] 4.12 [日程新建](../archive/2026-12-04-create-calendar-event/tasks.md)、[跨月重复](../archive/2026-12-04-expand-calendar-recurrence/tasks.md)、[后台定时提醒](../archive/2026-12-04-deliver-calendar-reminders/tasks.md)和[底部近期日程及待办预览](../archive/2026-12-04-preview-upcoming-calendar-items/tasks.md)。
+- [x] 4.13 [选择同步目录、SQLite/原图一致快照、版本冲突保留](../archive/2026-12-04-sync-widget-snapshots/tasks.md)及[后台监听](../archive/2026-12-04-watch-widget-sync-directory/tasks.md)。无冲突版本在下一次启动导入，运行中的窗口仍显示原数据库内容。
+- [ ] 4.14 设置中心增加默认便签配色/字号和提醒提示音开关，验证重启读回与真实系统通知或弹窗行为。
+- [ ] 4.15 在启用的实际文件同步目录复验断网、恢复和另一设备的文件抵达。运行中的轻办公窗口实时应用入站更新仍未实现；已验证本地目录离线模拟与下一次启动安全导入。
+- [ ] 4.16 倒数日/纪念日为 PRD 可选项，当前尚未提供。
+
+## 4. 稳定性与正式验收
+
+- [x] 4.17 已取得双 Native AOT 与原生窗口回归证据，月历和同步监听在 `c0dd1f2` 发布后复跑通过。单独的 SQLite 数据目录、便携数据与发布使用记录可见对应子案。
+- [x] 4.18 [轻办公窗口驻留诊断](../archive/2026-12-04-measure-widget-residency/tasks.md)在 `4ed91f0` 的空格布局便携宿主中观察到关闭窗口后 18,644,992–21,823,488 B，独立快捷搜索预览关闭后 18,444,288 B。
+- [ ] 4.19 在最终发布基线、真实已挂载布局与配置组合中复验 25 MB 静置上限和 500 ms 冷启动，保留正常退出及强杀恢复实际证据。空布局无守护诊断不可代替整个产品验收。
