@@ -4,3 +4,4 @@ IDWriteFactory
 IDWriteTextLayout
 IWICImagingFactory
 DWRITE_FACTORY_TYPE
+IDesktopWallpaper

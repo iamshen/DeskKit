@@ -8,10 +8,23 @@ internal static class FencePreview
     internal static int Run(string[] args)
     {
         string? frame = null;
-        if (args.Length > 2 && args[^1].StartsWith("--frame=", StringComparison.Ordinal))
+        string? wallpaper = null;
+        FenceMaterial material = FenceMaterial.Solid;
+        int positional = args.Length < 2 ? -1 : Array.FindIndex(args, 2, argument => argument.StartsWith("--", StringComparison.Ordinal));
+        if (positional >= 0)
         {
-            frame = args[^1]["--frame=".Length..];
-            args = args[..^1];
+            foreach (string option in args[positional..])
+            {
+                if (option.StartsWith("--frame=", StringComparison.Ordinal))
+                    frame = option["--frame=".Length..];
+                else if (option.StartsWith("--wallpaper=", StringComparison.Ordinal))
+                    wallpaper = Path.GetFullPath(option["--wallpaper=".Length..]);
+                else if (option == "--acrylic")
+                    material = FenceMaterial.Acrylic;
+                else
+                    return 2;
+            }
+            args = args[..positional];
         }
         if (args.Length < 2 || args.Length > 5 || !Directory.Exists(args[1]))
             return 2;
@@ -35,7 +48,7 @@ internal static class FencePreview
         string title = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         var source = new DirectorySource(DirectorySourceKind.Mapped, path);
         using var window = new DesktopFenceWindow(0, 120, 110, 392, 312, title, FenceSession.ReadItems([source]),
-            new FenceAppearance(theme, Opacity: opacity), FenceIconCommand.LoadAsync, list);
+            new FenceAppearance(theme, Opacity: opacity, Material: material), FenceIconCommand.LoadAsync, list, previewWallpaper: wallpaper);
         if (frame is not null)
         {
             using FileStream output = new(frame, FileMode.CreateNew, FileAccess.Write, FileShare.Read);

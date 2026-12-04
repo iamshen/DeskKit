@@ -43,14 +43,17 @@ public readonly record struct NoteColors(uint Body, uint Header, uint Text)
 public sealed record NotePicture(int Width, int Height, byte[] Bgra)
 {
     // Match the preview to the viewport and retain no original-sized pixel buffer.
-    public static unsafe NotePicture Read(string path, int maxWidth, int maxHeight)
+    public static NotePicture Read(string path, int maxWidth, int maxHeight) =>
+        Read(path, maxWidth, maxHeight, out _);
+
+    internal static unsafe NotePicture Read(string path, int maxWidth, int maxHeight, out System.Drawing.Size originalSize)
     {
         Marshal.ThrowExceptionForHR(CoInitializeEx(0, 2));
-        try { return Decode(path, maxWidth, maxHeight); }
+        try { return Decode(path, maxWidth, maxHeight, out originalSize); }
         finally { CoUninitialize(); }
     }
 
-    private static unsafe NotePicture Decode(string path, int maxWidth, int maxHeight)
+    private static unsafe NotePicture Decode(string path, int maxWidth, int maxHeight, out System.Drawing.Size originalSize)
     {
         Guid clsid = new("cacaf262-9370-4615-a13b-9f5539da4c0a");
         Guid iid = new("ec5ec8a9-c395-4314-9c77-54d7a935ff70");
@@ -69,6 +72,7 @@ public sealed record NotePicture(int Width, int Height, byte[] Bgra)
             decoder->GetFrame(0, &frame);
             uint width, height;
             frame->GetSize(&width, &height);
+            originalSize = new(checked((int)width), checked((int)height));
             double scale = Math.Min(1d, Math.Min(Math.Clamp(maxWidth, 1, 2048) / (double)width,
                 Math.Clamp(maxHeight, 1, 2048) / (double)height));
             uint scaledWidth = Math.Max(1u, (uint)(width * scale)), scaledHeight = Math.Max(1u, (uint)(height * scale));

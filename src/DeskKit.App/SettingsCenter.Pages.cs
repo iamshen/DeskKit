@@ -16,7 +16,7 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         bool canRebuild = tray is not null && search is not null;
-        int count = tray is null ? 59 : canRebuild ? 66 : 64;
+        int count = tray is null ? 61 : canRebuild ? 68 : 66;
         if (tray?.HasDesktopMenu == true)
             count++;
         if (tray?.HasDesktopHost == true)
@@ -44,7 +44,9 @@ internal sealed partial class SettingsCenter
             template.Item(122, 149, 104, 17, RestoreNativeDesktopId, 0x80, "退出并恢复原生桌面", child | tab);
         template.Item(236, 152, 104, 13, LayoutBackupStatusId, 0x82, "", child);
         template.Item(122, 34, 62, 14, AppearanceThemeId, 0x82, "格子主题", child);
-        template.Item(186, 31, 125, 68, ThemeModeId, 0x85, "", child | tab | 0x200003);
+        template.Item(186, 31, 62, 68, ThemeModeId, 0x85, "", child | tab | 0x200003);
+        template.Item(255, 34, 27, 14, MaterialLabelId, 0x82, "材质", child);
+        template.Item(282, 31, 58, 60, MaterialId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 55, 62, 14, AppearanceIconSizeId, 0x82, "全局图标大小", child);
         template.Item(186, 52, 125, 85, IconSizeId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 77, 218, 12, 240, 0x82, "全局不透明度（0–100%，留空使用主题默认值）", child);
@@ -147,7 +149,8 @@ internal sealed partial class SettingsCenter
     {
         0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId,
             DesktopMenuSettingId, ConflictDetectionSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
-        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId, 255, FontFamilyId],
+        1 => [AppearanceThemeId, ThemeModeId, MaterialLabelId, MaterialId, AppearanceIconSizeId, IconSizeId, 240, 241,
+            SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId, 255, FontFamilyId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
@@ -158,6 +161,9 @@ internal sealed partial class SettingsCenter
 
     private const int ThemeModeId = 242;
     private static readonly string[] ThemeModes = ["system", "light", "dark"];
+    private const int MaterialLabelId = 257, MaterialId = 258;
+    private static readonly string[] Materials = ["solid", "acrylic"];
+    private int originalMaterial;
     private const int IconSizeId = 243;
     private static readonly int[] IconSizes = [24, 32, 48, 64];
     private const int PaletteId = 245;
@@ -191,6 +197,8 @@ internal sealed partial class SettingsCenter
             text = new string(chars, 0, GetWindowTextW(field, chars, buffer.Length)).Trim();
         int mode = (int)SendMessageW(GetDlgItem(hwnd, ThemeModeId), 0x147, 0, 0); // CB_GETCURSEL
         if ((uint)mode >= ThemeModes.Length) throw new InvalidDataException("请选择格子主题。");
+        int material = (int)SendMessageW(GetDlgItem(hwnd, MaterialId), 0x147, 0, 0);
+        if ((uint)material >= Materials.Length) throw new InvalidDataException("请选择格子材质。");
         int iconIndex = (int)SendMessageW(GetDlgItem(hwnd, IconSizeId), 0x147, 0, 0);
         if ((uint)iconIndex >= IconSizes.Length) throw new InvalidDataException("请选择图标大小。");
         int iconSize = IconSizes[iconIndex];
@@ -213,7 +221,9 @@ internal sealed partial class SettingsCenter
         int textSize = TextSizes[sizeIndex];
         int fontIndex = (int)SendMessageW(GetDlgItem(hwnd, FontFamilyId), 0x147, 0, 0);
         if ((uint)fontIndex >= FontFamilies.Length) throw new InvalidDataException("请选择格子字体。");
-        if (fontIndex == originalFontIndex && textSize == originalTextSize && edge == originalEdgeDistance && delay == originalDelay && radius == originalRadius && text == originalOpacityText && mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
+        if (material == originalMaterial && fontIndex == originalFontIndex && textSize == originalTextSize &&
+            edge == originalEdgeDistance && delay == originalDelay && radius == originalRadius && text == originalOpacityText &&
+            mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
         double? value = null;
         if (text.Length != 0)
         {
@@ -225,6 +235,7 @@ internal sealed partial class SettingsCenter
         var next = LayoutStore.Load(directory);
         if (text != originalOpacityText) next.SetGlobalOpacity(value);
         if (mode != originalMode) next.SetThemeMode(ThemeModes[mode]);
+        if (material != originalMaterial) next.SetMaterial(Materials[material]);
         if (iconSize != originalIconSize) next.SetGlobalIconSize(iconSize);
         if (palette != originalPalette) next.SetGlobalPalette(FenceMenu.Palettes[palette].Key);
         if (radius != originalRadius) next.SetCornerRadius(radius);
@@ -236,6 +247,7 @@ internal sealed partial class SettingsCenter
         applyAppearance?.Invoke(next);
         originalOpacityText = text;
         originalMode = mode;
+        originalMaterial = material;
         originalIconSize = iconSize;
         originalPalette = palette;
         originalRadius = radius;
@@ -259,6 +271,11 @@ internal sealed partial class SettingsCenter
                     SendListText(combo, 0x143, 0, name); // CB_ADDSTRING
                 originalMode = Math.Max(0, Array.FindIndex(ThemeModes, mode => string.Equals(mode, theme.Mode, StringComparison.OrdinalIgnoreCase)));
                 SendMessageW(combo, 0x14e, (nuint)originalMode, 0); // CB_SETCURSEL
+                nint materials = GetDlgItem(hwnd, MaterialId);
+                SendListText(materials, 0x143, 0, "半透明纯色");
+                SendListText(materials, 0x143, 0, "毛玻璃亚克力");
+                originalMaterial = theme.Material == "acrylic" ? 1 : 0;
+                SendMessageW(materials, 0x14e, (nuint)originalMaterial, 0);
                 nint sizes = GetDlgItem(hwnd, IconSizeId);
                 foreach (int size in IconSizes)
                     SendListText(sizes, 0x143, 0, $"{size} DIP");

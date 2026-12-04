@@ -3,6 +3,8 @@ using Windows.Win32.Graphics.Direct2D.Common;
 
 namespace DeskKit.Host.Rendering;
 
+public enum FenceMaterial { Solid, Acrylic }
+
 public enum FenceTheme { System, Light, Dark }
 public enum FencePalette { Default, Obsidian, Mist, Sky, Sage, Sand, Indigo }
 
@@ -10,7 +12,8 @@ public readonly record struct FenceAppearance(
     FenceTheme Theme = FenceTheme.System,
     FencePalette Palette = FencePalette.Default,
     double? Opacity = null,
-    int IconSize = FenceTokens.IconSize, float CornerRadius = FenceTokens.Radius, int TextSize = 12, string FontFamily = "default")
+    int IconSize = FenceTokens.IconSize, float CornerRadius = FenceTokens.Radius, int TextSize = 12, string FontFamily = "default",
+    FenceMaterial Material = FenceMaterial.Solid)
 {
     public double BodyOpacity => FenceTokens.Resolve(this, false).Body.a;
 }

@@ -91,6 +91,12 @@ public sealed partial class LayoutStore
         EditableTheme()["icon_size"] = size;
     }
 
+    public void SetMaterial(string material)
+    {
+        if (material is not ("acrylic" or "solid")) throw new ArgumentOutOfRangeException(nameof(material));
+        EditableTheme()["material"] = material;
+    }
+
     public void SetThemeMode(string mode)
     {
         if (mode is not ("system" or "light" or "dark")) throw new ArgumentOutOfRangeException(nameof(mode));
@@ -432,7 +438,8 @@ public sealed partial class LayoutStore
         return new(ThemeText(theme["mode"]), ThemeText(theme["preset"]), opacity, ReadIconSize(theme["icon_size"]),
             theme["corner_radius"] is JsonValue number && number.TryGetValue<int>(out int radius) && radius >= 0 ? radius : null,
             theme["text_size"] is JsonValue font && font.TryGetValue<int>(out int size) && size is 12 or 14 or 16 ? size : null,
-            ThemeText(theme["font_family"]) is string family && family is "default" or "Microsoft YaHei UI" or "Consolas" ? family : null);
+            ThemeText(theme["font_family"]) is string family && family is "default" or "Microsoft YaHei UI" or "Consolas" ? family : null,
+            ThemeText(theme["material"]));
     }
 
     private static string? ThemeText(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

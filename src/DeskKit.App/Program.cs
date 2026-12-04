@@ -89,8 +89,11 @@ internal static class Program
             {
                 if (args.Length is not (2 or 3))
                     return 2;
-                bool traceFrames = args.Length == 3 && args[2] == "--trace-frames";
-                return FenceMappingPreview.Run(args[1], args.Length == 3 && !traceFrames ? args[2] : null, traceFrames);
+                string? option = args.Length == 3 ? args[2] : null;
+                bool traceFrames = option == "--trace-frames";
+                if (option?.StartsWith("--wallpaper=", StringComparison.Ordinal) == true)
+                    return FenceMappingPreview.Run(args[1], null, traceFrames: false, Path.GetFullPath(option["--wallpaper=".Length..]));
+                return FenceMappingPreview.Run(args[1], traceFrames ? null : option, traceFrames);
             }
             if (args.Length is 2 or 3 && args[0] == "--preview-quick-search")
             {

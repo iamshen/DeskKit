@@ -45,6 +45,7 @@ internal sealed partial class FenceSession : IDisposable
     private readonly string dataDirectory;
     private readonly bool preview;
     private readonly bool traceFrames;
+    private readonly string? previewWallpaper;
     private readonly DirectorySource[] desktop;
     private LayoutStore layout;
     private readonly List<View> views = [];
@@ -72,12 +73,13 @@ internal sealed partial class FenceSession : IDisposable
     public bool HasWindows => views.Count != 0;
     public DesktopFenceWindow? FirstWindow => views.Count == 0 ? null : views[0].Window;
 
-    public FenceSession(nint host, string dataDirectory, DirectorySource[]? sourcesOverride = null, bool traceFrames = false)
+    public FenceSession(nint host, string dataDirectory, DirectorySource[]? sourcesOverride = null, bool traceFrames = false, string? previewWallpaper = null)
     {
         this.host = host;
         this.dataDirectory = Path.GetFullPath(dataDirectory);
         preview = host == 0;
         this.traceFrames = traceFrames;
+        this.previewWallpaper = previewWallpaper;
         desktop = sourcesOverride ?? DirectoryCatalog.GetDesktopSources();
         layout = LayoutStore.Load(this.dataDirectory);
         try
@@ -137,7 +139,7 @@ internal sealed partial class FenceSession : IDisposable
             string title = GetTitle(placement.Title, mappedRoot, currentDirectory);
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
                 ReadViewItems(roots, placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
-                placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible);
+                placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible, previewWallpaper: previewWallpaper);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);
             if (traceFrames)
@@ -309,7 +311,8 @@ internal sealed partial class FenceSession : IDisposable
         };
         return new(theme, palette, placement?.Opacity ?? local?.Opacity ?? global.Opacity,
             placement?.IconSizeOverride ?? local?.IconSize ?? global.IconSize ?? 32, local?.CornerRadius ?? global.CornerRadius ?? 8,
-            local?.TextSize ?? global.TextSize ?? 12, local?.FontFamily ?? global.FontFamily ?? "default");
+            local?.TextSize ?? global.TextSize ?? 12, local?.FontFamily ?? global.FontFamily ?? "default",
+            (local?.Material ?? global.Material) == "acrylic" ? FenceMaterial.Acrylic : FenceMaterial.Solid);
     }
 
     public void Dispose()

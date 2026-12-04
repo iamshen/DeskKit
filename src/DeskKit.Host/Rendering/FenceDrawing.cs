@@ -79,7 +79,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     internal void Draw(int pixelWidth, int pixelHeight, uint dpi, string title,
         IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels,
         bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
-        FenceTabStrip? tabs, FenceRollup.Side edgeStrip)
+        FenceTabStrip? tabs, FenceRollup.Side edgeStrip,
+        (FenceBackdrop Frame, int Left, int Top)? backdrop)
     {
         var colors = FenceTokens.Resolve(appearance, active);
         float width = pixelWidth * 96f / dpi;
@@ -91,6 +92,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             target->Clear(&transparent);
             D2D1_ROUNDED_RECT outline = Rounded(0, 0, width, height, Math.Min(appearance.CornerRadius, Math.Min(width, height) / 2));
             float header = Math.Min(FenceTokens.Header, height);
+            if (backdrop is { } material)
+                DrawBackdrop(outline, material.Frame, material.Left, material.Top, dpi);
 
             FillClipped(outline, Rect(0, header, width, height), colors.Body);
             FillClipped(outline, Rect(0, 0, width, header), colors.Title);
@@ -422,6 +425,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     private void ReleaseTarget()
     {
         InvalidateIcons();
+        ReleaseBackdrop();
         if (brush != null) brush->Release();
         if (target != null) target->Release();
         brush = null;

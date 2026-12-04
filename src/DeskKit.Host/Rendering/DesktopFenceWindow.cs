@@ -13,6 +13,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private const uint Popup = 0x80000000;
     private const uint ItemsChanged = 0x8040;
     private const uint IconsReady = 0x8041;
+    private const uint BackdropMoved = 0x8043;
     private const uint DirectoryBatchStarting = 0x8042;
     private const nuint RenderIdleTimer = 0xF191;
     private const uint RenderIdleMilliseconds = 1000;
@@ -24,6 +25,10 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private long lastDrawingActivity;
     private string title;
     private readonly bool standalone;
+    private readonly string? previewWallpaper;
+    private FenceBackdrop? previewBackdrop;
+    private uint previewBackdropDpi;
+    private bool backdropMovePending;
     private readonly bool list;
     private readonly bool collapsed;
     private double requestedWidth;
@@ -73,13 +78,14 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
         string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels>>> loadIcons,
-        bool list = false, bool collapsed = false, bool initiallyVisible = true)
+        bool list = false, bool collapsed = false, bool initiallyVisible = true, string? previewWallpaper = null)
     {
         this.title = title;
         this.items = items;
         this.appearance = appearance;
         this.list = list;
         this.collapsed = collapsed;
+        this.previewWallpaper = previewWallpaper;
         requestedWidth = logicalWidth;
         requestedHeight = collapsed ? FenceTokens.Header : logicalHeight;
         standalone = host == 0;
@@ -308,7 +314,31 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         drawing!.Prepare(dc, width, height, dpi);
         icons.Complete(waitForIcons);
         drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed,
-            firstRow, hover, selection, entered || collapsed || rollup.IsClipped, TabStrip(), rollup.EdgeStrip);
+            firstRow, hover, selection, entered || collapsed || rollup.IsClipped, TabStrip(), rollup.EdgeStrip, RenderBackdrop());
+    }
+
+    private (FenceBackdrop Frame, int Left, int Top)? RenderBackdrop()
+    {
+        if (appearance.Material != FenceMaterial.Acrylic || appearance.Opacity is 0 or 1)
+            return null;
+
+        Point origin = default;
+        if (!ClientToScreen(Hwnd, ref origin))
+            return null;
+
+        FenceBackdrop? backdrop = null;
+        if (previewWallpaper is not null)
+        {
+            if (previewBackdropDpi != dpi)
+            {
+                previewBackdrop = FenceBackdrop.Preview(previewWallpaper, new(origin.X, origin.Y, width, height), dpi);
+                previewBackdropDpi = dpi;
+            }
+            backdrop = previewBackdrop;
+        }
+        else
+            backdrop = FenceBackdrop.Desktop(Hwnd, dpi);
+        return backdrop is null ? null : (backdrop, origin.X, origin.Y);
     }
 
     private void EnsureBitmap(int pixelWidth, int pixelHeight)
@@ -432,6 +462,17 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                     PostQuitMessage(0);
                 return 0;
             case 0x001A: // WM_SETTINGCHANGE
+                FenceBackdrop.InvalidateDesktop();
+                window.Redraw();
+                break;
+            case 0x0003: // WM_MOVE
+                if (window.appearance.Material == FenceMaterial.Acrylic && !window.backdropMovePending)
+                    window.backdropMovePending = PostMessageW(hwnd, BackdropMoved, 0, 0);
+                break;
+            case BackdropMoved:
+                window.backdropMovePending = false;
+                window.Redraw();
+                return 0;
             case 0x031A: // WM_THEMECHANGED
             case 0x02E0: // WM_DPICHANGED
             case 0x02E3: // WM_DPICHANGED_AFTERPARENT

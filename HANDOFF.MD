@@ -1,5 +1,7 @@
 # 工程交接
 
+- Windows 11 22631 的 Desktop Acrylic DWM 属性在普通和分层子 HWND 均返回 `0x80070006`。格子使用只读 `IDesktopWallpaper` + WIC 取样，在现有 D2D 路径合成真实壁纸模糊；`python -X utf8 -B tests/smoke/fence-material.py --verify-system-wallpaper --evidence <新目录>` 用合成硬边保存原生对照，不导出用户壁纸。
+
 - 设置中心的原生控件 ID 跨页保持，冒烟先用 `tests/smoke/settings_window.py` 选择页面再操作。跨进程读取编辑框当前草稿用 `WM_GETTEXT`；`GetWindowTextW` 可能只读到旧窗口文字。
 
 - 整理规则的原生列表拖动用 `python -B tests/smoke/rules-editor.py` 验证。若当前线程无法读取输入桌面的鼠标位置，`GetCursorPos` 可返回 5；将 `DESKKIT_RULE_SMOKE_KEYBOARD_ONLY=1` 可继续验证原生上下移动按钮、持久化和分类刷新，输出明确标记未执行鼠标路径。
