@@ -8,17 +8,18 @@ public sealed record StoragePaths(string DataDirectory, string CacheDirectory, b
 
 public static class PathResolver
 {
-    public static StoragePaths Initialize() => Initialize(
-        AppContext.BaseDirectory,
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
+    public static StoragePaths Initialize() => Initialize(AppContext.BaseDirectory,
+        static folder => Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify));
 
-    internal static StoragePaths Initialize(string executableDirectory, string roamingProfile, string localProfile)
+    internal static StoragePaths Initialize(string executableDirectory, Func<Environment.SpecialFolder, string> profile)
     {
         var marker = Path.Combine(executableDirectory, "portable.flag");
         var paths = HasPortableMarker(marker)
             ? new StoragePaths(Path.Combine(executableDirectory, "data"), Path.Combine(executableDirectory, "cache"), IsPortable: true)
-            : new StoragePaths(GetProfileDirectory(roamingProfile, "APPDATA"), GetProfileDirectory(localProfile, "LOCALAPPDATA"), IsPortable: false);
+            : new StoragePaths(
+                GetProfileDirectory(profile(Environment.SpecialFolder.ApplicationData), "APPDATA"),
+                GetProfileDirectory(profile(Environment.SpecialFolder.LocalApplicationData), "LOCALAPPDATA"),
+                IsPortable: false);
 
         EnsureWritable(paths.DataDirectory);
         EnsureWritable(paths.CacheDirectory);

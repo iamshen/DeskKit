@@ -19,7 +19,8 @@ public sealed class PathResolverTests : IDisposable
 
         var roaming = Path.Combine(root.FullName, "roaming");
         var local = Path.Combine(root.FullName, "local");
-        var paths = PathResolver.Initialize(root.FullName, roaming, local);
+        var paths = PathResolver.Initialize(root.FullName,
+            folder => folder == Environment.SpecialFolder.ApplicationData ? roaming : local);
 
         Assert.False(paths.IsPortable);
         Assert.Equal(Path.Combine(roaming, "DeskKit"), paths.DataDirectory);
@@ -35,7 +36,7 @@ public sealed class PathResolverTests : IDisposable
         var data = Directory.CreateDirectory(Path.Combine(root.FullName, "data"));
         var layout = Path.Combine(data.FullName, "layout.json");
         File.WriteAllText(layout, "{}");
-        var paths = PathResolver.Initialize(root.FullName, "", "");
+        var paths = PathResolver.Initialize(root.FullName, _ => throw new InvalidOperationException("Portable mode queried a user profile."));
 
         Assert.True(paths.IsPortable);
         Assert.Equal(data.FullName, paths.DataDirectory);
@@ -54,7 +55,7 @@ public sealed class PathResolverTests : IDisposable
         var blocked = Path.Combine(root.FullName, blockedName);
         File.WriteAllText(blocked, "original");
 
-        var exception = Assert.Throws<IOException>(() => PathResolver.Initialize(root.FullName, "", ""));
+        var exception = Assert.Throws<IOException>(() => PathResolver.Initialize(root.FullName, _ => throw new InvalidOperationException("Portable mode queried a user profile.")));
 
         Assert.Contains(blocked, exception.Message);
         Assert.Equal("original", File.ReadAllText(blocked));
@@ -63,7 +64,8 @@ public sealed class PathResolverTests : IDisposable
     [Fact]
     public void RejectsMissingProfileRoot()
     {
-        var exception = Assert.Throws<IOException>(() => PathResolver.Initialize(root.FullName, "", root.FullName));
+        var exception = Assert.Throws<IOException>(() => PathResolver.Initialize(root.FullName,
+            folder => folder == Environment.SpecialFolder.ApplicationData ? "" : root.FullName));
 
         Assert.Contains("%APPDATA%", exception.Message);
         Assert.Empty(Directory.EnumerateFileSystemEntries(root.FullName));
