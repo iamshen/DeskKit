@@ -25,6 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
         tray = owned(proc, "DeskKit.Tray")
         send(tray, 0x111, 9, 0)
         note = owned(proc, "DeskKit.Note")
+        assert api("GetPropW", w.HANDLE, w.HWND, w.LPCWSTR)(note, "OleDropTargetInterface")
         send(child(note, 302), 0x302, 0, 0)
         send(child(note, 303), 0xf5, 0, 0)
         for cancel in (True, False):

@@ -23,7 +23,6 @@ internal partial interface IFolderDropTarget
 [GeneratedComClass]
 public sealed unsafe partial class ShellFolderDrop : IFolderDropTarget, IDisposable
 {
-    private static readonly StrategyBasedComWrappers Com = new();
     private static readonly Guid ShellFolderId = new("000214E6-0000-0000-C000-000000000046");
     private static readonly Guid DropTargetId = new("00000122-0000-0000-C000-000000000046");
 
@@ -41,32 +40,9 @@ public sealed unsafe partial class ShellFolderDrop : IFolderDropTarget, IDisposa
 
     public static ShellFolderDrop? TryRegister(nint window, Func<string?> currentDirectory)
     {
-        if (OleInitialize(0) < 0)
-            return null;
-
         var drop = new ShellFolderDrop(window, currentDirectory);
-        try
-        {
-            nint unknown = Com.GetOrCreateComInterfaceForObject(drop, CreateComInterfaceFlags.None);
-            try
-            {
-                if (Marshal.QueryInterface(unknown, DropTargetId, out nint contract) < 0)
-                    return null;
-
-                try
-                {
-                    drop.registered = RegisterDragDrop(window, contract) >= 0;
-                    return drop.registered ? drop : null;
-                }
-                finally { Marshal.Release(contract); }
-            }
-            finally { Marshal.Release(unknown); }
-        }
-        finally
-        {
-            if (!drop.registered)
-                OleUninitialize();
-        }
+        drop.registered = DropRegistration.TryRegister(window, drop);
+        return drop.registered ? drop : null;
     }
 
     int IFolderDropTarget.DragEnter(nint data, uint keys, DropPoint point, ref uint effect)
@@ -146,10 +122,9 @@ public sealed unsafe partial class ShellFolderDrop : IFolderDropTarget, IDisposa
         registered = false;
         try
         {
-            RevokeDragDrop(window);
             LeaveFolder();
         }
-        finally { OleUninitialize(); }
+        finally { DropRegistration.Revoke(window); }
     }
 
     private bool TargetIsCurrent() => registered && target != 0 &&
@@ -210,14 +185,6 @@ public sealed unsafe partial class ShellFolderDrop : IFolderDropTarget, IDisposa
         return 0; // S_OK with DROPEFFECT_NONE
     }
 
-    [LibraryImport("ole32.dll")]
-    private static partial int OleInitialize(nint reserved);
-    [LibraryImport("ole32.dll")]
-    private static partial void OleUninitialize();
-    [LibraryImport("ole32.dll")]
-    private static partial int RegisterDragDrop(nint window, nint target);
-    [LibraryImport("ole32.dll")]
-    private static partial int RevokeDragDrop(nint window);
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHParseDisplayName(string path, nint bind, out nint item, uint mask, nint attributes);
     [LibraryImport("shell32.dll")]

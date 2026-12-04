@@ -59,10 +59,13 @@ public sealed class NoteStore(string dataDirectory)
     public bool SetDeleted(string id, bool deleted) => Change(
         "UPDATE notes SET is_deleted=$deleted,updated_at=unixepoch() WHERE id=$id", id, ("$deleted", deleted));
 
+    public static bool IsImageExtension(string extension) => extension.ToLowerInvariant() is
+        ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".tif" or ".tiff" or ".webp";
+
     public string AttachImage(string id, Stream original, string extension)
     {
         extension = extension.ToLowerInvariant();
-        if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".tif" or ".tiff" or ".webp"))
+        if (!IsImageExtension(extension))
             throw new ArgumentException("不支持的图片扩展名。", nameof(extension));
         string name = Guid.NewGuid().ToString("N") + extension;
         string path = Path.Combine(Directory.CreateDirectory(Path.Combine(dataDirectory, "images")).FullName, name);

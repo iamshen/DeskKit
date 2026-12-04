@@ -28,6 +28,28 @@ internal static partial class DropTargetSmoke
                 throw new Win32Exception();
             try
             {
+                string photo = MakeFile(source, "附件图片.png");
+                List<string> attachments = [];
+                using (var receiver = ShellFileDrop.TryRegister(window, p => Path.GetExtension(p) == ".png",
+                    paths => { attachments.AddRange(paths); return true; }))
+                {
+                    IFolderDropTarget photoTarget = receiver ?? throw new InvalidOperationException("Missing photo receiver");
+                    UsingFile(photo, data =>
+                    {
+                        uint effect = CopyEffect | MoveEffect;
+                        photoTarget.DragEnter(data, LeftButton, default, ref effect);
+                        Require(effect == CopyEffect, "Image drag offered only copy");
+                        photoTarget.Drop(data, 0, default, ref effect);
+                        Require(effect == CopyEffect && attachments.SequenceEqual([photo]) && File.Exists(photo), "Image copied");
+                    });
+                    UsingFile(MakeFile(source, "排除.txt"), data =>
+                    {
+                        uint effect = CopyEffect;
+                        photoTarget.DragEnter(data, LeftButton, default, ref effect);
+                        Require(effect == 0, "Unsupported file rejected");
+                    });
+                }
+                Console.WriteLine("Native CF_HDROP image, copy and unsupported file passed");
                 var drop = ShellFolderDrop.TryRegister(window, () => current) ??
                     throw new InvalidOperationException("Windows did not register the native target.");
                 using (drop)

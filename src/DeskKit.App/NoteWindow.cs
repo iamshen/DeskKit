@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using DeskKit.Core.Notes;
 using DeskKit.Host.Rendering;
 using DeskKit.Widgets;
+using DeskKit.Shell.Desktop;
 using Microsoft.Data.Sqlite;
 
 namespace DeskKit.App;
@@ -33,6 +34,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private bool disposed;
     private int imageIndex;
     private NotePicture? picture;
+    private ShellFileDrop? fileDrop;
 
     public NoteWindow(nint owner, DesktopNote note, Rectangle bounds, string directory, NoteStore store,
         Func<NoteImage?>? previewImage, Action closed)
@@ -83,6 +85,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             SetLayeredWindowAttributes(window, 0, (byte)Math.Round(Math.Clamp(note.Opacity, 0, 1) * 255), 2);
             if (note.Topmost)
                 SetWindowPos(window, (nint)(-1), 0, 0, 0, 0, 0x13);
+            fileDrop = ShellFileDrop.TryRegister(window, path => NoteStore.IsImageExtension(Path.GetExtension(path)), ImportImages);
             ApplyPalette();
             Layout();
             ReadPicture();
@@ -238,6 +241,24 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         return Path.Combine(directory, "images", name);
     }
 
+    private bool ImportImages(IReadOnlyList<string> paths)
+    {
+        int before = images.Count;
+        Try(window, () =>
+        {
+            foreach (string path in paths)
+            {
+                using var original = File.OpenRead(path);
+                images.Add(store.AttachImage(note.Id, original, Path.GetExtension(path)));
+            }
+        });
+        if (images.Count == before) return false;
+        imageIndex = images.Count - 1;
+        Layout();
+        ReadPicture();
+        return true;
+    }
+
     private bool Attach()
     {
         bool handled = false;
@@ -330,6 +351,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         if (disposed)
             return;
         disposed = true;
+        fileDrop?.Dispose();
         if (window != 0)
         {
             Try(window, Flush);
