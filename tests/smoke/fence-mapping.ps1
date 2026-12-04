@@ -192,6 +192,17 @@ try {
 
     if (![FenceMappingSmoke]::DoubleClickFirstItem($mapped)) { throw 'Could not double-click the first directory.' }
     Wait-Until 'navigation into the child folder' { [FenceMappingSmoke]::Title($mapped).Contains('a-child') }
+    $shell = New-Object -ComObject Shell.Application
+    $existingExplorer = @($shell.Windows() | ForEach-Object { $_.HWND })
+    [void][FenceMappingSmoke]::Command($mapped, 12)
+    Wait-Until 'Explorer showing the mapped root' {
+        @($shell.Windows() | Where-Object { $_.Document.Folder.Self.Path -eq $temporary.FullName }).Count -gt 0
+    }
+    if (![FenceMappingSmoke]::Title($mapped).Contains('a-child')) { throw 'Opening Explorer changed the fence location' }
+    foreach ($window in @($shell.Windows())) {
+        if ($window.Document.Folder.Self.Path -eq $temporary.FullName -and $window.HWND -notin $existingExplorer) { $window.Quit() }
+    }
+    'explorer_opened_mapped_root_from_child=True'
     [IO.File]::WriteAllText($fixture, '@echo opened>"%~dp0opened.txt"')
     Start-Sleep -Milliseconds 250
     if (![FenceMappingSmoke]::DoubleClickFirstItem($mapped)) { throw 'Could not double-click the watched file.' }
@@ -208,6 +219,10 @@ try {
         [void][FenceMappingSmoke]::DialogButton((Find-Window '#32770' '更改映射路径'), $button)
         Wait-Until 'retarget picker closed' { (Find-Window '#32770' '更改映射路径') -eq 0 }
         if ($button -eq 2 -and (@(Read-Fences | Where-Object id -eq $savedMap[0].id)[0].tabs[0].target_path -ne $temporary.FullName)) {throw 'Cancel changed mapping'}
+    }
+    Wait-Until 'replacement window after saving the mapping' {
+        $replacement = Find-Window 'DeskKit.DesktopFence' $temporary.Name
+        $replacement -ne 0 -and $replacement -ne $mapped
     }
     Wait-Until 'same fence and tab mapped to child' {
         $after = @(Read-Fences | Where-Object id -eq $savedMap[0].id)[0]

@@ -104,6 +104,12 @@ internal sealed partial class FenceSession
             });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Back)
             Back(view);
+        else if ((FenceMenuCommand)command == FenceMenuCommand.OpenMappedRoot && view.MappedRoot is { } root)
+            RunCommand(view.Window.Hwnd, () =>
+            {
+                if (!Directory.Exists(root)) throw new DirectoryNotFoundException("原映射文件夹不存在或无法访问。");
+                SearchPathActions.Open(root);
+            });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Retarget && view.Placement.ActiveTab is { IsMappedFolder: true } mapped)
             RunCommand(view.Window.Hwnd, () =>
             {
