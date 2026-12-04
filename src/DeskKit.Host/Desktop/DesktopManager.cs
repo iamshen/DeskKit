@@ -8,6 +8,8 @@ public static unsafe partial class DesktopManager
     private const string WindowClass = "DeskKit.DesktopHost";
     private const uint WsChild = 0x40000000;
     private const uint ToolLayeredTransparent = 0x000800A0;
+    private static bool closeRequested;
+    private static bool pumpingMessages;
 
     private readonly record struct Layer(nint Parent, nint Icons, nint Wallpaper);
 
@@ -60,8 +62,17 @@ public static unsafe partial class DesktopManager
 
     public static void Activate(nint hwnd) => InvalidateRect(hwnd, 0, false);
 
+    internal static bool CheckForClose()
+    {
+        var hwnd = Volatile.Read(ref mountedWindow);
+        if (hwnd != 0 && PeekMessageW(out _, hwnd, 0x0010, 0x0010, 1)) // WM_CLOSE, PM_REMOVE
+            RequestClose();
+        return closeRequested;
+    }
+
     public static int Run(Func<nint, IDisposable?>? onMounted = null)
     {
+        closeRequested = false;
         Layer? target = Locate();
         if (target is not Layer layer || !GetClientRect(layer.Parent, out Rect bounds) ||
             bounds.Right <= 0 || bounds.Bottom <= 0)
@@ -82,16 +93,31 @@ public static unsafe partial class DesktopManager
                     !SetWindowPos(hwnd, layer.Icons, 0, 0, bounds.Right, bounds.Bottom, 0x0050) ||
                     GetParent(hwnd) != layer.Parent || !Above(layer.Icons, hwnd) ||
                     (layer.Wallpaper != 0 && !Above(hwnd, layer.Wallpaper)))
-                    return 3;
+                    return closeRequested ? 0 : 3;
+
                 Volatile.Write(ref mountedWindow, hwnd);
+                if (CheckForClose())
+                    return 0;
+
                 using var mounted = onMounted?.Invoke(hwnd);
-                int status;
-                while ((status = GetMessageW(out Message message, 0, 0, 0)) > 0)
+                if (CheckForClose())
+                    return 0;
+
+                pumpingMessages = true;
+                try
                 {
-                    TranslateMessage(ref message);
-                    DispatchMessageW(ref message);
+                    int status;
+                    while ((status = GetMessageW(out Message message, 0, 0, 0)) > 0)
+                    {
+                        TranslateMessage(ref message);
+                        DispatchMessageW(ref message);
+                    }
+                    return status == 0 ? 0 : 3;
                 }
-                return status == 0 ? 0 : 3;
+                finally
+                {
+                    pumpingMessages = false;
+                }
             }
             finally
             {
@@ -106,12 +132,25 @@ public static unsafe partial class DesktopManager
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint WindowProc(nint hwnd, uint message, nuint wParam, nint lParam)
     {
+        if (message == 0x0010) // WM_CLOSE
+        {
+            RequestClose();
+            return 0;
+        }
+
         if (message == 2) // WM_DESTROY
         {
             Volatile.Write(ref mountedWindow, 0);
-            PostQuitMessage(0);
+            RequestClose();
         }
         return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
+
+    private static void RequestClose()
+    {
+        closeRequested = true;
+        if (pumpingMessages)
+            PostQuitMessage(0);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -155,6 +194,7 @@ public static unsafe partial class DesktopManager
     [DllImport("user32")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
     [DllImport("user32")] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
     [DllImport("user32", ExactSpelling = true)] private static extern int GetMessageW(out Message message, nint hwnd, uint min, uint max);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool PeekMessageW(out Message message, nint hwnd, uint min, uint max, uint mode);
     [DllImport("user32")] private static extern bool TranslateMessage(ref Message message);
     [DllImport("user32", ExactSpelling = true)] private static extern nint DispatchMessageW(ref Message message);
     [DllImport("user32", ExactSpelling = true)] private static extern nint DefWindowProcW(nint hwnd, uint message, nuint wParam, nint lParam);

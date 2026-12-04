@@ -62,7 +62,7 @@ try {
     do {
         $kind = ''
         $hwnd = [MountCheck]::Find($proc.Id, [ref]$kind)
-        if ($hwnd -ne [IntPtr]::Zero) { break }
+        if ($hwnd -ne [IntPtr]::Zero -and [MountCheck]::IsWindowVisible($hwnd)) { break }
         if ($proc.HasExited) { throw "宿主退出 $($proc.ExitCode)" }
         Start-Sleep -Milliseconds 30
     } while ([DateTime]::UtcNow -lt $deadline)
@@ -73,7 +73,9 @@ try {
     $above = [MountCheck]::GetWindow($hwnd,3)
     while ($above -ne [IntPtr]::Zero -and $above -ne $icons) { $above = [MountCheck]::GetWindow($above,3) }
     if ($above -ne $icons) { throw '图标层级错误' }
-    if (![MountCheck]::PostMessage($hwnd,16,0,0) -or !$proc.WaitForExit(3000) -or $proc.ExitCode -ne 0) { throw '关闭失败' }
+    if (![MountCheck]::PostMessage($hwnd,16,0,0)) { throw '关闭消息无法送达宿主' }
+    if (!$proc.WaitForExit(5000)) { throw "宿主退出超时，窗口标题 $($proc.MainWindowTitle)" }
+    if ($proc.ExitCode -ne 0) { throw "宿主退出码 $($proc.ExitCode)" }
     "parentClass=$kind parent=$parent hwnd=$hwnd icons=$icons exit=$($proc.ExitCode)"
 } finally {
     if (!$proc.HasExited) { $proc.Kill(); $proc.WaitForExit() }

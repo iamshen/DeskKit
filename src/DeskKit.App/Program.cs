@@ -4,6 +4,11 @@ using System.Runtime.InteropServices;
 using DeskKit.App;
 using DeskKit.Core.Storage;
 
+if (IconRecovery.TryRunWatchdog(args, out var watchdogExitCode))
+{
+    return watchdogExitCode;
+}
+
 try
 {
     using var instance = SingleInstance.TryAcquire();
@@ -17,7 +22,8 @@ try
         return 2;
     }
 
-    PathResolver.Initialize();
+    var paths = PathResolver.Initialize();
+    IconRecovery.RepairPending(paths.CacheDirectory);
 
     while (true)
     {
@@ -38,7 +44,7 @@ try
                 listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, stopping.Token);
                 if (listener.IsFaulted)
                     listener.GetAwaiter().GetResult();
-                return new TrayIcon(hwnd, () => restart = true);
+                return new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory);
             });
             if (result != 0 || !restart)
                 return result;
@@ -54,6 +60,38 @@ catch (Exception exception) when (exception is Win32Exception or IOException or 
 {
     StartupDialog.ShowError(exception.Message);
     return 1;
+}
+
+internal sealed class MountedDesktop : IDisposable
+{
+    private readonly TrayIcon tray;
+    private readonly IconRecovery? recovery;
+
+    public MountedDesktop(nint hwnd, Action restart, string cacheDirectory)
+    {
+        tray = new TrayIcon(hwnd, restart);
+        try
+        {
+            recovery = IconRecovery.TakeOver(cacheDirectory);
+        }
+        catch
+        {
+            tray.Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            tray.Dispose();
+        }
+        finally
+        {
+            recovery?.Dispose();
+        }
+    }
 }
 
 internal static partial class StartupDialog
