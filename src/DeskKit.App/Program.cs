@@ -33,6 +33,18 @@ internal static class Program
                 SettingsCenter.Show(0, directory, _ => { });
                 return 0;
             }
+            if (args is ["--preview-widget-sync-watch", var watchedDirectory])
+            {
+                string directory = Path.GetFullPath(watchedDirectory);
+                ApplyWidgetImport(directory);
+                using var monitor = new WidgetSyncMonitor(directory);
+                ConfigureWidgetMonitor(monitor, directory);
+                using var tray = new TrayIcon(0, restart: null)
+                {
+                    OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, configureSync: monitor.Configure)
+                };
+                return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+            }
             if (args is ["--preview-todo-reminders", var todoReminderDirectory])
             {
                 using var tray = new TrayIcon(0, restart: null);
@@ -168,6 +180,15 @@ internal static class Program
             StartupDialog.ShowWidgetSyncError(error.Message);
         }
     }
+
+    internal static void ConfigureWidgetMonitor(WidgetSyncMonitor monitor, string directory)
+    {
+        try { monitor.Configure(WidgetSyncFolder.Read(directory)); }
+        catch (Exception error) when (SettingsCenter.IsSettingsError(error))
+        {
+            System.Diagnostics.Debug.WriteLine(error.Message);
+        }
+    }
 }
 
 internal sealed class MountedDesktop : IDisposable
@@ -179,6 +200,7 @@ internal sealed class MountedDesktop : IDisposable
     private readonly CalendarPanel calendar;
     private readonly NoteSession notes;
     private readonly QuickSearchSession search;
+    private readonly WidgetSyncMonitor widgetMonitor;
 
     public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory, DesktopMenuMailbox menu)
     {
@@ -186,6 +208,7 @@ internal sealed class MountedDesktop : IDisposable
         todos = new TodoPanelSession(dataDirectory);
         calendar = new CalendarPanel(dataDirectory);
         notes = new NoteSession(dataDirectory);
+        widgetMonitor = new WidgetSyncMonitor(dataDirectory);
         search = new QuickSearchSession(dataDirectory, cacheDirectory, todos, notes);
         try
         {
@@ -196,7 +219,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
-                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray);
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
@@ -210,6 +233,7 @@ internal sealed class MountedDesktop : IDisposable
                     recovery = IconRecovery.TakeOver(cacheDirectory);
                 }
                 notes.Restore(tray.Handle);
+                Program.ConfigureWidgetMonitor(widgetMonitor, dataDirectory);
             }
             catch
             {
@@ -231,6 +255,7 @@ internal sealed class MountedDesktop : IDisposable
 
     public void Dispose()
     {
+        widgetMonitor.Dispose();
         try
         {
             fences.Dispose();

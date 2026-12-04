@@ -7,12 +7,27 @@ public enum WidgetSyncResult { Empty, Published, Current, RestartToImport, Confl
 
 public sealed class WidgetSync(string dataDirectory)
 {
-    private const string SharedFolder = "DeskKit-Widgets";
+    internal const string SharedFolder = "DeskKit-Widgets";
+    private static readonly object Gate = new();
     private string CheckpointPath => Path.Combine(dataDirectory, ".widget-sync-checkpoint.json");
     private string PendingPath => Path.Combine(dataDirectory, ".widget-sync-pending.json");
     public bool HasPending => File.Exists(PendingPath);
 
     public WidgetSyncResult Synchronize(string folder)
+    {
+        lock (Gate) return Plan(folder, observeOnly: false, default);
+    }
+
+    internal WidgetSyncResult Observe(string folder, CancellationToken cancellation)
+    {
+        lock (Gate)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            return Plan(folder, observeOnly: true, cancellation);
+        }
+    }
+
+    private WidgetSyncResult Plan(string folder, bool observeOnly, CancellationToken cancellation)
     {
         string shared = VerifyFolder(folder);
         var known = Directory.Exists(shared) ? ReadVersions(shared) : [];
@@ -24,9 +39,14 @@ public sealed class WidgetSync(string dataDirectory)
         var checkpoint = Read(CheckpointPath, WidgetSyncJson.Default.SyncCheckpoint);
         if (checkpoint is not null && !SameFolder(checkpoint.Folder, shared))
             checkpoint = null;
+        if (observeOnly && heads.Length != 1)
+            return heads.Length == 0 ? WidgetSyncResult.Empty : WidgetSyncResult.Conflict;
+        if (observeOnly && checkpoint?.Version == heads[0].Id)
+            return WidgetSyncResult.Current;
         using var local = new WidgetSnapshot(dataDirectory);
         local.Capture(dataDirectory);
 
+        cancellation.ThrowIfCancellationRequested();
         File.Delete(PendingPath);
         if (heads.Length == 0)
         {
@@ -58,7 +78,7 @@ public sealed class WidgetSync(string dataDirectory)
             }
         }
 
-        if (local.Content is not null && !known.Values.Any(version => version.Content == local.Content))
+        if (!observeOnly && local.Content is not null && !known.Values.Any(version => version.Content == local.Content))
             Publish(local, shared, checkpoint?.Version);
         return WidgetSyncResult.Conflict;
     }
@@ -106,7 +126,7 @@ public sealed class WidgetSync(string dataDirectory)
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(input));
     }
 
-    private static string VerifyFolder(string input)
+    internal static string VerifyFolder(string input)
     {
         string result = Path.Combine(NormalizeDirectory(input), SharedFolder);
         if (Directory.Exists(result) && (File.GetAttributes(result) & FileAttributes.ReparsePoint) != 0)

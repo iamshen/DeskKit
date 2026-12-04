@@ -8,7 +8,7 @@ using Microsoft.Win32;
 
 namespace DeskKit.App;
 
-internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray)
+internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray, Action<string?>? configureSync)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
     private static nint active;
@@ -18,12 +18,13 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
     private string? syncFolder;
     private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("无法获取程序路径。");
 
-    public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null)
+    public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null,
+        Action<string?>? configureSync = null)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply, tray) { initial = CalendarDisplay.Read(directory),
+            var center = new SettingsCenter(directory, apply, tray, configureSync) { initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
                 roots = tray is null ? [] : FileSearchRoots.Read(directory), syncFolder = WidgetSyncFolder.Read(directory) };
             using var template = new NativeDialogTemplate("设置中心", 254, (short)(tray is null ? 197 : 290), (ushort)(tray is null ? 12 : 16));
@@ -105,6 +106,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
                 folder = WidgetSync.NormalizeDirectory(folder);
             WidgetSyncFolder.Save(directory, folder);
             syncFolder = folder;
+            configureSync?.Invoke(folder);
         }
     }
 
@@ -126,6 +128,8 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
         };
         SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), status);
     }
+
+    private bool HasPendingImport() => new WidgetSync(directory).HasPending;
 
     private static string? ReadFolder(nint hwnd, bool verify)
     {
@@ -153,6 +157,8 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             CheckDlgButton(hwnd, 101, center.initial.Lunar ? 1u : 0u);
             CheckDlgButton(hwnd, 102, center.initial.Holidays ? 1u : 0u);
             SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), center.syncFolder ?? "");
+            if (center.HasPendingImport())
+                SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), "已找到新快照。下次启动桌匣时导入。");
             return 1;
         }
         if (message == 0x10 || (message == 0x111 && wp == 2))
