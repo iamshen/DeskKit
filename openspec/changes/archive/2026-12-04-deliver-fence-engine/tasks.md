@@ -17,10 +17,18 @@ Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。发布来源 `0ca6453
 - 用 [组合采样脚本](measure-preview-and-guard.ps1) 测原生隔离预览和真实守护。样本有真实托盘、一个 12 文件映射格、目录监听和守护握手，静置 5 秒后累加各进程的 `WorkingSet64`。宿主/守护/合计三轮依次为 16,162,816/3,592,192/19,755,008 B，16,150,528/3,579,904/19,730,432 B，16,265,216/3,584,000/19,849,216 B。[原始合计对照](../2026-12-04-reduce-m2-resident-memory/tasks.md)、[COM 生命周期减量](../2026-12-04-defer-desktop-com-apartment/tasks.md)
 - `icon-watchdog.ps1` 验证释放、隔离宿主强杀后的恢复入口、损坏快照拒绝及错误创建时间不确认握手。真实 Explorer 接管与恢复既有证据见 [M1 恢复子案](../2026-12-04-recover-desktop-icons/tasks.md)。前案另有正常宿主便携空布局的挂载、管道与退出实测，图标状态保持原样。[正常宿主验证](../2026-12-04-defer-desktop-com-apartment/tasks.md)
 
-## 3. 实机待验
+## 3. 实机补验
 
-- [ ] 2.7 完整挂载并接管 Explorer 后，使用隔离桌面、实际格子、正常宿主和守护复验合计驻留与恢复。当前本机保留真实桌面文件、图标注册表偏好和可见状态。
-- [ ] 2.8 实机操作 Explorer 空白处物理双击，并验证两块不同 DPI 屏幕间的拖动和显示切换。当前仅单屏，输入桌面无法提供该组实测。可见回归覆盖托盘触发的原生格子隐藏和恢复。
+- [x] 2.7 以用户 MSI 在 Windows Sandbox 22621 安装，从正常入口复验实际格子、Explorer 图标接管、宿主及守护合计工作集。[完整安装证据](../2026-12-04-measure-installed-desktop-host/delivery.md) 和[较新 MSI 对照](../2026-12-04-reduce-visible-widget-residency/delivery.md) 均读回原生列表和图标偏好，正常、强杀退出后均恢复。较新候选三轮首次静置为 21,676,032／21,663,744／21,651,456 B，四窗为 27,701,248／27,262,976／27,525,120 B。这里只验收真实挂载、测量与恢复，20 MB 仍由 2.9 跟踪。
+- [ ] 2.8 Explorer 空白双击与混合 DPI 双屏操作。
+  - [x] 在 Explorer 空白处使用系统鼠标输入双击。两个格子及其文件名和图标同步隐藏、恢复，正常退出和强杀后原生桌面均恢复。
+  - [ ] 两块不同 DPI 的实际屏幕间拖动格子与显示切换。此次来宾仅 1 屏，两个格子均为 96 DPI。
+
+### Explorer 双击与退出恢复
+
+`abbf663`、SDK 11.0.100 的 win-x64 Native AOT 发布通过，DeskKit.exe 为 7,294,464 B，SHA-256 为 `cd07344257e6fb506b6ed914be50fbd546fcc7da4396a40783b2bce58b6e4625`。在 Windows Sandbox 22621 用正常非便携入口挂载两个含临时文件的格子。运行 `python -X utf8 -B tests/smoke/desktop-double-click-sandbox.py --app <EXE> --output <JSON>`，通过 `WindowFromPoint` 确认点击 `(569, 780)` 命中实际 Explorer 的空白 `SHELLDLL_DefView`，再向来宾输入桌面发送鼠标按下和释放。每轮单击保持两个格子，第一组双击隐藏，第二组重新显示；两个格子的文件名和 Shell 图标像素哈希均与隐藏前一致。
+
+正常退出轮从两个格子隐藏时退出，强杀轮从两个格子可见时终止。两轮退出前原生列表均在宿主接管下隐藏，退出后 Explorer 原生列表恢复可见、偏好恢复、守护返回 0、恢复记录清除，两个源目录及文件哈希保持原样。来宾回执为 `PASS`。[双击和恢复原始记录](desktop-double-click-abbf663.json)
 
 ## 4. M3 入站 OLE 后的同口径对照
 
