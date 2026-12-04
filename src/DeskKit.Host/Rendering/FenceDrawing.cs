@@ -65,12 +65,10 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         }
     }
 
-    internal void Draw(nint dc, int pixelWidth, int pixelHeight, uint dpi, string title,
-        IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels, Task pendingIcons, bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
+    internal void Draw(int pixelWidth, int pixelHeight, uint dpi, string title,
+        IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels, bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
         FenceTabStrip? tabs)
     {
-        EnsureTarget(dc, pixelWidth, pixelHeight, dpi);
-        pendingIcons.GetAwaiter().GetResult();
         var colors = FenceTokens.Resolve(appearance, active);
         float width = pixelWidth * 96f / dpi;
         float height = pixelHeight * 96f / dpi;
@@ -112,7 +110,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         }
     }
 
-    private void EnsureTarget(nint dc, int width, int height, uint dpi)
+    internal void Prepare(nint dc, int width, int height, uint dpi)
     {
         if (target == null)
         {

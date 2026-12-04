@@ -12,6 +12,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private const uint Child = 0x40000000;
     private const uint Popup = 0x80000000;
     private const uint ItemsChanged = 0x8040;
+    private const uint IconsReady = 0x8041;
+    private const uint DirectoryBatchStarting = 0x8042;
     private const nuint RenderIdleTimer = 0xF191;
     private const uint RenderIdleMilliseconds = 1000;
     private static readonly Dictionary<nint, DesktopFenceWindow> Windows = [];
@@ -19,7 +21,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     private readonly FenceIconCache icons;
     private FenceDrawing? drawing;
-    private long lastFrame;
+    private long lastDrawingActivity;
     private string title;
     private readonly bool standalone;
     private readonly bool list;
@@ -40,6 +42,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     public nint Hwnd { get; private set; }
     public bool HardwareTarget { get; private set; }
+    public event Action<long, int, int>? FramePresented;
     public event Action<string>? ItemInvoked;
     public event Action? BackRequested;
     public event Action<int, int>? HeaderMenuRequested;
@@ -90,7 +93,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 throw new Win32Exception();
 
             Windows.Add(Hwnd, this);
-            Render();
+            Render(waitForIcons: true);
             if (!standalone)
                 DesktopManager.AttachFenceWindow(Hwnd);
             if (initiallyVisible)
@@ -103,6 +106,13 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             Dispose();
             throw;
         }
+    }
+
+    public void QueueDirectoryBatchStart()
+    {
+        nint window = Hwnd;
+        if (window != 0)
+            PostMessageW(window, DirectoryBatchStarting, 0, 0);
     }
 
     public void QueueItems(IReadOnlyList<FenceItem> snapshot)
@@ -149,7 +159,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (!standalone || Hwnd == 0)
             throw new InvalidOperationException("只有独立预览提供样式截图。");
         if (pixels == 0)
-            Render();
+            Render(waitForIcons: true);
 
         // BITMAPV4 preserves the alpha channel and records sRGB masks for readers.
         const int headerBytes = 14 + 108;
@@ -192,7 +202,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         }
     }
 
-    private void Render()
+    private void SetSurfaceSize()
     {
         dpi = GetDpiForWindow(Hwnd);
         if (dpi == 0)
@@ -200,24 +210,48 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         int pixelWidth = Math.Max(1, (int)Math.Round(requestedWidth * dpi / 96));
         int pixelHeight = Math.Max(1, (int)Math.Round(requestedHeight * dpi / 96));
         EnsureBitmap(pixelWidth, pixelHeight);
+    }
+
+    private void WarmForDirectoryBatch()
+    {
+        if (drawing is not null || collapsed || !IsWindowVisible(Hwnd))
+            return;
+        try
+        {
+            SetSurfaceSize();
+            drawing = new FenceDrawing();
+            drawing.Prepare(dc, width, height, dpi);
+            SetGraphicsIdleTimer();
+        }
+        catch (Exception error) when (error is COMException or Win32Exception or InvalidOperationException)
+        {
+            ReleaseDrawingResources();
+        }
+    }
+
+    private void Render(bool waitForIcons = false)
+    {
+        SetSurfaceSize();
         firstRow = Math.Min(firstRow, LastRow());
         FenceCells cells = Cells();
         int first = firstRow * cells.Columns;
         int last = Math.Min(items.Count, first + cells.Columns * cells.VisibleRows);
-        Task pendingIcons = icons.UseAsync(items, first, collapsed ? first : last);
-        try
+        Task? pending = icons.Use(items, first, collapsed ? first : last);
+        if (!waitForIcons && pending is not null)
         {
-            drawing ??= new FenceDrawing();
-            Draw(pendingIcons);
+            _ = pending.ContinueWith(_ =>
+            {
+                nint window = Hwnd;
+                if (window != 0)
+                    PostMessageW(window, IconsReady, 0, 0);
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
+
+        drawing ??= new FenceDrawing();
+        try { Draw(waitForIcons); }
         catch (COMException error) when (error.HResult == unchecked((int)0x8899000C))
         {
-            Draw(pendingIcons); // D2DERR_RECREATE_TARGET
-        }
-        finally
-        {
-            // Settle the cache update even if a device failure prevented presentation.
-            pendingIcons.GetAwaiter().GetResult();
+            Draw(waitForIcons); // D2DERR_RECREATE_TARGET
         }
         Size size = new() { Width = width, Height = height };
         Point source = default;
@@ -225,12 +259,23 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (!UpdateLayeredWindow(Hwnd, 0, null, &size, dc, &source, 0, ref blend, 2))
             throw new Win32Exception();
         HardwareTarget = drawing!.HardwareTarget;
-        lastFrame = Environment.TickCount64;
+        SetGraphicsIdleTimer();
+        if (FramePresented is { } present)
+            present(System.Diagnostics.Stopwatch.GetTimestamp(), items.Count, icons.Visible.Values.Count(icon => icon is not null));
+    }
+
+    private void SetGraphicsIdleTimer()
+    {
+        lastDrawingActivity = Environment.TickCount64;
         SetTimer(Hwnd, RenderIdleTimer, RenderIdleMilliseconds, 0);
     }
 
-    private void Draw(Task pendingIcons) =>
-        drawing!.Draw(dc, width, height, dpi, title, items, appearance, icons, pendingIcons, list, collapsed, firstRow, hover, selection, entered, TabStrip());
+    private void Draw(bool waitForIcons)
+    {
+        drawing!.Prepare(dc, width, height, dpi);
+        icons.Complete(waitForIcons);
+        drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed, firstRow, hover, selection, entered, TabStrip());
+    }
 
     private void EnsureBitmap(int pixelWidth, int pixelHeight)
     {
@@ -378,8 +423,15 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                     window.Redraw();
                 }
                 break;
+            case DirectoryBatchStarting:
+                window.WarmForDirectoryBatch();
+                return 0;
+            case IconsReady:
+                if (window.icons.HasCompleted)
+                    window.Redraw();
+                return 0;
             case 0x0113 when wParam == RenderIdleTimer:
-                if (Environment.TickCount64 - window.lastFrame >= RenderIdleMilliseconds)
+                if (Environment.TickCount64 - window.lastDrawingActivity >= RenderIdleMilliseconds)
                 {
                     KillTimer(hwnd, RenderIdleTimer);
                     window.ReleaseDrawingResources();
@@ -499,6 +551,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool SetWindowTextW(nint hwnd, string title);
     [DllImport("user32", ExactSpelling = true)] private static extern uint GetDpiForWindow(nint hwnd);
     [DllImport("user32", ExactSpelling = true)] private static extern bool ShowWindow(nint hwnd, int command);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32", ExactSpelling = true)] private static extern nuint SetTimer(nint hwnd, nuint id, uint period, nint callback);
     [DllImport("user32", ExactSpelling = true)] private static extern bool KillTimer(nint hwnd, nuint id);
     [DllImport("user32", ExactSpelling = true)] private static extern bool GetCursorPos(out Point cursor);

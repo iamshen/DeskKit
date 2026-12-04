@@ -1,0 +1,219 @@
+"""Measure real mapped-fence submissions and pixels on Windows (Python standard library)."""
+
+import argparse
+import ctypes as c
+import ctypes.wintypes as w
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+
+user = c.WinDLL("user32", use_last_error=True)
+gdi = c.WinDLL("gdi32", use_last_error=True)
+kernel = c.WinDLL("kernel32", use_last_error=True)
+
+
+def native(dll, name, result, *args):
+    method = getattr(dll, name)
+    method.restype = result
+    method.argtypes = args
+    return method
+
+
+find_window = native(user, "FindWindowW", w.HWND, w.LPCWSTR, w.LPCWSTR)
+window_rect = native(user, "GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+window_dpi = native(user, "GetDpiForWindow", w.UINT, w.HWND)
+set_position = native(user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT)
+set_dpi = native(user, "SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)
+screen_dc = native(user, "GetDC", w.HDC, w.HWND)
+release_dc = native(user, "ReleaseDC", c.c_int, w.HWND, w.HDC)
+print_window = native(user, "PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)
+post = native(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+create_dc = native(gdi, "CreateCompatibleDC", w.HDC, w.HDC)
+create_bitmap = native(gdi, "CreateCompatibleBitmap", w.HBITMAP, w.HDC, c.c_int, c.c_int)
+select_object = native(gdi, "SelectObject", w.HANDLE, w.HDC, w.HANDLE)
+delete_object = native(gdi, "DeleteObject", w.BOOL, w.HANDLE)
+delete_dc = native(gdi, "DeleteDC", w.BOOL, w.HDC)
+bitmap_bytes = native(gdi, "GetBitmapBits", w.LONG, w.HBITMAP, w.LONG, c.c_void_p)
+qpc = native(kernel, "QueryPerformanceCounter", w.BOOL, c.POINTER(c.c_int64))
+qpf = native(kernel, "QueryPerformanceFrequency", w.BOOL, c.POINTER(c.c_int64))
+frequency = c.c_int64()
+assert qpf(c.byref(frequency))
+frame_line = re.compile(r"frame tick=(\d+) items=(\d+) icons=(\d+)")
+
+
+def ticks():
+    result = c.c_int64()
+    assert qpc(c.byref(result))
+    return result.value
+
+
+def milliseconds(start, end):
+    return (end - start) * 1000 / frequency.value
+
+
+class Preview:
+    def __init__(self, process, window):
+        self.process = process
+        self.window = window
+        self.records = []
+        self.ready = threading.Condition()
+        rect = w.RECT()
+        assert window_rect(window, c.byref(rect))
+        self.width, self.height = rect.right - rect.left, rect.bottom - rect.top
+        self.scale = window_dpi(window) / 96
+        self.screen = screen_dc(None)
+        self.memory = create_dc(self.screen)
+        self.bitmap = create_bitmap(self.screen, self.width, self.height)
+        self.previous = select_object(self.memory, self.bitmap)
+        self.buffer = c.create_string_buffer(self.width * self.height * 4)
+        threading.Thread(target=self.read_frames, daemon=True).start()
+
+    def close(self):
+        select_object(self.memory, self.previous)
+        delete_object(self.bitmap)
+        delete_dc(self.memory)
+        release_dc(None, self.screen)
+
+    def read_frames(self):
+        for line in self.process.stdout:
+            if match := frame_line.fullmatch(line.strip()):
+                with self.ready:
+                    self.records.append(tuple(map(int, match.groups())))
+                    self.ready.notify_all()
+
+    def submitted(self, since, items, icons=None):
+        deadline = time.monotonic() + 2
+        with self.ready:
+            while time.monotonic() < deadline:
+                for tick, item_count, icon_count in self.records:
+                    if tick >= since and item_count == items and (icons is None or icon_count == icons):
+                        return tick
+                self.ready.wait(timeout=0.02)
+        raise TimeoutError(f"no frame items={items} icons={icons} after file operation")
+
+    def capture(self):
+        assert print_window(self.window, self.memory, 2)
+        assert bitmap_bytes(self.bitmap, len(self.buffer), self.buffer) == len(self.buffer)
+        # Isolate exactly the first visible item's icon and filename from the rest of the window.
+        def region(left, top, right, bottom):
+            x1, y1, x2, y2 = (round(value * self.scale) for value in (left, top, right, bottom))
+            return b"".join(self.buffer[(self.width * y + x1) * 4:(self.width * y + x2) * 4]
+                            for y in range(y1, y2))
+        return region(7, 84, 84, 114), region(30, 48, 64, 81)
+
+    def changed(self, prior, compare):
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            pixels = self.capture()
+            if compare(pixels, prior):
+                return ticks()
+        raise TimeoutError(f"expected composed pixels did not appear; frames={self.records}")
+
+
+def additions(preview, blank):
+    first = [None, None]
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        regions = preview.capture()
+        observed = ticks()
+        for index in range(len(first)):
+            if first[index] is None and regions[index] != blank[index]:
+                first[index] = observed
+        if all(first):
+            return first
+    raise TimeoutError(f"file name or icon pixels did not appear: found={first}")
+
+
+def verify(preview, folder, cold_rounds, warm_rounds):
+    file = folder / "sample.txt"
+    blank = preview.capture()
+    over = []
+    rounds = [("cold", 1.3)] * cold_rounds + [("warm", 0.12)] * warm_rounds
+    for index, (kind, wait) in enumerate(rounds, start=1):
+        time.sleep(wait)
+        start = ticks()
+        file.write_text("DeskKit preview", encoding="utf-8")
+        seen_name, seen_icon = additions(preview, blank)
+        name = preview.submitted(start, 1)
+        icon = preview.submitted(start, 1, 1)
+        file_add = milliseconds(start, name)
+        print(f"{kind} {index} add_name_frame={file_add:.1f}ms "
+              f"pixel_upper={milliseconds(start, seen_name):.1f}ms "
+              f"icon_frame={milliseconds(start, icon):.1f}ms icon_pixel_upper={milliseconds(start, seen_icon):.1f}ms",
+              flush=True)
+
+        time.sleep(wait)
+        start = ticks()
+        file.unlink()
+        seen_clear = preview.changed(blank, lambda pixels, previous: pixels == previous)
+        clear = preview.submitted(start, 0, 0)
+        file_delete = milliseconds(start, clear)
+        print(f"{kind} {index} delete_frame={file_delete:.1f}ms pixel_upper={milliseconds(start, seen_clear):.1f}ms",
+              flush=True)
+        if file_add > 200 or file_delete > 200:
+            over.append(index)
+    start = ticks()
+    file.write_text("transient fixture", encoding="utf-8")
+    file.unlink()
+    settled = preview.submitted(start, 0, 0)
+    assert preview.capture() == blank
+    assert all(tick < start or items == 0 for tick, items, _ in preview.records)
+    print(f"burst coalesced: empty_frame={milliseconds(start, settled):.1f}ms", flush=True)
+    if over:
+        raise AssertionError(f"file name or deletion frame exceeded 200ms in rounds {over}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("exe", nargs="?", type=Path, default=Path(__file__).resolve().parents[2] /
+                        "src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
+    parser.add_argument("--cold-rounds", type=int, default=2)
+    parser.add_argument("--warm-rounds", type=int, default=3)
+    args = parser.parse_args()
+
+    previous_dpi = set_dpi(w.HANDLE(-4))
+    assert previous_dpi
+    try:
+        with tempfile.TemporaryDirectory(prefix="deskkit-refresh-") as temp:
+            root = Path(temp)
+            folder = root / "files"
+            folder.mkdir()
+            title = "refresh-" + uuid.uuid4().hex
+            fence = dict(id="probe", title=title, rect=dict(x=120, y=120, width=320, height=240),
+                         tabs=[dict(tab_id="mapped", target_path=str(folder), is_mapped_folder=True)])
+            layout = dict(version=2, theme=dict(mode="light", global_opacity=1),
+                          displays=[dict(device_id="fixture", resolution=dict(width=1920, height=1080), fences=[fence])])
+            (root / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+            process = subprocess.Popen([str(args.exe.resolve()), "--preview-fences", temp, "--trace-frames"],
+                                       stdout=subprocess.PIPE, text=True, encoding="utf-8")
+            try:
+                hwnd = None
+                deadline = time.monotonic() + 5
+                while not hwnd and time.monotonic() < deadline and process.poll() is None:
+                    hwnd = find_window("DeskKit.DesktopFence", "↗ " + title)
+                    if not hwnd:
+                        time.sleep(0.01)
+                assert hwnd, "mapped preview did not open"
+                assert set_position(hwnd, w.HWND(-1), 120, 120, 0, 0, 0x11)
+                preview = Preview(process, hwnd)
+                try:
+                    time.sleep(0.25)  # Initial mapped snapshot and listener are ready before measuring.
+                    verify(preview, folder, args.cold_rounds, args.warm_rounds)
+                finally:
+                    preview.close()
+                assert post(hwnd, 0x0010, 0, 0) and process.wait(timeout=3) == 0
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait()
+    finally:
+        set_dpi(previous_dpi)
+
+
+if __name__ == "__main__":
+    main()

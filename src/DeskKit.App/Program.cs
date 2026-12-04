@@ -22,7 +22,12 @@ internal static class Program
             if (args.Length != 0 && args[0] == "--preview-folder")
                 return FencePreview.Run(args);
             if (args.Length != 0 && args[0] == "--preview-fences")
-                return args.Length is 2 or 3 ? FenceMappingPreview.Run(args[1], args.Length == 3 ? args[2] : null) : 2;
+            {
+                if (args.Length is not (2 or 3))
+                    return 2;
+                bool traceFrames = args.Length == 3 && args[2] == "--trace-frames";
+                return FenceMappingPreview.Run(args[1], args.Length == 3 && !traceFrames ? args[2] : null, traceFrames);
+            }
             using var instance = SingleInstance.TryAcquire();
             var pipe = new HostPipe();
             if (instance is null)

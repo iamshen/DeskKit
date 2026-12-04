@@ -6,7 +6,7 @@ namespace DeskKit.Shell.Desktop;
 
 public sealed class DirectoryChangeMonitor : IDisposable
 {
-    private static readonly TimeSpan MergeWindow = TimeSpan.FromMilliseconds(150);
+    private static readonly TimeSpan MergeWindow = TimeSpan.FromMilliseconds(100);
 
     private readonly object gate = new();
     private readonly List<FileSystemWatcher> watchers = [];
@@ -14,10 +14,12 @@ public sealed class DirectoryChangeMonitor : IDisposable
     private readonly HashSet<DirectorySource> ready = [];
     private readonly Channel<byte> signal = Channel.CreateBounded<byte>(1);
     private readonly Timer timer;
+    private readonly Action<IReadOnlyList<DirectorySource>>? batchStarting;
     private bool disposed;
 
-    public DirectoryChangeMonitor(IEnumerable<DirectorySource> sources)
+    public DirectoryChangeMonitor(IEnumerable<DirectorySource> sources, Action<IReadOnlyList<DirectorySource>>? batchStarting = null)
     {
+        this.batchStarting = batchStarting;
         timer = new Timer(_ => PublishBatch());
         try
         {
@@ -111,20 +113,23 @@ public sealed class DirectoryChangeMonitor : IDisposable
 
     private void QueueBatch(DirectorySource[] sources)
     {
+        List<DirectorySource>? affected = null;
         lock (gate)
         {
             if (disposed)
-            {
                 return;
-            }
 
             if (pending.Count == 0)
-            {
                 timer.Change(MergeWindow, Timeout.InfiniteTimeSpan);
+            foreach (DirectorySource source in sources)
+            {
+                if (pending.Add(source) && batchStarting is not null)
+                    (affected ??= []).Add(source);
             }
-
-            pending.UnionWith(sources);
         }
+
+        if (affected is not null)
+            batchStarting!(affected);
     }
 
     private void PublishBatch()

@@ -25,6 +25,7 @@ internal sealed partial class FenceSession : IDisposable
     private readonly nint host;
     private readonly string dataDirectory;
     private readonly bool preview;
+    private readonly bool traceFrames;
     private readonly DirectorySource[] desktop;
     private LayoutStore layout;
     private readonly List<View> views = [];
@@ -46,11 +47,12 @@ internal sealed partial class FenceSession : IDisposable
     public bool HasWindows => views.Count != 0;
     public DesktopFenceWindow? FirstWindow => views.Count == 0 ? null : views[0].Window;
 
-    public FenceSession(nint host, string dataDirectory, DirectorySource[]? sourcesOverride = null)
+    public FenceSession(nint host, string dataDirectory, DirectorySource[]? sourcesOverride = null, bool traceFrames = false)
     {
         this.host = host;
         this.dataDirectory = Path.GetFullPath(dataDirectory);
         preview = host == 0;
+        this.traceFrames = traceFrames;
         desktop = sourcesOverride ?? DirectoryCatalog.GetDesktopSources();
         layout = LayoutStore.Load(this.dataDirectory);
         try
@@ -113,6 +115,8 @@ internal sealed partial class FenceSession : IDisposable
                 placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);
+            if (traceFrames)
+                window.FramePresented += (tick, items, icons) => Console.WriteLine($"frame tick={tick} items={items} icons={icons}");
             window.IsLocked = placement.IsLocked;
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(window, fence.Display, placement);
@@ -159,7 +163,15 @@ internal sealed partial class FenceSession : IDisposable
 
         try
         {
-            monitor = new DirectoryChangeMonitor(roots);
+            var watchedViews = views.Select(view => (view.Window, view.Sources)).ToArray();
+            monitor = new DirectoryChangeMonitor(roots, affected =>
+            {
+                foreach (var view in watchedViews)
+                {
+                    if (IncludesChangedSource(view.Sources, affected))
+                        view.Window.QueueDirectoryBatchStart();
+                }
+            });
             stopping = new CancellationTokenSource();
             foreach (View view in views)
                 view.Window.QueueItems(ReadViewItems(view.Sources, view.Placement));
@@ -191,8 +203,7 @@ internal sealed partial class FenceSession : IDisposable
             {
                 foreach (View view in views)
                 {
-                    if (view.Sources.Any(source => batch.Any(change => change.Kind == source.Kind &&
-                        StringComparer.OrdinalIgnoreCase.Equals(change.Path, Path.TrimEndingDirectorySeparator(source.Path)))))
+                    if (IncludesChangedSource(view.Sources, batch))
                         view.Window.QueueItems(ReadViewItems(view.Sources, view.Placement));
                 }
             }
@@ -200,6 +211,10 @@ internal sealed partial class FenceSession : IDisposable
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (IOException) { /* Keep the last visible contents if the backing folder is removed. */ }
     }
+
+    private static bool IncludesChangedSource(IReadOnlyList<DirectorySource> sources, IReadOnlyList<DirectorySource> changed) =>
+        sources.Any(source => changed.Any(root => root.Kind == source.Kind &&
+            StringComparer.OrdinalIgnoreCase.Equals(root.Path, Path.TrimEndingDirectorySeparator(source.Path))));
 
     internal static FenceItem[] ReadItems(IEnumerable<DirectorySource> sources, bool tolerateUnavailable = true, FencePlacement? placement = null, Func<DirectoryEntry, bool>? include = null)
     {
