@@ -9,7 +9,7 @@ internal sealed partial class FenceSession
     private void WireTabs(View view)
     {
         DesktopFenceWindow window = view.Window;
-        LayoutDisplay display = view.Display;
+        LayoutDisplay display = view.StoredDisplay;
         FencePlacement placement = view.Placement;
         window.ConfigureTabs(placement,
             tabId => RunCommand(window.Hwnd, () => SelectTab(view, tabId)),
@@ -48,7 +48,7 @@ internal sealed partial class FenceSession
             if (target.Window != source && target.Window.ContainsTitle(drop))
             {
                 bool merged = false;
-                RunCommand(source.Hwnd, () => merged = EditLayout(next => next.MergeFences(display, fenceId, target.Display, target.Placement.Id)));
+                RunCommand(source.Hwnd, () => merged = EditLayout(next => next.MergeFences(display, fenceId, target.StoredDisplay, target.Placement.Id)));
                 return merged;
             }
         }

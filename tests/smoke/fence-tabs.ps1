@@ -1,4 +1,4 @@
-param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
+param([switch]$OfflineDisplay, [string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
 
 $ErrorActionPreference = 'Stop'
 $app = (Resolve-Path -LiteralPath $Exe).Path
@@ -116,7 +116,7 @@ try {
     @{
         version = 2
         displays = @(@{
-            device_id = $monitor.Device
+            device_id = if ($OfflineDisplay) { 'OfflineTabsFixture' } else { $monitor.Device }
             resolution = @{ width = $monitor.Screen.Right - $monitor.Screen.Left; height = $monitor.Screen.Bottom - $monitor.Screen.Top }
             dpi_scale = 1
             fences = @(
@@ -183,12 +183,19 @@ try {
     Send-Mouse $targetWindow 0x202 $tabX ([int](300 * $scale))
     $null = Wait-Until {
         $current = Get-Content -LiteralPath $layoutPath -Raw | ConvertFrom-Json
-        @($current.displays[0].fences).Count -eq 2
+        @($current.displays | ForEach-Object { $_.fences } | Where-Object { $_ }).Count -eq 2
     } 'detached fence on disk'
     $null = Wait-Until { [FenceTabsSmoke]::Find($preview.Id, 'Left smoke') } 'detached native window'
     $targetWindow = [FenceTabsSmoke]::Find($preview.Id, 'Right smoke')
     $saved = Get-Content -LiteralPath $layoutPath -Raw | ConvertFrom-Json
-    $detached = $saved.displays[0].fences | Where-Object id -EQ 'left'
+    $destination = $saved.displays | Where-Object device_id -EQ $monitor.Device
+    $detached = $destination.fences | Where-Object id -EQ 'left'
+    if ($OfflineDisplay) {
+        $original = $saved.displays | Where-Object device_id -EQ 'OfflineTabsFixture'
+        if ($original.fences.Count -ne 1 -or $original.fences[0].id -ne 'right' -or $destination.fences.Count -ne 1) {
+            throw 'Detached tab did not move from its stored snapshot to the drop monitor.'
+        }
+    }
     if ($detached.tabs[0].target_path -ne $left -or $detached.tabs[0].custom -ne 23 -or
         !(Test-Path -LiteralPath (Join-Path $left 'left-file.txt')) -or !(Test-Path -LiteralPath (Join-Path $right 'right-file.txt'))) {
         throw 'Detaching did not preserve both mapped folders and their data.'
