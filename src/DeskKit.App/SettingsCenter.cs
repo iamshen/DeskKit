@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Settings;
+using DeskKit.Shell.Desktop;
+using Microsoft.Win32;
 
 namespace DeskKit.App;
 
@@ -9,20 +11,25 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
 {
     private static nint active;
     private CalendarDisplay initial;
+    private bool loginEnabled;
+    private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("无法获取程序路径。");
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply) { initial = CalendarDisplay.Read(directory) };
-            using var template = new NativeDialogTemplate("设置中心", 204, 103, 5);
+            var center = new SettingsCenter(directory, apply) { initial = CalendarDisplay.Read(directory),
+                loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable) };
+            using var template = new NativeDialogTemplate("设置中心", 204, 142, 7);
             const uint child = 0x50000000, tab = 0x10000;
-            template.Item(8, 8, 185, 12, 100, 0x82, "轻办公组件", child);
-            template.Item(8, 26, 185, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
-            template.Item(8, 45, 185, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
-            template.Item(94, 77, 49, 18, 1, 0x80, "保存", child | tab | 1);
-            template.Item(147, 77, 49, 18, 2, 0x80, "取消", child | tab);
+            template.Item(8, 8, 185, 12, 103, 0x82, "常规设置", child);
+            template.Item(8, 25, 185, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
+            template.Item(8, 47, 185, 12, 100, 0x82, "轻办公组件", child);
+            template.Item(8, 65, 185, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
+            template.Item(8, 84, 185, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
+            template.Item(94, 116, 49, 18, 1, 0x80, "保存", child | tab | 1);
+            template.Item(147, 116, 49, 18, 2, 0x80, "取消", child | tab);
             var state = GCHandle.Alloc(center);
             try
             {
@@ -32,16 +39,25 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             }
             finally { active = 0; state.Free(); }
         }
-        catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
+        catch (Exception error) when (error is InvalidDataException or System.Security.SecurityException || TodoPanel.IsOperationError(error))
         {
             MessageBoxW(owner, error.Message, "设置中心", 0x10);
         }
     }
 
-    private void Save(CalendarDisplay value)
+    private void Save(CalendarDisplay value, bool startAtLogin)
     {
-        value.Save(directory);
-        apply(value);
+        if (value != initial)
+        {
+            value.Save(directory);
+            initial = value;
+            apply(value);
+        }
+        if (startAtLogin != loginEnabled)
+        {
+            LoginStartup.SetEnabled(Registry.CurrentUser, Executable, startAtLogin);
+            loginEnabled = startAtLogin;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -53,6 +69,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             active = hwnd;
             SetWindowLongPtrW(hwnd, offset, lp);
             var center = (SettingsCenter)GCHandle.FromIntPtr(lp).Target!;
+            CheckDlgButton(hwnd, 104, center.loginEnabled ? 1u : 0u);
             CheckDlgButton(hwnd, 101, center.initial.Lunar ? 1u : 0u);
             CheckDlgButton(hwnd, 102, center.initial.Holidays ? 1u : 0u);
             return 1;
@@ -66,10 +83,10 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
         try
         {
             var center = (SettingsCenter)GCHandle.FromIntPtr(GetWindowLongPtrW(hwnd, offset)).Target!;
-            center.Save(new(IsDlgButtonChecked(hwnd, 101) == 1, IsDlgButtonChecked(hwnd, 102) == 1));
+            center.Save(new(IsDlgButtonChecked(hwnd, 101) == 1, IsDlgButtonChecked(hwnd, 102) == 1), IsDlgButtonChecked(hwnd, 104) == 1);
             EndDialog(hwnd, 1);
         }
-        catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
+        catch (Exception error) when (error is InvalidDataException or System.Security.SecurityException || TodoPanel.IsOperationError(error))
         {
             MessageBoxW(hwnd, error.Message, "无法保存设置", 0x10);
         }

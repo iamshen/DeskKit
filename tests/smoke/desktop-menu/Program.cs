@@ -20,6 +20,21 @@ try
     if (result != 0)
         throw new Win32Exception(result);
     using var classes = RegistryKey.FromHandle(handle);
+    const string runKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    using (var run = classes.CreateSubKey(runKey))
+    {
+        string app = Path.Combine(Path.GetTempPath(), "桌匣 Portable", "DeskKit.exe");
+        run.SetValue("Other", "unrelated");
+        Check(!DeskKit.Shell.Desktop.LoginStartup.IsEnabled(classes, app), "Startup defaults off");
+        DeskKit.Shell.Desktop.LoginStartup.SetEnabled(classes, app, true);
+        Check((string?)run.GetValue("DeskKit") == $"\"{app}\"", "Quoted startup command");
+        Check(DeskKit.Shell.Desktop.LoginStartup.IsEnabled(classes, app), "Read startup registration");
+        DeskKit.Shell.Desktop.LoginStartup.SetEnabled(classes, executable, false);
+        Check(run.GetValue("DeskKit") is not null, "Preserve other installation");
+        DeskKit.Shell.Desktop.LoginStartup.SetEnabled(classes, app, false);
+        Check(run.GetValue("DeskKit") is null && (string?)run.GetValue("Other") == "unrelated", "Remove only own startup value");
+        Console.WriteLine("Isolated login startup registration, quoted path and removal passed.");
+    }
     using var sibling = classes.CreateSubKey(desktopShell + @"\OtherVerb");
     sibling.SetValue("MUIVerb", "Unrelated entry");
     Check(!DesktopMenuRegistration.IsEnabled(classes), "Initial group state");
