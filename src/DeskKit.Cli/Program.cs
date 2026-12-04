@@ -10,11 +10,16 @@ if (args is ["--list-desktop"] or ["--watch-desktop"] or ["--list-directory", _]
 
 if (args is ["--check-layout" or "--set-fence-bounds", ..])
     return LayoutCommands.Run(args);
+if (args is ["--preview-classification", var folder])
+    return ClassificationCommand.Preview(folder, null);
+if (args is ["--preview-classification", var target, "--rules", var rules])
+    return ClassificationCommand.Preview(target, rules);
 
 if (args is not ["--ping-host"])
 {
     Console.Error.WriteLine("用法：deskkit-cli --ping-host | --list-desktop | --watch-desktop | --list-directory <path> | --watch-directory <path> [<path> ...]");
     Console.Error.WriteLine(LayoutCommands.Usage);
+    Console.Error.WriteLine("deskkit-cli --preview-classification <目录> [--rules <规则文件>]");
     return 1;
 }
 
