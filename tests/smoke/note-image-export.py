@@ -1,4 +1,5 @@
 """Save and cancel using the real Windows save dialog on an isolated note attachment."""
+import argparse
 import ctypes as c
 from ctypes import wintypes as w
 from pathlib import Path
@@ -7,6 +8,7 @@ import subprocess
 import tempfile
 import time
 import zlib
+from urllib.parse import unquote
 
 from calendar_window import api, child, find, is_window, owned, publish, root, send
 
@@ -14,24 +16,36 @@ def chunk(name, payload):
     return struct.pack(">I", len(payload)) + name + payload + struct.pack(">I", zlib.crc32(name + payload))
 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
+parser = argparse.ArgumentParser()
+parser.add_argument("--markdown", action="store_true")
+markdown = parser.parse_args().markdown
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     source = folder / "fixture.png"
     source.write_bytes(b"\x89PNG\r\n\x1a\n" +
         chunk(b"IHDR", struct.pack(">IIBBBBB", 1024, 480, 8, 2, 0, 0, 0)) +
         chunk(b"IDAT", zlib.compress((b"\0" + b"\x08\x35\xa8" * 1024) * 480)) + chunk(b"IEND", b""))
-    proc = subprocess.Popen([root / "DeskKit.App" / publish / "DeskKit.exe", "--preview-notes", folder / "data", source])
+    proc = subprocess.Popen([root / "DeskKit.App" / publish / "DeskKit.exe", "--preview-notes", folder / "数据 #1%", source])
     try:
         tray = owned(proc, "DeskKit.Tray")
         send(tray, 0x111, 9, 0)
         note = owned(proc, "DeskKit.Note")
         assert api("GetPropW", w.HANDLE, w.HWND, w.LPCWSTR)(note, "OleDropTargetInterface")
         send(child(note, 302), 0x302, 0, 0)
-        send(child(note, 303), 0xf5, 0, 0)
+        body = "**刚输入的中文**\r\n- [x] 检查"
+        if markdown:
+            inserted = c.create_unicode_buffer(body)
+            send(child(note, 302), 0xc2, 1, c.addressof(inserted))
+        else:
+            send(child(note, 303), 0xf5, 0, 0)
         for cancel in (True, False):
             destination = folder / ("取消.png" if cancel else "保存的原图.png")
-            assert post(child(note, 306), 0xf5, 0, 0)
-            dialog = owned(proc, "#32770", "另存原图")
+            if markdown:
+                destination = destination.with_suffix(".md")
+                assert post(note, 0x112, 0x3100, 0)
+            else:
+                assert post(child(note, 306), 0xf5, 0, 0)
+            dialog = owned(proc, "#32770", "导出 Markdown" if markdown else "另存原图")
             name = c.create_unicode_buffer(str(destination))
             enum = c.WINFUNCTYPE(w.BOOL, w.HWND, c.c_ssize_t)
             edits = []
@@ -60,11 +74,18 @@ with tempfile.TemporaryDirectory() as tmp:
             else:
                 while not destination.exists() and time.monotonic() < limit:
                     time.sleep(.03)
-                assert destination.read_bytes() == source.read_bytes()
+                if markdown:
+                    result = destination.read_bytes().decode("utf8")
+                    prefix = body + "\n\n![便签图片 1](<"
+                    assert result.startswith(prefix) and result.endswith(">)"), repr(result)
+                    linked = destination.parent / unquote(result[len(prefix):-2])
+                    assert linked.read_bytes() == source.read_bytes()
+                else:
+                    assert destination.read_bytes() == source.read_bytes()
         send(tray, 0x111, 2, 0)
         assert proc.wait(timeout=5) == 0
     finally:
         if proc.poll() is None:
             proc.kill()
             proc.wait()
-print("Native save dialog: cancel and byte-identical export of 1024x480 original passed")
+print("Native save dialog: cancel and export passed", "Markdown with original link" if markdown else "byte-identical original")

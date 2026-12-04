@@ -70,6 +70,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             if (!AppendMenuW(menu, 0, 0x1100, "移入便签回收站") ||
                 !AppendMenuW(menu, 0, OpacityCommand, "便签不透明度…"))
                 throw new Win32Exception();
+            if (!AppendMenuW(GetSystemMenu(window, false), 0, 0x3100, "导出 Markdown…"))
+                throw new Win32Exception();
             AddFormatMenu();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
             editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
@@ -150,12 +152,17 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         if (!dirty)
             return;
         KillTimer(window, SaveTimer);
+        store.Edit(note.Id, note.Title, ReadBody());
+        dirty = false;
+    }
+
+    private string ReadBody()
+    {
         int length = GetWindowTextLengthW(editor);
         var buffer = new char[length + 1];
         fixed (char* text = buffer)
             length = GetWindowTextW(editor, text, buffer.Length);
-        store.Edit(note.Id, note.Title, new string(buffer, 0, length));
-        dirty = false;
+        return new string(buffer, 0, length);
     }
 
     private void ApplyPalette()
@@ -227,7 +234,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         {
             try
             {
-                picture = NotePicture.Read(OriginalPath(), bounds.Right - 8, bounds.Bottom - 8);
+                picture = NotePicture.Read(OriginalPath(images[imageIndex]), bounds.Right - 8, bounds.Bottom - 8);
             }
             catch (Exception error) when (IsOperationError(error)) { }
             string caption = enlarged ? "返回正文" : $"查看图片 {imageIndex + 1}/{images.Count}";
@@ -236,9 +243,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         }
     }
 
-    private string OriginalPath()
+    private string OriginalPath(string relative)
     {
-        string relative = images[imageIndex];
         string name = Path.GetFileName(relative);
         if (name.Length == 0 || name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             relative.Replace('\\', '/') != "images/" + name)
@@ -290,7 +296,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         switch (id)
         {
             case SaveImageId when enlarged && images.Count > 0:
-                Try(window, () => NoteImageExport.Save(window, OriginalPath()));
+                Try(window, () => NoteExport.SaveImage(window, OriginalPath(images[imageIndex])));
                 break;
             case ColorPresetId:
                 Try(window, () =>
@@ -388,6 +394,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 return 0;
             case 0x112 when (wp & 0xfff0) == OpacityCommand:
                 note.ChangeOpacity();
+                return 0;
+            case 0x112 when (wp & 0xfff0) == 0x3100:
+                Try(hwnd, () => NoteExport.SaveMarkdown(hwnd, note.directory, note.ReadBody(), note.images.Select(note.OriginalPath).ToArray()));
                 return 0;
             case 0x112 when (wp & 0xfff0) == 0x1100:
                 Try(hwnd, () =>

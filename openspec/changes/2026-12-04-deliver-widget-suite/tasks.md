@@ -8,7 +8,8 @@
 - [x] 4.2 [WIC 降采样与放大视图](../archive/2026-12-04-show-desktop-notes/tasks.md)、[图片拖入](../archive/2026-12-04-drop-note-images/tasks.md)与[原图另存](../archive/2026-12-04-save-note-original/tasks.md)。验证隔离 PNG/DIB 经真实 `WM_PASTE`、实际绘制像素、原图字节和恢复。
 - [x] 4.3 [标题栏六色切换](../archive/2026-12-04-switch-note-colors/tasks.md)、[便签回收与恢复](../archive/2026-12-04-restore-deleted-notes/tasks.md)及[历史便签快捷搜索入口](../archive/2026-12-04-build-quick-search/tasks.md)。
 - [x] 4.4 [Markdown 行内加粗、斜体和删除线](../archive/2026-12-04-format-note-markdown/tasks.md)，验证真实系统菜单、中文选区、撤销、光标与重启读回。
-- [ ] 4.20 补齐轻量富文本渲染及 Markdown 导出，核对字号、文字颜色/高亮、无序/有序列表与内联勾选清单。
+- [x] [无序/有序列表与内联勾选清单](../archive/2026-12-04-edit-note-lists/tasks.md)、[Markdown 导出](../archive/2026-12-04-export-note-markdown/tasks.md)已分案验证。
+- [ ] 4.20 补齐轻量富文本渲染，核对字号、文字颜色和高亮。
 - [ ] 4.5 补齐并验证便签独立透明度、收成标题条和贴边自动隐藏，以及轻办公原生桌面嵌入、置顶切换和副屏绑定行为。
 - [ ] 4.6 在支持的 Win11 24H2+ 交互桌面使用真实截图剪贴板 Ctrl+V、拖入独立窗口、固定副屏并重启。验证原图、位置、跨 DPI 和 Win+D。当前证据覆盖原生消息链路和单一显示器。
 

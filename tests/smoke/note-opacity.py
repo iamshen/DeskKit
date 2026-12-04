@@ -46,7 +46,7 @@ def windows(process):
 def alpha(note):
     value = c.c_ubyte()
     flags = w.DWORD()
-    assert get_layer(note, None, c.byref(value), c.byref(flags)) and flags.value & 2
+    wait(lambda: get_layer(note, None, c.byref(value), c.byref(flags)) and flags.value & 2)
     return value.value
 
 
