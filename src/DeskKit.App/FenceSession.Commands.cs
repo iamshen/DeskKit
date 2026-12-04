@@ -104,6 +104,15 @@ internal sealed partial class FenceSession
             });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Back)
             Back(view);
+        else if ((FenceMenuCommand)command == FenceMenuCommand.Retarget && view.Placement.ActiveTab is { IsMappedFolder: true } mapped)
+            RunCommand(view.Window.Hwnd, () =>
+            {
+                string? current = view.Sources.FirstOrDefault()?.Path;
+                if (FolderPicker.Pick(view.Window.Hwnd, Directory.Exists(current) ? current : null, "更改映射路径") is not { } selected) return;
+                string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(selected));
+                ReadItems([new DirectorySource(DirectorySourceKind.Mapped, path)], tolerateUnavailable: false);
+                EditLayout(next => next.RetargetMappedTab(view.Placement.Id, mapped.Id, path), view);
+            });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Unmap && view.MappedRoot is not null)
             RunCommand(view.Window.Hwnd, () =>
             {
@@ -156,14 +165,14 @@ internal sealed partial class FenceSession
             ? next.AddFence(view.Display, view.Placement.Bounds, view.Placement.Title).Id
             : view.Placement.Id;
 
-    private bool EditLayout(Func<LayoutStore, bool> edit)
+    private bool EditLayout(Func<LayoutStore, bool> edit, View? resetDirectory = null)
     {
         var next = LayoutStore.Load(dataDirectory);
         if (!edit(next))
             return false;
 
         next.Save();
-        ReloadViews(next);
+        ReloadViews(next, resetDirectory);
         return true;
     }
 

@@ -200,6 +200,23 @@ try {
     Wait-Until 'return to the mapped root' { ![FenceMappingSmoke]::Title($mapped).Contains('a-child') }
     'entered_directory=True; watched_file_opened=True; returned_to_root=True'
 
+    [void][FenceMappingSmoke]::DoubleClickFirstItem($mapped)
+    Wait-Until 'child before retarget' { [FenceMappingSmoke]::Title($mapped).Contains('a-child') }
+    foreach ($button in 2, 1) {
+        [void][FenceMappingSmoke]::Command($mapped, 11)
+        Wait-Until 'retarget picker' { (Find-Window '#32770' '更改映射路径') -ne 0 }
+        [void][FenceMappingSmoke]::DialogButton((Find-Window '#32770' '更改映射路径'), $button)
+        Wait-Until 'retarget picker closed' { (Find-Window '#32770' '更改映射路径') -eq 0 }
+        if ($button -eq 2 -and (@(Read-Fences | Where-Object id -eq $savedMap[0].id)[0].tabs[0].target_path -ne $temporary.FullName)) {throw 'Cancel changed mapping'}
+    }
+    Wait-Until 'same fence and tab mapped to child' {
+        $after = @(Read-Fences | Where-Object id -eq $savedMap[0].id)[0]
+        $after.tabs[0].tab_id -eq $savedMap[0].tabs[0].tab_id -and $after.tabs[0].target_path -eq $source.FullName
+    }
+    Wait-Until 'new mapped root registered for OLE' { [FenceMappingSmoke]::HasOleDropTarget((Find-Window 'DeskKit.DesktopFence' $temporary.Name)) }
+    $mapped = Find-Window 'DeskKit.DesktopFence' $temporary.Name
+    'retarget_cancel_confirm_preserve_fence_tab=True'
+
     if (![FenceMappingSmoke]::Command($mapped, 2)) { throw 'Could not dispatch the Unmap menu command.' }
     Wait-Until 'native Unmap confirmation' { (Find-Window '#32770' '取消映射') -ne 0 }
     if (![FenceMappingSmoke]::DialogButton((Find-Window '#32770' '取消映射'), 6)) { throw 'Could not confirm Unmap.' }

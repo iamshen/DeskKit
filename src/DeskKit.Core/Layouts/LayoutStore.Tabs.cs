@@ -74,6 +74,21 @@ public sealed partial class LayoutStore
         return true;
     }
 
+    public bool RetargetMappedTab(string fenceId, string tabId, string path)
+    {
+        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("映射文件夹需要绝对路径。", nameof(path));
+        bool changed = false;
+        foreach (Snapshot snapshot in snapshots)
+        {
+            if (FindFence(snapshot, fenceId)?["tabs"] is not JsonArray tabs) continue;
+            int index = FindTabIndex(tabs, tabId);
+            if (index < 0 || tabs[index] is not JsonObject tab || !ValueOr(tab["is_mapped_folder"], false, "映射状态")) continue;
+            tab["target_path"] = path;
+            changed = true;
+        }
+        return changed;
+    }
+
     public bool RemoveMappedTab(string fenceId, string tabId)
     {
         bool removed = false;

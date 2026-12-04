@@ -189,13 +189,13 @@ internal sealed partial class FenceSession : IDisposable
 
     public void ReloadLayout() => ReloadViews(LayoutStore.Load(dataDirectory));
 
-    private void ReloadViews(LayoutStore next)
+    private void ReloadViews(LayoutStore next, View? resetDirectory = null)
     {
         StopWatching();
         var previous = new Dictionary<(string Display, string Fence), DirectorySource>();
         foreach (View view in views)
         {
-            if (view.CanGoBack)
+            if (view != resetDirectory && view.CanGoBack)
                 previous[(view.Display.DeviceId, view.Placement.Id)] = view.Sources[0];
             view.Dispose();
         }

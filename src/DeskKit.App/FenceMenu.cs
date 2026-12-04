@@ -15,7 +15,8 @@ internal enum FenceMenuCommand : uint
     RollupDelay250,
     RollupDelay500,
     RollupDelay1000,
-    EditOpacity
+    EditOpacity,
+    Retarget
 }
 
 internal static partial class FenceMenu
@@ -47,7 +48,10 @@ internal static partial class FenceMenu
             if (canGoBack)
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Back, "返回上一级");
             if (mapped)
+            {
+                AppendMenu(menu, 0, (nuint)FenceMenuCommand.Retarget, "更改映射路径…");
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Unmap, "取消映射");
+            }
             AppendMenu(menu, placement.IsLocked ? 0x0008u : 0, (nuint)FenceMenuCommand.LockPosition, "锁定位置与大小");
             SetForegroundWindow(owner);
             TrackPopupMenu(menu, 0x0002, screenX, screenY, 0, owner, 0);
