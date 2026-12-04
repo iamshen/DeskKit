@@ -8,22 +8,28 @@ namespace DeskKit.Host.Rendering;
 public sealed class CalendarCellRenderer : IDisposable
 {
     private readonly WidgetRowDrawing rows = new();
+    private FenceTokens.Colors? palette;
+
     public void Draw(nint dc, int width, int height, uint dpi, string day, string lunar,
         bool today, bool selected, bool adjacent, string holiday)
-        => rows.Drawing.DrawCalendarCell(dc, width, height, dpi, day, lunar, today, selected, adjacent, holiday);
+    {
+        if (width <= 0 || height <= 0) return;
+        var colors = palette ??= FenceTokens.Resolve(new FenceAppearance(), false);
+        rows.Drawing.DrawCalendarCell(dc, width, height, dpi, day, lunar, today, selected, adjacent, holiday, in colors);
+    }
+
+    public void InvalidatePalette() => palette = null;
     public void Dispose() => rows.Dispose();
 }
 
 internal sealed unsafe partial class FenceDrawing
 {
     internal void DrawCalendarCell(nint dc, int width, int height, uint dpi, string day, string lunar,
-        bool today, bool selected, bool adjacent, string holiday)
+        bool today, bool selected, bool adjacent, string holiday, in FenceTokens.Colors colors)
     {
-        if (width <= 0 || height <= 0) return;
         Prepare(dc, width, height, dpi, preferHardware: false);
         RECT bounds = new() { right = width, bottom = height };
         target->BindDC(new HDC(dc), &bounds);
-        var colors = FenceTokens.Resolve(new FenceAppearance(), false);
         var background = colors.Body;
         background.a = 1;
         float w = width * 96f / dpi, h = height * 96f / dpi;

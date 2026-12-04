@@ -83,6 +83,15 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     }
 
     public void RefreshPosition() => placement?.DisplayChanged();
+
+    public void ThemeChanged()
+    {
+        if (window == 0) return;
+        renderer?.InvalidatePalette();
+        for (int id = 100; id < 142; id++)
+            InvalidateRect(GetDlgItem(window, id), 0, false);
+    }
+
     public bool HasDraft => !WidgetLiveSync.WindowEnabled(window);
     public void Reload()
     {

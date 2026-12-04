@@ -9,21 +9,24 @@ namespace DeskKit.Host.Rendering;
 public sealed class TodoRowRenderer : IDisposable
 {
     private readonly WidgetRowDrawing rows = new();
+    private FenceTokens.Colors? palette;
 
     public void Draw(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
         bool completed, bool selected, int priority, string deadline = "")
     {
-        if (right > left && bottom > top)
-            rows.Drawing.DrawTodoRow(dc, left, top, right, bottom, dpi, text, completed, selected, priority, deadline);
+        if (right <= left || bottom <= top) return;
+        var colors = palette ??= FenceTokens.Resolve(new FenceAppearance(), false);
+        rows.Drawing.DrawTodoRow(dc, left, top, right, bottom, dpi, text, completed, selected, priority, deadline, in colors);
     }
 
+    public void InvalidatePalette() => palette = null;
     public void Dispose() => rows.Dispose();
 }
 
 internal sealed unsafe partial class FenceDrawing
 {
     internal void DrawTodoRow(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool completed, bool selected, int priority, string deadline)
+        bool completed, bool selected, int priority, string deadline, in FenceTokens.Colors colors)
     {
         int width = right - left, height = bottom - top;
         Prepare(dc, width, height, dpi, preferHardware: false);
@@ -31,7 +34,6 @@ internal sealed unsafe partial class FenceDrawing
         target->BindDC(new HDC(dc), &bounds);
         float logicalHeight = height * 96f / dpi;
         float logicalWidth = width * 96f / dpi;
-        var colors = FenceTokens.Resolve(new FenceAppearance(), false);
         var background = colors.Body;
         background.a = 1;
         target->BeginDraw();

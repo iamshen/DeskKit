@@ -33,6 +33,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public Action<nint>? OpenNoteBin { private get; set; }
     public Action? TimeChanged { private get; set; }
     public Action? DisplayChanged { private get; set; }
+    public Action? ThemeChanged { private get; set; }
     public Action<nint>? NewNote { private get; set; }
     public nint Handle => window;
     public bool HasDesktopHost => host != 0;
@@ -132,6 +133,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 return 0;
             }
             if (message == 0x001E) self.TimeChanged?.Invoke(); // WM_TIMECHANGE
+            if (self.ThemeChanged is { } themeChanged && (message == 0x031A ||
+                message == 0x001A && lParam != 0 && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet"))
+                themeChanged();
             if (message == 0x007E || message == 0x0219 && wParam == 7 || message == 0x001A && wParam == 47)
                 self.DisplayChanged?.Invoke(); // WM_DISPLAYCHANGE, DBT_DEVNODES_CHANGED or SPI_SETWORKAREA.
             if (message == 0x00FF) // WM_INPUT; DefWindowProc releases the input packet.

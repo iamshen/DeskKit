@@ -62,6 +62,7 @@ internal static class Program
                 {
                     OpenTodos = todos.Show,
                     OpenCalendar = calendar.Show,
+                    ThemeChanged = () => { calendar.ThemeChanged(); todos.ThemeChanged(); },
                     OpenNoteBin = notes.ShowBin,
                     NewNote = notes.Create
                 };
@@ -83,7 +84,7 @@ internal static class Program
             if (args is ["--preview-calendar", var calendarDirectory])
             {
                 using var calendar = new CalendarPanel(Path.GetFullPath(calendarDirectory));
-                using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show };
+                using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show, ThemeChanged = calendar.ThemeChanged };
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, calendarDirectory, calendar.ApplyDisplay, tray);
                 tray.EnableCalendarReminders(calendarDirectory);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
@@ -108,7 +109,7 @@ internal static class Program
                     return 2;
                 string directory = Path.GetFullPath(args[1]);
                 using var todos = new TodoPanelSession(directory);
-                using var tray = new TrayIcon(0, restart: null) { OpenTodos = todos.Show };
+                using var tray = new TrayIcon(0, restart: null) { OpenTodos = todos.Show, ThemeChanged = todos.ThemeChanged };
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, applyTodoDisplay: todos.ApplyDisplay);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
@@ -278,6 +279,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.NewNote = notes.Create;
                 tray.ConfigureActionHotkeys(dataDirectory);
                 tray.TimeChanged = calendar.ClockChanged;
+                tray.ThemeChanged = () => { calendar.ThemeChanged(); todos.ThemeChanged(); };
                 tray.DisplayChanged = () =>
                 {
                     notes.RefreshPinnedMonitors();

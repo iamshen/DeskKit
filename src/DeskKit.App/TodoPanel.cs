@@ -35,6 +35,7 @@ internal sealed class TodoPanelSession(string dataDirectory, bool desktopHosted 
     public void SetDesktopVisible(bool show) => panel?.SetDesktopVisible(show);
 
     public void RefreshPosition() => panel?.RefreshPosition();
+    public void ThemeChanged() => panel?.ThemeChanged();
 
     public void ApplyDisplay(TodoDisplay display) => panel?.ApplyDisplay(display);
 }
@@ -121,6 +122,12 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     }
 
     public void RefreshPosition() => placement?.DisplayChanged();
+
+    public void ThemeChanged()
+    {
+        renderer?.InvalidatePalette();
+        InvalidateRect(list, 0, true);
+    }
 
     public void ReloadFromStore()
     {
