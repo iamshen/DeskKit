@@ -8,26 +8,30 @@ using Microsoft.Win32;
 
 namespace DeskKit.App;
 
-internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray, Action<string?>? configureSync)
+internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray,
+    Action<string?>? configureSync, Action? closeSearch)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
     private static nint active;
     private CalendarDisplay initial;
     private bool loginEnabled;
+    private bool preferEverything;
     private string[] roots = [];
     private string? syncFolder;
     private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("无法获取程序路径。");
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null,
-        Action<string?>? configureSync = null)
+        Action<string?>? configureSync = null, Action? closeSearch = null, bool previewSearch = false)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply, tray, configureSync) { initial = CalendarDisplay.Read(directory),
+            var center = new SettingsCenter(directory, apply, tray, configureSync, closeSearch) { initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
-                roots = tray is null ? [] : FileSearchRoots.Read(directory), syncFolder = WidgetSyncFolder.Read(directory) };
-            using var template = new NativeDialogTemplate("设置中心", 254, (short)(tray is null ? 197 : 290), (ushort)(tray is null ? 12 : 16));
+                roots = tray is null ? [] : FileSearchRoots.Read(directory),
+                preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
+                syncFolder = WidgetSyncFolder.Read(directory) };
+            using var template = new NativeDialogTemplate("设置中心", 254, (short)(tray is null ? 197 : 311), (ushort)(tray is null ? 12 : 17));
             const uint child = 0x50000000, tab = 0x10000;
             template.Item(8, 8, 185, 12, 103, 0x82, "常规设置", child);
             template.Item(8, 25, 185, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
@@ -43,11 +47,12 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             {
                 template.Item(8, 174, 230, 12, 105, 0x82, "快捷搜索组合键", child);
                 template.Item(8, 188, 238, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
-                template.Item(8, 210, 230, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
-                template.Item(8, 224, 238, 37, 108, 0x81, string.Join(Environment.NewLine, center.roots),
+                template.Item(8, 207, 238, 16, 109, 0x80, "优先使用 Everything", child | tab | 3);
+                template.Item(8, 231, 230, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
+                template.Item(8, 245, 238, 37, 108, 0x81, string.Join(Environment.NewLine, center.roots),
                     child | tab | 0x002010c4, 0x200);
             }
-            short buttonsY = (short)(tray is null ? 172 : 266);
+            short buttonsY = (short)(tray is null ? 172 : 287);
             template.Item(144, buttonsY, 49, 18, 1, 0x80, "保存", child | tab | 1);
             template.Item(197, buttonsY, 49, 18, 2, 0x80, "取消", child | tab);
             var state = GCHandle.Alloc(center);
@@ -78,10 +83,15 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             int length = GetDlgItemTextW(hwnd, 106, buffer, 128);
             string requested = new(buffer, 0, length);
             if (requested != tray.SearchShortcut) tray.ChangeSearchShortcut(directory, requested);
-            if (!nextRoots.SequenceEqual(roots, StringComparer.OrdinalIgnoreCase))
+            bool nextPreference = IsDlgButtonChecked(hwnd, 109) == 1;
+            bool rootsChanged = !nextRoots.SequenceEqual(roots, StringComparer.OrdinalIgnoreCase);
+            bool preferenceChanged = nextPreference != preferEverything;
+            if (rootsChanged || preferenceChanged)
             {
-                FileSearchRoots.Save(directory, nextRoots);
+                FileSearchRoots.Save(directory, rootsChanged ? nextRoots : null, preferenceChanged ? nextPreference : null);
                 roots = nextRoots;
+                preferEverything = nextPreference;
+                closeSearch?.Invoke();
             }
         }
         SaveFolder(folder);
@@ -159,6 +169,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), center.syncFolder ?? "");
             if (center.HasPendingImport())
                 SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), "已找到新快照。下次启动桌匣时导入。");
+            if (GetDlgItem(hwnd, 109) != 0) CheckDlgButton(hwnd, 109, center.preferEverything ? 1u : 0u);
             return 1;
         }
         if (message == 0x10 || (message == 0x111 && wp == 2))

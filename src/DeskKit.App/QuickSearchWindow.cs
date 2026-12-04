@@ -29,7 +29,8 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
         }
     }
 
-    public void Dispose() => window?.Dispose();
+    public void Close() => window?.Dispose();
+    public void Dispose() => Close();
 
     private void Open(nint owner, SearchResult result)
     {

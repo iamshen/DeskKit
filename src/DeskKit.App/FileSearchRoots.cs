@@ -49,16 +49,21 @@ internal static class FileSearchRoots
         return lines.Select(NormalizeRoot).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    internal static void Save(string dataDirectory, string[] roots)
+    internal static void Save(string dataDirectory, string[]? roots, bool? preferEverything)
     {
         SettingsDocument.Update(dataDirectory, document =>
         {
             if (document["search"] is null) document["search"] = new JsonObject();
             if (document["search"] is not JsonObject search)
                 throw new InvalidDataException("search 设置需要 JSON 对象。");
-            var array = new JsonArray();
-            foreach (string root in roots) array.Add((JsonNode)JsonValue.Create(root)!);
-            search["index_roots"] = array;
+            if (roots is not null)
+            {
+                var array = new JsonArray();
+                foreach (string root in roots) array.Add((JsonNode)JsonValue.Create(root)!);
+                search["index_roots"] = array;
+            }
+            if (preferEverything is bool enabled)
+                search["prefer_everything"] = enabled;
         });
     }
 

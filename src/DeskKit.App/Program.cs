@@ -95,7 +95,7 @@ internal static class Program
                     preview: true, everythingInstance: args.Length == 3 ? args[2] : null);
                 using var tray = new TrayIcon(0, restart: null);
                 tray.ConfigureSearch(search.Show, previewData);
-                tray.OpenSettings = owner => SettingsCenter.Show(owner, previewData, _ => { }, tray);
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, previewData, _ => { }, tray, closeSearch: search.Close, previewSearch: true);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
             DesktopMenuAction? startupAction = null;
@@ -219,7 +219,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
-                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure);
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure, search.Close);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
