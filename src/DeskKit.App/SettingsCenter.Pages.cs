@@ -16,7 +16,7 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         bool canRebuild = tray is not null && search is not null;
-        int count = tray is null ? 54 : canRebuild ? 61 : 59;
+        int count = tray is null ? 55 : canRebuild ? 62 : 60;
         if (tray?.HasDesktopMenu == true)
             count++;
         if (tray?.HasDesktopHost == true)
@@ -37,6 +37,7 @@ internal sealed partial class SettingsCenter
         template.Item(122, 82, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", child | tab | 3);
         if (tray?.HasDesktopMenu == true)
             template.Item(122, 101, 115, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", child | tab | 3);
+        template.Item(239, 101, 101, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", child | tab | 3);
         template.Item(122, 126, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", child | tab);
         template.Item(236, 126, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", child | tab);
         if (tray?.HasDesktopHost == true)
@@ -124,6 +125,7 @@ internal sealed partial class SettingsCenter
         {
             InitializeDesktopDoubleClick(hwnd);
             InitializeDesktopMenu(hwnd);
+            InitializeConflictDetection(hwnd);
         }
         if (page == 1)
             ShowAppearanceStatus(hwnd);
@@ -140,7 +142,7 @@ internal sealed partial class SettingsCenter
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
         0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId,
-            DesktopMenuSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
+            DesktopMenuSettingId, ConflictDetectionSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
         1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],

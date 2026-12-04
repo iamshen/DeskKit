@@ -136,7 +136,7 @@ internal static class Program
 
             while (true)
             {
-                string[] conflicts = ConflictDetector.Detect();
+                string[] conflicts = DesktopConflictSettings.IsEnabled(paths.DataDirectory) ? ConflictDetector.Detect() : [];
                 if (conflicts.Length != 0)
                 {
                     StartupDialog.ShowConflicts(conflicts);

@@ -184,6 +184,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
 
 `search.prefer_everything` 为可选布尔值，默认优先使用本机 Everything；`false` 使用内置文件索引。
 
+`desktop.detect_conflicts` 为可选布尔值，默认在启动时检测同类桌面整理软件。
+
 ```json
 {
   "calendar": {
@@ -193,6 +195,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
   "search": {
     "index_roots": ["D:\\工作文档"],
     "prefer_everything": true
+  },
+  "desktop": {
+    "detect_conflicts": true
   }
 }
 ```
