@@ -66,7 +66,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             if (window == 0)
                 throw new Win32Exception();
 
-            if (!AppendMenuW(GetSystemMenu(window, false), 0, 0x1100, "移入便签回收站"))
+            nint menu = GetSystemMenu(window, false);
+            if (!AppendMenuW(menu, 0, 0x1100, "移入便签回收站") ||
+                !AppendMenuW(menu, 0, OpacityCommand, "便签不透明度…"))
                 throw new Win32Exception();
             AddFormatMenu();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
@@ -83,7 +85,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 if (!SetWindowSubclass(control, &ControlProc, 1, (nuint)GCHandle.ToIntPtr(self)))
                     throw new Win32Exception();
             }
-            SetLayeredWindowAttributes(window, 0, (byte)Math.Round(Math.Clamp(note.Opacity, 0, 1) * 255), 2);
+            ApplyOpacity(note.Opacity);
             if (note.Topmost)
                 SetWindowPos(window, (nint)(-1), 0, 0, 0, 0, 0x13);
             fileDrop = ShellFileDrop.TryRegister(window, path => NoteStore.IsImageExtension(Path.GetExtension(path)), ImportImages);
@@ -109,6 +111,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         {
             SetForegroundWindow(window);
             SetFocus(enlarged ? image : editor);
+            if (note.Opacity == 0)
+                ChangeOpacity();
         }
     }
 
@@ -381,6 +385,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x112 when (wp & 0xfff0) is BoldCommand or ItalicCommand or StrikeCommand or
                 BulletCommand or NumberCommand or ChecklistCommand or ToggleCheckCommand:
                 Try(hwnd, () => note.ApplyFormat((uint)wp & 0xfff0));
+                return 0;
+            case 0x112 when (wp & 0xfff0) == OpacityCommand:
+                note.ChangeOpacity();
                 return 0;
             case 0x112 when (wp & 0xfff0) == 0x1100:
                 Try(hwnd, () =>

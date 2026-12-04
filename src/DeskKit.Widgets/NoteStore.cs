@@ -56,6 +56,15 @@ public sealed class NoteStore(string dataDirectory)
             id, ("$preset", preset));
     }
 
+    public bool SetOpacity(string id, double opacity)
+    {
+        if (!double.IsFinite(opacity) || opacity is < 0 or > 1)
+            throw new ArgumentOutOfRangeException(nameof(opacity));
+
+        return Change("UPDATE notes SET opacity=$opacity, updated_at=unixepoch() WHERE id=$id AND coalesce(is_deleted,0)=0",
+            id, ("$opacity", opacity));
+    }
+
     public bool SetDeleted(string id, bool deleted) => Change(
         "UPDATE notes SET is_deleted=$deleted,updated_at=unixepoch() WHERE id=$id", id, ("$deleted", deleted));
 
