@@ -33,6 +33,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 {
     private const int InputLabelId = 101, InputId = 102, ListLabelId = 103, ListId = 104;
     private const int FilterLabelId = 105, FilterId = 106, NewListId = 107, MoveId = 108;
+    private const int EditId = 109, PriorityId = 201, DueId = 202;
     private const uint WmClose = 0x10, WmSize = 0x05, WmDrawItem = 0x2B, WmInitDialog = 0x110;
     private const uint WmSetRedraw = 0x0B, WmKeyDown = 0x100, WmChar = 0x102, WmLeftButtonUp = 0x202;
     private const uint LbAddString = 0x180, LbResetContent = 0x184, LbSetCurSel = 0x186, LbGetCurSel = 0x188;
@@ -43,7 +44,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private readonly Action closed;
     private readonly TodoRowRenderer renderer = new();
     private GCHandle self;
-    private nint window, input, list, filter, move;
+    private nint window, input, list, filter, move, edit;
     private IReadOnlyList<TodoItem> items = [];
     private string[] names = [];
 
@@ -62,8 +63,9 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             list = GetDlgItem(window, ListId);
             filter = GetDlgItem(window, FilterId);
             move = GetDlgItem(window, MoveId);
+            edit = GetDlgItem(window, EditId);
             nint state = GCHandle.ToIntPtr(self);
-            foreach (nint control in new[] { input, list, filter, move, GetDlgItem(window, NewListId) })
+            foreach (nint control in new[] { input, list, filter, move, edit, GetDlgItem(window, NewListId) })
             {
                 if (!SetWindowSubclass(control, &ControlProc, 1, state))
                     throw new Win32Exception();
@@ -105,7 +107,9 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         closed();
     }
 
-    private static byte[] BuildDialogTemplate(string? prompt = null, bool chooseList = false)
+    private enum DialogMode { Panel, NewList, MoveList, Details }
+
+    private static byte[] BuildDialogTemplate(DialogMode mode = DialogMode.Panel)
     {
         const uint visibleChild = 0x50000000, tabStop = 0x10000;
         using var stream = new MemoryStream();
@@ -133,18 +137,31 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             writer.Write((ushort)0);
         }
 
-        writer.Write(prompt is null ? 0x80CC0840u : 0x80C80840u);
+        writer.Write(mode == DialogMode.Panel ? 0x80CC0840u : 0x80C80840u);
         writer.Write(0x80u); // WS_EX_TOOLWINDOW
-        writer.Write((ushort)(prompt is null ? 8 : 4));
+        writer.Write((ushort)(mode switch { DialogMode.Panel => 9, DialogMode.Details => 8, _ => 4 }));
         writer.Write(0); // x/y
         writer.Write((short)216);
-        writer.Write((short)(prompt is null ? 224 : 70));
+        writer.Write((short)(mode switch { DialogMode.Panel => 224, DialogMode.Details => 132, _ => 70 }));
         writer.Write(0); // No menu or custom class.
-        Text(prompt ?? "待办");
+        Text(mode switch { DialogMode.NewList => "新建清单", DialogMode.MoveList => "移到清单", DialogMode.Details => "编辑待办", _ => "待办" });
         writer.Write((ushort)9);
         Text("Segoe UI");
-        if (prompt is not null)
+        if (mode == DialogMode.Details)
         {
+            Item(6, 6, 200, 10, InputLabelId, 0x82, "待办正文", visibleChild);
+            Item(6, 17, 200, 15, InputId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
+            Item(6, 38, 200, 10, 203, 0x82, "优先级", visibleChild);
+            Item(6, 49, 200, 80, PriorityId, 0x85, "", visibleChild | tabStop | 0x200003);
+            Item(6, 70, 200, 10, 204, 0x82, "截止时间（年-月-日 时:分，留空不设）", visibleChild);
+            Item(6, 82, 200, 15, DueId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
+            Item(104, 107, 48, 15, 1, 0x80, "保存", visibleChild | tabStop | 1);
+            Item(158, 107, 48, 15, 2, 0x80, "取消", visibleChild | tabStop);
+            return stream.ToArray();
+        }
+        if (mode != DialogMode.Panel)
+        {
+            bool chooseList = mode == DialogMode.MoveList;
             Item(6, 6, 200, 10, InputLabelId, 0x82, chooseList ? "目标清单" : "清单名称", visibleChild);
             Item(6, 17, 200, (short)(chooseList ? 90 : 15), InputId, (ushort)(chooseList ? 0x85 : 0x81), "",
                 visibleChild | tabStop | (chooseList ? 0x200003u : 0x80u), chooseList ? 0u : 0x200u);
@@ -159,6 +176,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         Item(6, 50, 200, 15, InputId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
         Item(6, 72, 132, 10, ListLabelId, 0x82, "待办清单", visibleChild);
         Item(6, 85, 200, 130, ListId, 0x83, "", visibleChild | tabStop | 0x200000 | 0x0151, 0x200);
+        Item(102, 68, 38, 15, EditId, 0x80, "编辑…", visibleChild | tabStop);
         Item(144, 68, 62, 15, MoveId, 0x80, "移到清单…", visibleChild | tabStop);
         return stream.ToArray();
     }
@@ -175,7 +193,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         MoveWindow(GetDlgItem(window, NewListId), buttonX, Dip(30), buttonWidth, Dip(24), true);
         MoveWindow(GetDlgItem(window, InputLabelId), Dip(12), Dip(64), width, Dip(18), true);
         MoveWindow(input, Dip(12), Dip(84), width, Dip(24), true);
-        MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(122), Math.Max(1, width - buttonWidth), Dip(18), true);
+        MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(122), Math.Max(1, width - buttonWidth - Dip(70)), Dip(18), true);
+        MoveWindow(edit, Math.Max(Dip(12), buttonX - Dip(76)), Dip(116), Dip(68), Dip(24), true);
         MoveWindow(move, buttonX, Dip(116), buttonWidth, Dip(24), true);
         MoveWindow(list, Dip(12), Dip(146), width, Math.Max(1, rect.Bottom - Dip(158)), true);
         SendMessageW(list, LbSetItemHeight, 0, Dip(32));
@@ -223,7 +242,10 @@ internal sealed unsafe partial class TodoPanel : IDisposable
                 TodoItem item = items[index];
                 string state = item.Completed ? "已完成" : "未完成";
                 string priority = item.Priority switch { 3 => "，高优先级", 2 => "，中优先级", _ => "" };
-                SendText(list, LbAddString, 0, $"{state}{priority}：{item.Content}");
+                string deadline = DeadlineLabel(item, true);
+                if (deadline.Length != 0)
+                    deadline = $"，{deadline}";
+                SendText(list, LbAddString, 0, $"{state}{priority}：{item.Content}{deadline}");
                 if (item.Id == selection)
                     selected = index;
             }
@@ -235,12 +257,17 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             SendMessageW(list, WmSetRedraw, 1, 0);
             InvalidateRect(list, 0, true);
         }
-        UpdateMove();
+        UpdateRowCommands();
     }
 
     private int SelectedTask() => (int)SendMessageW(list, LbGetCurSel, 0, 0);
 
-    private void UpdateMove() => EnableWindow(move, names.Length > 1 && SelectedTask() >= 0);
+    private void UpdateRowCommands()
+    {
+        bool selected = SelectedTask() >= 0;
+        EnableWindow(edit, selected);
+        EnableWindow(move, names.Length > 1 && selected);
+    }
 
     internal static bool IsOperationError(Exception error) => error is SqliteException or IOException or
         UnauthorizedAccessException or Win32Exception or COMException or InvalidOperationException;
@@ -292,12 +319,12 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         try
         {
             renderer.Draw(item.Dc, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom,
-                GetDpiForWindow(window), row.Content, row.Completed, (item.State & 1) != 0, row.Priority);
+                GetDpiForWindow(window), row.Content, row.Completed, (item.State & 1) != 0, row.Priority, DeadlineLabel(row, false));
         }
         catch (Exception error) when (error is COMException or Win32Exception)
         {
             FillRect(item.Dc, in bounds, (nint)6); // COLOR_WINDOW + 1
-            string text = row.Completed ? $"☑ {row.Content}" : $"☐ {row.Content}";
+            string text = $"{(row.Completed ? "☑" : "☐")} {row.Content}   {DeadlineLabel(row, false)}";
             DrawTextW(item.Dc, text, text.Length, ref bounds, 0x8824);
         }
         if ((item.State & 0x10) != 0)
@@ -359,10 +386,15 @@ internal sealed unsafe partial class TodoPanel : IDisposable
                 panel.Toggle((int)SendMessageW(hwnd, LbGetCurSel, 0, 0));
             return 0;
         }
+        if (isList && message == WmKeyDown && wParam == 0x71) // F2
+        {
+            panel.HandleCommand(EditId, 0);
+            return 0;
+        }
         if (isList && message == WmLeftButtonUp)
         {
             nint result = DefSubclassProc(hwnd, message, wParam, lParam);
-            panel.UpdateMove();
+            panel.UpdateRowCommands();
             int hit = (int)SendMessageW(hwnd, LbItemFromPoint, 0, lParam);
             int index = hit & 0xffff;
             int y = (short)((long)lParam >> 16);

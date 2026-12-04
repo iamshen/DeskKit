@@ -23,7 +23,7 @@ internal sealed unsafe partial class TodoPanel
                     Reload();
                     break;
                 case (ListId, 1): // LBN_SELCHANGE
-                    UpdateMove();
+                    UpdateRowCommands();
                     break;
                 case (NewListId, 0):
                     if (Prompt(null) is string name)
@@ -47,6 +47,11 @@ internal sealed unsafe partial class TodoPanel
                         SetFocus(list);
                     }
                     break;
+                case (EditId, 0):
+                    int selected = SelectedTask();
+                    if ((uint)selected < (uint)items.Count)
+                        EditDetails(items[selected]);
+                    break;
             }
         }
         catch (Exception error) when (IsOperationError(error)) { ShowError(window, error); }
@@ -58,7 +63,7 @@ internal sealed unsafe partial class TodoPanel
         GCHandle handle = GCHandle.Alloc(prompt);
         try
         {
-            fixed (byte* template = BuildDialogTemplate(lists is null ? "新建清单" : "移到清单", lists is not null))
+            fixed (byte* template = BuildDialogTemplate(lists is null ? DialogMode.NewList : DialogMode.MoveList))
             {
                 if (DialogBoxIndirectParamW(GetModuleHandleW(null), template, window, &ListDialogProc, GCHandle.ToIntPtr(handle)) == -1)
                     throw new Win32Exception();

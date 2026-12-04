@@ -7,6 +7,8 @@ public sealed record TodoItem(string Id, string ListName, string Content, bool C
 {
     [JsonIgnore]
     public int Priority { get; init; } = 1;
+    [JsonIgnore]
+    public DateTimeOffset? DueAt { get; init; }
 }
 
 public enum TodoView { All, Today, Completed, List }
@@ -49,6 +51,21 @@ public sealed class TodoStore(string dataDirectory)
             """;
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$done", completed);
+        return command.ExecuteNonQuery() == 1;
+    }
+
+    public bool Edit(string id, string content, int priority, DateTimeOffset? dueAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(content);
+        ArgumentOutOfRangeException.ThrowIfLessThan(priority, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(priority, 3);
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE todos SET content=$content,priority=$priority,due_date=$due WHERE id=$id";
+        command.Parameters.AddWithValue("$id", id);
+        command.Parameters.AddWithValue("$content", content);
+        command.Parameters.AddWithValue("$priority", priority);
+        command.Parameters.AddWithValue("$due", (object?)dueAt?.ToUnixTimeSeconds() ?? DBNull.Value);
         return command.ExecuteNonQuery() == 1;
     }
 
@@ -110,7 +127,7 @@ public sealed class TodoStore(string dataDirectory)
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id,coalesce(nullif(list_name,''),$default),content,coalesce(is_completed,0),coalesce(priority,1) FROM todos
+            SELECT id,coalesce(nullif(list_name,''),$default),content,coalesce(is_completed,0),coalesce(priority,1),due_date FROM todos
             WHERE CASE $view
                 WHEN 0 THEN 1
                 WHEN 1 THEN due_date >= $day AND due_date < $next
@@ -128,7 +145,16 @@ public sealed class TodoStore(string dataDirectory)
         using var rows = command.ExecuteReader();
         List<TodoItem> result = [];
         while (rows.Read())
-            result.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2), rows.GetBoolean(3)) { Priority = rows.GetInt32(4) });
+        {
+            long seconds = rows.IsDBNull(5) ? long.MinValue : rows.GetInt64(5);
+            var due = seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
+                ? DateTimeOffset.FromUnixTimeSeconds(seconds) : (DateTimeOffset?)null;
+            result.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2), rows.GetBoolean(3))
+            {
+                Priority = rows.GetInt32(4),
+                DueAt = due
+            });
+        }
         return result;
     }
 }

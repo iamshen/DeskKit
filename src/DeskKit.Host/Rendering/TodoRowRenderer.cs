@@ -11,10 +11,10 @@ public sealed class TodoRowRenderer : IDisposable
     private readonly FenceDrawing drawing = new();
 
     public void Draw(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool completed, bool selected, int priority)
+        bool completed, bool selected, int priority, string deadline = "")
     {
         if (right > left && bottom > top)
-            drawing.DrawTodoRow(dc, left, top, right, bottom, dpi, text, completed, selected, priority);
+            drawing.DrawTodoRow(dc, left, top, right, bottom, dpi, text, completed, selected, priority, deadline);
     }
 
     public void Dispose() => drawing.Dispose();
@@ -23,7 +23,7 @@ public sealed class TodoRowRenderer : IDisposable
 internal sealed unsafe partial class FenceDrawing
 {
     internal void DrawTodoRow(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool completed, bool selected, int priority)
+        bool completed, bool selected, int priority, string deadline)
     {
         int width = right - left, height = bottom - top;
         Prepare(dc, width, height, dpi, preferHardware: false);
@@ -56,7 +56,10 @@ internal sealed unsafe partial class FenceDrawing
             }
             var foreground = colors.Text;
             if (completed) foreground.a = .55f;
-            Text(text, listText, 32, 0, logicalWidth - 40, logicalHeight, foreground, false, completed);
+            float deadlineWidth = deadline.Length == 0 ? 0 : Math.Min(logicalWidth / 2, 114);
+            Text(text, listText, 32, 0, logicalWidth - 40 - deadlineWidth, logicalHeight, foreground, false, completed);
+            if (deadlineWidth > 0)
+                Text(deadline, listText, logicalWidth - deadlineWidth, 0, deadlineWidth - 8, logicalHeight, foreground, false);
         }
         finally
         {

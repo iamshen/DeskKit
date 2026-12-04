@@ -262,9 +262,41 @@ with sqlite3.connect(Path(sys.argv[1]) / 'deskkit.db') as conn:
     Assert-Count 2
     Select-Filter '今日'
     Assert-Count 1
-    Assert-Row $list 1 ($pending + 'due today')
+    $todayRow = [TodoWindow]::Name($list, 1)
+    if (!$todayRow.StartsWith($pending + 'due today，')) { throw "Unexpected Today row: $todayRow" }
+    Select-Filter 'Legacy list'
+    [void][TodoWindow]::SendMessage($list, 0x186, [IntPtr]1, [IntPtr]::Zero)
+    [void][TodoWindow]::PostMessage($list, 0x100, [IntPtr]0x71, [IntPtr]1)
+    $editor = Find-OwnedWindow '#32770' '编辑待办'
+    $body = [TodoWindow]::GetDlgItem($editor, 102)
+    $priority = [TodoWindow]::GetDlgItem($editor, 201)
+    $due = [TodoWindow]::GetDlgItem($editor, 202)
+    Assert-Row $body 0 '待办正文'
+    Assert-Row $priority 0 '优先级'
+    Assert-Row $due 0 '截止时间（年-月-日 时:分，留空不设）'
+    $date = [DateTime]::Today.AddDays(-1).AddHours(15).AddMinutes(20).ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+    [void][TodoWindow]::Text($body, 0xC, [IntPtr]::Zero, '更新优先待办')
+    [void][TodoWindow]::Text($due, 0xC, [IntPtr]::Zero, $date)
+    [void][TodoWindow]::SendMessage($priority, 0x14E, [IntPtr]2, [IntPtr]::Zero)
+    [void][TodoWindow]::SendMessage($editor, 0x111, [IntPtr]1, [IntPtr]::Zero)
+    $edited = '未完成，高优先级：更新优先待办，逾期 ' + $date
+    Assert-Row $list 1 $edited
     Stop-Preview
-    'tray, MSAA names, quick add, click/Space, list creation/move, built-in filters, legacy and empty lists after restart passed'
+
+    $process = Start-Process -FilePath $executablePath -ArgumentList '--preview-todos', ('"' + $tempPath + '"') -PassThru
+    $tray = Find-OwnedWindow 'DeskKit.Tray' $null
+    $window = Open-Panel
+    $list = [TodoWindow]::GetDlgItem($window, 104)
+    Select-Filter 'Legacy list'
+    Assert-Row $list 1 $edited
+    [void][TodoWindow]::SendMessage($list, 0x186, [IntPtr]0, [IntPtr]::Zero)
+    [void][TodoWindow]::PostMessage($window, 0x111, [IntPtr]109, [TodoWindow]::GetDlgItem($window, 109))
+    $editor = Find-OwnedWindow '#32770' '编辑待办'
+    [void][TodoWindow]::Text([TodoWindow]::GetDlgItem($editor, 202), 0xC, [IntPtr]::Zero, '')
+    [void][TodoWindow]::SendMessage($editor, 0x111, [IntPtr]1, [IntPtr]::Zero)
+    Assert-Row $list 1 '未完成，高优先级：更新优先待办'
+    Stop-Preview
+    'tray, MSAA names, quick add, list creation/move, filters, F2 and edit button, priority, overdue and clear deadline after restart passed'
 } finally {
     if ($null -ne $process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force }
     if (Test-Path -LiteralPath $tempPath) {
