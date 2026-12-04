@@ -7,6 +7,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(PublishAot)' == 'true' and '$(DeskKitUseTrainedNativeLayout)' != 'false' and '$(IlcOrderFile)' == ''">
+    <IlcOrderFile>$(MSBuildProjectDirectory)/NativeLayout/win-x64.order</IlcOrderFile>
+  </PropertyGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
     <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="1572864" />

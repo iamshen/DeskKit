@@ -63,6 +63,8 @@ App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 
 
 [实际交互驱动的 Native AOT 映像布局对照](../archive/2026-12-04-evaluate-aot-image-layout/delivery.md)以原生 PDB 核实方法在 PE 中重排。两对四窗代码段均少驻留 16,384 B，但整个 EXE 分别少 4,096 B 和持平，进程合计一升一降，保留现发布配置。
 
+[发布经可达性训练的 App 原生布局](../archive/2026-12-04-publish-trained-app-native-layout/delivery.md)用同源真实 MSI 对照验证，四窗合计工作集三组各少 577,536–1,015,808 B。正常退出和强杀恢复通过，25 MB 仍开放。
+
 ## 4. Windows 可见分层页归因
 
 使用相同的 12 文件映射格及现有守护握手。原样本为 320×450，保持 OLE 和原始 `WorkingSet64` 口径。独立诊断在静置读数之后，用 Windows `QueryWorkingSet` 对目标进程页分组，以 `VirtualQueryEx` 区分私有、映射及映像，托盘只隐藏隔离的测试格子后再采样。页分布辅助归因，验收继续读取未经调整的进程工作集。另试两个尺寸仅定位分配行为。

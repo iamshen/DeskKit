@@ -184,7 +184,7 @@ def refresh_pixels(view, desktop, baseline):
     return results
 
 
-def measure(app, cli, cache, desktop, terminate, capture_pages=None):
+def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_window_phases=True):
     original = dict(preference_hidden=False, list_visible=True)
     hidden = dict(preference_hidden=True, list_visible=False)
     icon_list_ready(original)
@@ -229,9 +229,10 @@ def measure(app, cli, cache, desktop, terminate, capture_pages=None):
             if capture_pages:
                 take_pages("first_idle", first_idle)
             probe.close_panel(note)
-            if capture_pages:
+            if capture_pages and capture_window_phases:
                 take_pages("fence_only")
-            combined = probe.visible_widgets(process, guard, tray, fence, 5, take_pages if capture_pages else None)
+            phase_sample = take_pages if capture_pages and capture_window_phases else None
+            combined = probe.visible_widgets(process, guard, tray, fence, 5, phase_sample)
             if capture_pages:
                 take_pages("combined_visible", combined)
             assert icon_state() == hidden
