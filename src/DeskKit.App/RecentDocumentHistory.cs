@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DeskKit.Search;
-using DeskKit.Shell.Desktop;
 
 namespace DeskKit.App;
 
@@ -17,10 +16,8 @@ internal static class RecentDocumentHistory
         ".rtf", ".txt", ".wps", ".xls", ".xlsm", ".xlsx"
     };
 
-    internal static IEnumerable<SearchDocument> Search(string cacheDirectory, string systemDirectory, CancellationToken token)
+    internal static IEnumerable<SearchDocument> Search(string cacheDirectory, IReadOnlyList<RecentDocument> fromWindows)
     {
-        var fromWindows = RecentShortcuts.Read(systemDirectory, token)
-            .Select(shortcut => new RecentDocument(shortcut.TargetPath, shortcut.UnixMilliseconds));
         return Read(cacheDirectory).Concat(fromWindows)
             .Where(item => item is not null && IsDocument(item.Path))
             .OrderByDescending(item => item.UnixMilliseconds)

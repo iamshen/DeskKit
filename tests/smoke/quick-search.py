@@ -231,6 +231,9 @@ def verify_recent(search_dialog, tray, app_history, system_history):
     assert post(tray, 0x111, 11, 0)
     panel = wait_for(search_dialog, "Could not open Recent search")
     edit, listing = get_item(panel, 202), get_item(panel, 205)
+    set_text(edit, "系统文档")
+    wait_for(lambda: any(system_history.name in row for row in rows(listing)), "All results lost the system Recent entry")
+    set_text(edit, "")
     for _ in range(5):
         key(edit, 9)
     wait_for(lambda: text(get_item(panel, 203), 0x0D) == "最近文档", "Recent category missing")

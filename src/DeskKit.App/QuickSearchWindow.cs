@@ -6,7 +6,6 @@ using System.Text.Json;
 using DeskKit.Host.Rendering;
 using DeskKit.Search;
 using DeskKit.Shell.Desktop;
-using DeskKit.Widgets;
 using Microsoft.Data.Sqlite;
 
 namespace DeskKit.App;
@@ -119,31 +118,13 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             if (SetTimer(hwnd, 1, 25, 0) == 0)
                 throw new Win32Exception();
             CancellationToken token = stopping.Token;
-            building = Task.Run(() => new QuickSearchIndex(PanelDocuments(dataDirectory, cacheDirectory, preview, token), token), token);
+            building = Task.Run(() => BuildPanelIndex(dataDirectory, cacheDirectory, preview, token), token);
         }
         catch
         {
             Dispose();
             throw;
         }
-    }
-
-    private static IEnumerable<SearchDocument> PanelDocuments(string dataDirectory, string cacheDirectory, bool preview, CancellationToken token)
-    {
-        foreach (var document in WidgetSearchSource.Read(dataDirectory))
-            yield return new(document.IsNote ? SearchCategory.Notes : SearchCategory.Todos, document.Id, document.Title, document.Content);
-
-        string[] programs = preview ? [Path.Combine(dataDirectory, "Programs"), Path.Combine(dataDirectory, "CommonPrograms")] :
-        [
-            Environment.GetFolderPath(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.DoNotVerify),
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolderOption.DoNotVerify)
-        ];
-        foreach (var document in ApplicationShortcuts.Read(programs, token))
-            yield return document;
-        string recent = preview ? Path.Combine(dataDirectory, "Recent") :
-            Environment.GetFolderPath(Environment.SpecialFolder.Recent, Environment.SpecialFolderOption.DoNotVerify);
-        foreach (var document in RecentDocumentHistory.Search(cacheDirectory, recent, token))
-            yield return document;
     }
 
     public void Show()

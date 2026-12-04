@@ -16,6 +16,9 @@ internal static class Program
         if (IconRecovery.TryRunWatchdog(args, out var watchdogExitCode))
             return watchdogExitCode;
 
+        if (args is [RecentShellCommand.Switch])
+            return RecentShellCommand.RunWorker();
+
         return DesktopUiThread.Run(() => Run(args));
     }
 
