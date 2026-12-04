@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="1572864" />
     <ProjectReference Include="../DeskKit.Core/DeskKit.Core.csproj" />
     <ProjectReference Include="../DeskKit.Host/DeskKit.Host.csproj" />
     <ProjectReference Include="../DeskKit.Shell/DeskKit.Shell.csproj" />

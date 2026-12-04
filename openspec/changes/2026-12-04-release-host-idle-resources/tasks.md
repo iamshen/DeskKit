@@ -8,6 +8,8 @@
 
 [真实 MSI 部署的四窗工作集与 Explorer 图标恢复](../archive/2026-12-04-measure-installed-desktop-host/delivery.md)记录独立 Windows Sandbox 原始测量，主机四窗超限仍以下列实际组合复验为准。
 
+[四窗托管工作集的自然收集对照](../archive/2026-12-04-reduce-visible-widget-residency/delivery.md)分别记录主机交替配对及沙盒真实部署的原始减量。
+
 ## 2. 可见组合复验
 
 App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。

@@ -200,7 +200,9 @@ def visible_widgets(process, guard, tray, fence, settle):
     todo = show_panel(process, tray, 7, "待办")
     wait_for(lambda: send(child(todo, 104), 0x18B, 0, 0) > 0, "The visible todo pane was empty")
     calendar = show_panel(process, tray, 10, "桌面月历")
-    send(child(calendar, 8), 0xF5, 0, 0)
+    upcoming = child(calendar, 8)
+    calendar_result = c.c_size_t()
+    assert upcoming and respond(calendar, 0x111, 8, upcoming, 2, 2000, c.byref(calendar_result)), "Calendar upcoming control did not respond"
     wait_for(lambda: send(child(calendar, 10), 0x18B, 0, 0) > 0, "The visible calendar preview was empty")
     panels = [note, todo, calendar]
     place_visible(fence, panels)
