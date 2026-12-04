@@ -26,6 +26,7 @@ internal static class Program
             {
                 using var calendar = new CalendarPanel(Path.GetFullPath(calendarDirectory));
                 using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show };
+                tray.EnableCalendarReminders(calendarDirectory);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
             if (args.Length != 0 && args[0] == "--preview-notes")
@@ -149,6 +150,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
+                tray.EnableCalendarReminders(dataDirectory);
                 tray.AttachDesktopMenu(menu);
                 tray.NewNote = notes.Create;
                 if (fences.HasWindows)

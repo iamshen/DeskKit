@@ -92,6 +92,11 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         var self = current;
         if (self != null && hwnd == self.window)
         {
+            if (message == 0x113 && wParam == CalendarReminderTimer)
+            {
+                self.CheckCalendarReminders();
+                return 0;
+            }
             if (message == DesktopMenuWake)
             {
                 self.RunDesktopMenuActions();

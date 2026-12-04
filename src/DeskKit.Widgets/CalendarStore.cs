@@ -3,7 +3,7 @@ namespace DeskKit.Widgets;
 public sealed record CalendarEvent(string Id, string Title, long StartAt, long EndAt, int RemindBeforeMinutes,
     string RemindType, string? RepeatRule, string ColorTag);
 
-public sealed class CalendarStore(string dataDirectory)
+public sealed partial class CalendarStore(string dataDirectory)
 {
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS calendar_events (
@@ -58,8 +58,7 @@ public sealed class CalendarStore(string dataDirectory)
         using var reader = command.ExecuteReader();
         List<CalendarEvent> events = [];
         while (reader.Read())
-            CalendarRecurrence.Append(events, new(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3),
-                reader.GetInt32(4), reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetString(7)), start, end);
+            CalendarRecurrence.Append(events, ReadEvent(reader), start, end);
         events.Sort((left, right) =>
         {
             int byStart = left.StartAt.CompareTo(right.StartAt);
