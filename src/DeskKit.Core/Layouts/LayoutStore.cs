@@ -291,7 +291,7 @@ public sealed partial class LayoutStore
         FenceTab[] tabs = fence["tabs"] is JsonNode tabNodes
             ? AsArray(tabNodes, "标签页列表").Select(node => ReadTab(AsObject(node, "标签页"))).ToArray()
             : [];
-        return new(id, ValueOr(fence["title"], id, "格子标题"), rect,
+        return new FencePlacement(id, ValueOr(fence["title"], id, "格子标题"), rect,
             ValueOr(fence["is_collapsed"], false, "卷帘状态"), ValueOr(fence["is_pinned"], false, "固定状态"),
             ValueOr(fence["is_locked"], false, "锁定状态"), opacity, ValueOr(fence["view_mode"], "icon_grid", "视图模式"), tabs, ReadTheme(fence["theme_override"]), ReadIconSize(fence["icon_size_override"]))
         {
@@ -302,7 +302,8 @@ public sealed partial class LayoutStore
                 "type" => Desktop.FenceSort.Type,
                 _ => Desktop.FenceSort.Name
             },
-            Descending = ValueOr(fence["sort_order"], "asc", "排序方向") == "desc"
+            Descending = ValueOr(fence["sort_order"], "asc", "排序方向") == "desc",
+            ActiveTabId = ReadActiveTabId(fence)
         };
     }
 

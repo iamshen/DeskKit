@@ -29,6 +29,9 @@ public sealed record FencePlacement(string Id, string Title, LayoutRect Bounds, 
 {
     public DeskKit.Core.Desktop.FenceSort SortBy { get; init; }
     public bool Descending { get; init; }
+    public string? ActiveTabId { get; init; }
+
+    public FenceTab? ActiveTab => Tabs.FirstOrDefault(tab => tab.Id == ActiveTabId) ?? Tabs.FirstOrDefault();
 }
 
 public sealed record ResolvedFence(LayoutDisplay Display, FencePlacement Fence);

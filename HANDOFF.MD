@@ -1,5 +1,7 @@
 # 工程交接
 
+- 格子标签条的捕获处理先于普通移动缩放。合并成功须在保存普通位置前短路，标签释放或捕获取消后再重建窗口。用 `tests/smoke/fence-tabs.ps1` 在独立预览验证标题合并、标签切换重启、取消和拖出；PowerShell 判断 HWND 时显式比较 `[IntPtr]::Zero`。
+
 - `GetMonitorInfoW` 的 `MONITORINFOEXW.szDevice` 对应 `fixed ushort[32]` 后按 UTF-16 读取。Native AOT 下默认编组的 `fixed char` 曾把设备名截为一个反斜杠，使布局走离线回退。运行 `tests/smoke/layout-display-device.ps1` 比较原生枚举与系统读回。
 
 - AOT 布局 DOM 往 `JsonArray` 追加派生节点时传入 `JsonNode`，避免命中反射型 `Add<T>` 并产生 IL2026/IL3050。用发布版 CLI 运行 `tests/smoke/layout.ps1`，在临时便携目录验证真实读写、未知字段和损坏文件保留。

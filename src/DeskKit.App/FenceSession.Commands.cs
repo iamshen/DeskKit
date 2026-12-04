@@ -97,8 +97,8 @@ internal sealed partial class FenceSession
         else if ((FenceMenuCommand)command == FenceMenuCommand.Unmap && view.MappedRoot is not null)
             RunCommand(view.Window.Hwnd, () =>
             {
-                if (FenceMenu.ConfirmUnmap(view.Window.Hwnd))
-                    EditLayout(next => next.RemoveMappedFence(view.Placement.Id));
+                if (view.Placement.ActiveTab is { IsMappedFolder: true } tab && FenceMenu.ConfirmUnmap(view.Window.Hwnd))
+                    EditLayout(next => next.RemoveMappedTab(view.Placement.Id, tab.Id));
             });
         else if ((FenceMenuCommand)command == FenceMenuCommand.LockPosition)
             RunCommand(view.Window.Hwnd, () => EditLayout(next =>
@@ -160,7 +160,7 @@ internal sealed partial class FenceSession
         {
             command();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or
                                           InvalidOperationException or Win32Exception or COMException)
         {
             FenceMenu.ShowError(owner, exception.Message);

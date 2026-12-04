@@ -13,7 +13,7 @@ namespace DeskKit.Host.Rendering;
 
 public readonly record struct FenceItem(string Name, string FullPath);
 
-internal sealed unsafe class FenceDrawing : IDisposable
+internal sealed unsafe partial class FenceDrawing : IDisposable
 {
     private static readonly Guid Direct2D = new("06152247-6f50-465a-9245-118bfd3b6007");
     private static readonly Guid DirectWrite = new("b859ee5a-d838-4b5b-a2e8-1adc7d93db48");
@@ -63,6 +63,7 @@ internal sealed unsafe class FenceDrawing : IDisposable
             string western = FindFamily("Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI");
             chineseFamily = FindFamily("Microsoft YaHei UI", "Microsoft YaHei");
             titleText = CreateFormat(western, 13, 600, false, false);
+            tabText = CreateFormat(western, 12, 500, false, true);
             gridText = CreateFormat(western, 12, 400, true, true);
             listText = CreateFormat(western, 12, 400, false, false);
             expandedText = CreateFormat(western, 12, 400, true, false, trim: false);
@@ -75,7 +76,8 @@ internal sealed unsafe class FenceDrawing : IDisposable
     }
 
     internal void Draw(nint dc, int pixelWidth, int pixelHeight, uint dpi, string title,
-        IReadOnlyList<FenceItem> items, FenceAppearance appearance, bool list, bool collapsed, int firstRow, int hover, int selection, bool active)
+        IReadOnlyList<FenceItem> items, FenceAppearance appearance, bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
+        FenceTabStrip? tabs)
     {
         EnsureTarget(dc, pixelWidth, pixelHeight, dpi);
         var colors = FenceTokens.Resolve(appearance, active);
@@ -102,8 +104,11 @@ internal sealed unsafe class FenceDrawing : IDisposable
             if (colors.Title.a > 0)
                 Text(title, titleText, FenceTokens.HeaderPadding, 0, width - FenceTokens.HeaderPadding * 2f, header, colors.Text, false);
 
-            if (!collapsed && height > header + FenceTokens.Padding)
-                DrawItems(items, width, height, appearance, list, firstRow, hover, selection, colors);
+            if (tabs is FenceTabStrip strip)
+                DrawTabs(strip, colors);
+            float contentTop = tabs.HasValue ? FenceTabStrip.Bottom : header;
+            if (!collapsed && height > contentTop + FenceTokens.Padding)
+                DrawItems(items, width, height, appearance, list, firstRow, hover, selection, colors, tabs.HasValue);
         }
         finally
         {
@@ -157,9 +162,9 @@ internal sealed unsafe class FenceDrawing : IDisposable
     }
 
     private void DrawItems(IReadOnlyList<FenceItem> items, float width, float height, FenceAppearance appearance,
-        bool list, int firstRow, int hover, int selection, FenceTokens.Colors colors)
+        bool list, int firstRow, int hover, int selection, FenceTokens.Colors colors, bool tabbed)
     {
-        var layout = new FenceCells(width, height, appearance.IconSize, list);
+        var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed);
         var clip = Rect(FenceTokens.Padding, layout.Top, width - FenceTokens.Padding, height - FenceTokens.Padding);
         target->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
         var visiblePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -420,6 +425,7 @@ internal sealed unsafe class FenceDrawing : IDisposable
         if (titleText != null) titleText->Release();
         if (gridText != null) gridText->Release();
         if (listText != null) listText->Release();
+        if (tabText != null) tabText->Release();
         if (expandedText != null) expandedText->Release();
         if (imaging != null) imaging->Release();
         if (write != null) write->Release();

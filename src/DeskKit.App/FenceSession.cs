@@ -72,7 +72,7 @@ internal sealed partial class FenceSession : IDisposable
         {
             FenceMonitor screen = monitors.First(monitor => monitor.Display.DeviceId == fence.Display.DeviceId);
             FencePlacement placement = fence.Fence;
-            var tab = placement.Tabs.FirstOrDefault();
+            var tab = placement.ActiveTab;
             string? mappedRoot = tab is { IsMappedFolder: true } && Path.IsPathFullyQualified(tab.TargetPath)
                 ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(tab.TargetPath)) : null;
             DirectorySource[] roots = mappedRoot is not null
@@ -99,6 +99,7 @@ internal sealed partial class FenceSession : IDisposable
             views.Add(view);
             window.IsLocked = placement.IsLocked;
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
+            WireTabs(window, fence.Display, placement);
             window.ItemInvoked += path => OpenItem(view, path);
             window.BackRequested += () => Back(view);
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,

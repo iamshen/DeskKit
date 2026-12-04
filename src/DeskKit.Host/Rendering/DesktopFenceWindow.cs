@@ -114,7 +114,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         firstRow = 0;
         selection = -1;
         hover = -1;
-        SetWindowTextW(Hwnd, nextTitle);
+        SetWindowTextW(Hwnd, TabCaption(nextTitle));
         Redraw();
     }
 
@@ -208,7 +208,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     }
 
     private void Draw() =>
-        drawing.Draw(dc, width, height, dpi, title, items, appearance, list, collapsed, firstRow, hover, selection, entered);
+        drawing.Draw(dc, width, height, dpi, title, items, appearance, list, collapsed, firstRow, hover, selection, entered, TabStrip());
 
     private void EnsureBitmap(int pixelWidth, int pixelHeight)
     {
@@ -245,7 +245,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         (width, height) = (pixelWidth, pixelHeight);
     }
 
-    private FenceCells Cells() => new(width * 96f / dpi, height * 96f / dpi, appearance.IconSize, list);
+    private FenceCells Cells() => new(width * 96f / dpi, height * 96f / dpi, appearance.IconSize, list, TabStrip().HasValue);
 
     private int LastRow()
     {
@@ -308,7 +308,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (!Windows.TryGetValue(hwnd, out var window))
             return DefWindowProcW(hwnd, message, wParam, lParam);
 
-        if (window.HandlePositionMessage(message, wParam, lParam))
+        if (window.HandleTabMessage(message, wParam, lParam) || window.HandlePositionMessage(message, wParam, lParam))
             return 0;
 
         switch (message)
