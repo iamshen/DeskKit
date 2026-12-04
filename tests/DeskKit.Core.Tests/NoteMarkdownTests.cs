@@ -27,6 +27,19 @@ public sealed class NoteMarkdownTests
     }
 
     [Fact]
+    public void MapsRenderedChecklistMarksToTheirSourceStateAcrossFormattingAndNewlines()
+    {
+        const string source = "\r\n**标题🙂** ☐ 文字\r\n  - [X] <mark>完成</mark>\n- [ ] **待办**";
+        NoteMarkup result = NoteMarkdown.Render(source);
+
+        Assert.Equal("\r\n标题🙂 ☐ 文字\r\n  ☑ 完成\n☐ 待办", result.Text);
+        Assert.Collection(result.Checklist,
+            item => Assert.Equal(new(result.Text.IndexOf('☑'), source.IndexOf("[X]", StringComparison.Ordinal) + 1), item),
+            item => Assert.Equal(new(result.Text.LastIndexOf('☐'), source.IndexOf("[ ]", StringComparison.Ordinal) + 1), item));
+        Assert.Empty(NoteMarkdown.Render("☑ 只是字符\r\n- [待] 普通列表").Checklist);
+    }
+
+    [Fact]
     public void ExplicitColorsSpanLinesAndComposeWithEmphasisAndOtherColors()
     {
         const uint outer = 0x1E3454, inner = 0x332559;

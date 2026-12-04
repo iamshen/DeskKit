@@ -8,7 +8,9 @@ public enum NoteEmphasis { None = 0, Bold = 1, Italic = 2, Strike = 4 }
 
 public readonly record struct NoteTextRange(int Start, int Length, NoteEmphasis Emphasis, uint? Foreground = null, bool Highlight = false);
 
-public sealed record NoteMarkup(string Text, IReadOnlyList<NoteTextRange> Ranges);
+public readonly record struct NoteChecklistItem(int TextPosition, int SourcePosition);
+
+public sealed record NoteMarkup(string Text, IReadOnlyList<NoteTextRange> Ranges, IReadOnlyList<NoteChecklistItem> Checklist);
 
 public static class NoteMarkdown
 {
@@ -34,25 +36,22 @@ public static class NoteMarkdown
     public static NoteMarkup Render(string source)
     {
         var projected = new StringBuilder(source.Length);
-        bool first = true;
+        var checklist = new List<NoteChecklistItem>();
+        int lineStart = 0;
         foreach (string line in source.Split('\n'))
         {
-            if (!first) projected.Append('\n');
-            first = false;
+            if (lineStart != 0) projected.Append('\n');
             ReadOnlySpan<char> body = line.AsSpan();
             int indent = 0;
             while (indent < body.Length && body[indent] is ' ' or '\t') indent++;
             projected.Append(body[..indent]);
             body = body[indent..];
 
-            if (body.StartsWith("- [x] ", StringComparison.OrdinalIgnoreCase))
+            bool isChecked = body.StartsWith("- [x] ", StringComparison.OrdinalIgnoreCase);
+            if (isChecked || body.StartsWith("- [ ] ", StringComparison.Ordinal))
             {
-                projected.Append("☑ ");
-                body = body[6..];
-            }
-            else if (body.StartsWith("- [ ] ", StringComparison.Ordinal))
-            {
-                projected.Append("☐ ");
+                checklist.Add(new(projected.Length, lineStart + indent + 3));
+                projected.Append(isChecked ? "☑ " : "☐ ");
                 body = body[6..];
             }
             else if (body.StartsWith("- ") || body.StartsWith("+ ") || body.StartsWith("* "))
@@ -61,11 +60,12 @@ public static class NoteMarkdown
                 body = body[2..];
             }
             projected.Append(body);
+            lineStart += line.Length + 1;
         }
         var output = new StringBuilder(projected.Length);
         var ranges = new List<NoteTextRange>();
-        AppendInline(projected.ToString(), output, ranges);
-        return new(output.ToString(), ranges);
+        AppendInline(projected.ToString(), output, ranges, checklist);
+        return new(output.ToString(), ranges, checklist);
     }
 
     private static Dictionary<int, Marker> FindMarkers(ReadOnlySpan<char> line)
@@ -163,7 +163,8 @@ public static class NoteMarkdown
 
     private static bool IsTag(char symbol) => symbol is ForegroundTag or HighlightTag;
 
-    private static void AppendInline(ReadOnlySpan<char> line, StringBuilder output, List<NoteTextRange> ranges)
+    private static void AppendInline(ReadOnlySpan<char> line, StringBuilder output, List<NoteTextRange> ranges,
+        List<NoteChecklistItem> checklist)
     {
         if (line.IndexOfAny("*_~\\<".AsSpan()) < 0)
         {
@@ -176,6 +177,7 @@ public static class NoteMarkdown
         uint? foreground = null;
         bool highlight = false;
         int start = output.Length;
+        int itemIndex = 0;
         for (int index = 0; index < line.Length;)
         {
             if (markers.TryGetValue(index, out Marker marker))
@@ -197,6 +199,11 @@ public static class NoteMarkdown
             else
             {
                 if (IsEscape(line, index)) index++;
+                if (itemIndex < checklist.Count && checklist[itemIndex].TextPosition == index)
+                {
+                    checklist[itemIndex] = checklist[itemIndex] with { TextPosition = output.Length };
+                    itemIndex++;
+                }
                 output.Append(line[index++]);
             }
         }

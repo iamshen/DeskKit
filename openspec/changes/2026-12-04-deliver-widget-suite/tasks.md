@@ -9,6 +9,7 @@
 - [x] 4.3 [标题栏六色切换](../archive/2026-12-04-switch-note-colors/tasks.md)、[便签回收与恢复](../archive/2026-12-04-restore-deleted-notes/tasks.md)及[历史便签快捷搜索入口](../archive/2026-12-04-build-quick-search/tasks.md)。
 - [x] 4.4 [Markdown 行内加粗、斜体和删除线](../archive/2026-12-04-format-note-markdown/tasks.md)，验证真实系统菜单、中文选区、撤销、光标与重启读回。
 - [x] [无序/有序列表与内联勾选清单](../archive/2026-12-04-edit-note-lists/tasks.md)、[Markdown 导出](../archive/2026-12-04-export-note-markdown/tasks.md)已分案验证。
+- [x] [便签预览直接切换清单](../archive/2026-12-04-toggle-note-preview-checklist/delivery.md)，验证正常托盘入口、来宾真实输入、长行滚动、原生撤销和重启。
 - [x] 4.20 [轻量 Markdown 正文预览](../archive/2026-12-04-render-note-markdown/tasks.md)与[单张便签正文字号](../archive/2026-12-04-adjust-note-font-size/tasks.md)，验证粗体、斜体、删除线、列表、清单、字号、滚动与原生可访问文本。
 - [x] 4.22 [便签选区文字颜色](../archive/2026-12-04-color-note-text/tasks.md)，验证主题对应色、更换、清除、撤销、导出和重启。
 - [x] 4.23 [便签选区高亮](../archive/2026-12-04-highlight-note-text/tasks.md)，验证折行和滚动、与文字颜色组合、撤销、导出和重启。

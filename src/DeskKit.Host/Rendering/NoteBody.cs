@@ -9,16 +9,19 @@ using Windows.Win32.System.Com;
 
 namespace DeskKit.Host.Rendering;
 
+public readonly record struct NoteChecklistBounds(int Left, int Top, int Right, int Bottom);
+
 public sealed class NoteBody : IDisposable
 {
     private FenceDrawing? drawing;
 
     public (int ContentHeight, int Offset) Draw(nint dc, int width, int height, uint dpi, NoteColors colors,
-        NoteMarkup markup, int fontSize, int offset, bool dark)
+        NoteMarkup markup, int fontSize, int offset, bool dark, List<NoteChecklistBounds> checklistBounds)
     {
         if (width <= 0 || height <= 0)
             return (0, 0);
-        return (drawing ??= new(fenceFormats: false)).DrawNoteBody(dc, width, height, dpi, colors, markup, fontSize, offset, dark);
+        return (drawing ??= new(fenceFormats: false)).DrawNoteBody(dc, width, height, dpi, colors, markup, fontSize, offset, dark,
+            checklistBounds);
     }
 
     public void Dispose() => drawing?.Dispose();
@@ -27,7 +30,7 @@ public sealed class NoteBody : IDisposable
 internal sealed unsafe partial class FenceDrawing
 {
     internal (int ContentHeight, int Offset) DrawNoteBody(nint dc, int width, int height, uint dpi, NoteColors colors,
-        NoteMarkup markup, int fontSize, int offset, bool dark)
+        NoteMarkup markup, int fontSize, int offset, bool dark, List<NoteChecklistBounds> checklistBounds)
     {
         Prepare(dc, width, height, dpi, preferHardware: false);
         RECT bounds = new() { right = width, bottom = height };
@@ -60,6 +63,11 @@ internal sealed unsafe partial class FenceDrawing
                 DWRITE_TEXT_METRICS metrics;
                 layout->GetMetrics(&metrics);
                 contentHeight = (int)Math.Ceiling(metrics.height * dpi / 96);
+                float scale = dpi / 96f;
+                foreach (NoteChecklistItem item in markup.Checklist)
+                {
+                    checklistBounds.Add(ChecklistBounds(layout, item.TextPosition, scale));
+                }
             }
 
             offset = Math.Clamp(offset, 0, Math.Max(0, contentHeight - height));
@@ -98,6 +106,22 @@ internal sealed unsafe partial class FenceDrawing
             if (layout != null) layout->Release();
             if (format != null) format->Release();
         }
+    }
+
+    private static NoteChecklistBounds ChecklistBounds(IDWriteTextLayout* layout, int position, float scale)
+    {
+        DWRITE_HIT_TEST_METRICS hit = default;
+        float x, y;
+        try { layout->HitTestTextPosition((uint)position, false, &x, &y, &hit); }
+        catch (COMException error)
+        {
+            System.Diagnostics.Debug.WriteLine(error);
+            return default;
+        }
+        if (hit.width <= 0 || hit.height <= 0)
+            return default;
+        return new((int)Math.Floor(hit.left * scale), (int)Math.Floor(hit.top * scale),
+            (int)Math.Ceiling((hit.left + hit.width) * scale), (int)Math.Ceiling((hit.top + hit.height) * scale));
     }
 
     private void ApplyNoteForeground(IDWriteTextLayout* layout, DWRITE_TEXT_RANGE range, uint rgb)

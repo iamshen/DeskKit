@@ -83,7 +83,7 @@
 - 嵌入便签的原生 EDIT 可能命中而仍由 Explorer 图标列表持有焦点。等原生左键按下／释放处理结束后，只在自己的嵌入 EDIT 需要焦点时交接。验证焦点、物理输入和持久化用 `installed-note-focus-sandbox.py --standalone --require-interaction`。微软拼音另看实际组合结果，键盘 0x0804 和 Unicode 写入都不能替代拼音提交。
 - 同一个完整便签 HWND 可在普通顶层编辑期间提交微软拼音。只搬 EDIT 的独立顶层实验仍无提交。实际 Win+D 可能让 WorkerW 取前台而便签继续可见，编辑时以本窗口定时器读回并恢复原层级。用 `installed-note-ime-window-sandbox.py --require-interaction` 验证保存的置顶偏好、两张便签、Win+D 和原生图片粘贴。
 - 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 验证原生 `WM_PASTE` 与 WIC。Windows 合成的 CF_DIBV5 可在 V5 头后重复 12 字节 RGB 掩码。先取得经典 DIB，再取得 V5，以经典 DIB 像素交叉验证 BMP 偏移。`tests/smoke/note-screenshot-sandbox.ps1` 在关闭剪贴板重定向的来宾中校验真实截图、Ctrl+V 和像素。
-- 便签 DirectWrite 正文保留工厂默认行距，避免用零高度和基线重设行距触发参数异常。分层窗口的子控件像素用父窗 `PrintWindow` 后按子控件裁剪，见 `tests/smoke/note-preview.py`。
+- 便签 DirectWrite 正文保留工厂默认行距，避免用零高度和基线重设行距触发参数异常。 清单预览用 DirectWrite 同一排版的字形框定位，按 DPI 与滚动换算，失败框保留空位。用 note-preview-checklist.py 复验点击、键盘、撤销及原文。分层窗口的子控件像素用父窗 `PrintWindow` 后按子控件裁剪，见 `tests/smoke/note-preview.py`。
 - 便签 `WM_SIZE` 只布局，拖动结束、DPI 变化和展开才触发图片读取。同一文件和视口复用当前降采样预览，卷帘收起释放像素。采样时等满 1 秒的绘图资源清退后再比较，用 `tests/smoke/note-residency.py` 分开私有驻留、映像页和窗口对象。
 
 - 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，副本规范为 DELETE 日志模式。运行中导入先保留 SQLite 写事务，再复核本地提交版本并在同一事务导入，SQLite 自行管理活动 WAL。桌面嵌入后，子窗口的禁用状态不足以识别模态编辑，实际编辑作用域须覆盖对话框与保存。用 `python -X utf8 -B tests/smoke/widget-sync-live.py --mounted` 复验草稿、活动 WAL、并发写和同进程刷新。

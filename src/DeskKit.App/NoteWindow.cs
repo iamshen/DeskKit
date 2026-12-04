@@ -611,7 +611,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         if ((hwnd == note.editor || hwnd == note.previewBody) &&
             (message == Paste || (message == 0x102 && wp == 0x16)) && note.Attach())
             return 0;
-        if (note.HandleBodyPreview(hwnd, message, wp))
+        if (note.HandleBodyPreview(hwnd, message, wp, lp))
             return 0;
         nint result = DefSubclassProc(hwnd, message, wp, lp);
         // Recheck on release because Explorer may finish switching its active window during the press.
