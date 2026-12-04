@@ -19,6 +19,13 @@ internal enum FenceMenuCommand : uint
 
 internal static partial class FenceMenu
 {
+    internal static readonly (string? Key, string Name)[] Palettes =
+    [
+        (null, "跟随主题"), ("obsidian", "极夜曜黑"), ("mist", "经典雾白"), ("sky", "晴空浅蓝"),
+        ("sage", "鼠尾草绿"), ("sand", "暖沙米灰"), ("indigo", "静谧靛蓝")
+    ];
+    internal const uint FirstPaletteCommand = 200;
+
     public static void Show(nint owner, int screenX, int screenY, bool canGoBack, bool mapped, FencePlacement placement, int iconSize)
     {
         nint menu = CreatePopupMenu();
@@ -32,6 +39,8 @@ internal static partial class FenceMenu
                 iconSize switch { 24 => 0, 48 => 2, 64 => 3, _ => 1 });
             AddOptions(menu, "排序方式", (uint)FenceViewOption.Name, ["名称", "修改时间", "类型", "大小"], (int)placement.SortBy);
             AddOptions(menu, "排序方向", (uint)FenceViewOption.Ascending, ["升序", "降序"], placement.Descending ? 1 : 0);
+            int preset = Array.FindIndex(Palettes, item => string.Equals(item.Key, placement.Theme?.Preset, StringComparison.OrdinalIgnoreCase));
+            AddOptions(menu, "格子配色", FirstPaletteCommand, Palettes.Select(item => item.Key is null ? "跟随全局" : item.Name).ToArray(), preset);
             AddRollupMenu(menu, placement);
             if (canGoBack)
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Back, "返回上一级");

@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace DeskKit.Core.Layouts;
 
 public enum FenceViewOption : uint
@@ -7,6 +9,25 @@ public enum FenceViewOption : uint
 
 public sealed partial class LayoutStore
 {
+    public bool SetFencePalette(string id, string? preset)
+    {
+        bool changed = false;
+        foreach (var snapshot in snapshots)
+        {
+            if (FindFence(snapshot, id) is not { } fence) continue;
+            if (fence["theme_override"] is JsonObject theme)
+            {
+                if (preset is null) theme.Remove("preset");
+                else theme["preset"] = preset;
+                if (theme.Count == 0) fence.Remove("theme_override");
+            }
+            else if (preset is null) fence.Remove("theme_override");
+            else fence["theme_override"] = new JsonObject { ["preset"] = preset };
+            changed = true;
+        }
+        return changed;
+    }
+
     public bool SetViewOption(string id, FenceViewOption option)
     {
         var changed = false;

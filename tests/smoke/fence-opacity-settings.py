@@ -215,6 +215,39 @@ with tempfile.TemporaryDirectory() as tmp:
     def recovered_family(proc, tray):
         assert [body(h, title=True) for h in handles(proc)] == final_family
     rules.run(profile, desktop, recovered_family)
+    def local_palette(proc, tray):
+        hwnds = handles(proc)
+        base = [body(h) for h in hwnds]
+        def select(command):
+            previous = handles(proc)
+            assert rules.post(previous[1], 0x111, command, 0)
+            rules.wait_for(lambda: handles(proc)[1] != previous[1])
+            return [body(h) for h in handles(proc)]
+        selected = select(203)  # 晴空浅蓝
+        assert base[0] == selected[0] and base[1] != selected[1]
+        saved = json.loads(layout.read_text(encoding="utf8"))["displays"][0]["fences"][1]["theme_override"]
+        assert saved["preset"] == "sky" and saved["mode"] == "dark" and saved["corner_radius"] == 8
+        cleared = select(200)
+        assert cleared[0] == base[0] and cleared[1] != selected[1]
+        saved = json.loads(layout.read_text(encoding="utf8"))["displays"][0]["fences"][1]["theme_override"]
+        assert "preset" not in saved and saved["mode"] == "dark"
+        global local_colors
+        local_colors = cleared
+    rules.run(profile, desktop, local_palette)
+    def recovered_palette(proc, tray):
+        assert [body(h) for h in handles(proc)] == local_colors
+    rules.run(profile, desktop, recovered_palette)
+    legacy = json.loads(layout.read_text(encoding="utf8"))
+    legacy["displays"][0]["fences"][1]["theme_override"] = "indigo"
+    layout.write_text(json.dumps(legacy), encoding="utf8")
+    def clear_legacy(proc, tray):
+        previous = handles(proc)
+        assert rules.post(previous[1], 0x111, 200, 0)
+        rules.wait_for(lambda: handles(proc)[1] != previous[1])
+        current = json.loads(layout.read_text(encoding="utf8"))
+        assert "theme_override" not in current["displays"][0]["fences"][1]
+    rules.run(profile, desktop, clear_legacy)
+    print("Fence palette commands changed only the selected fence, inherited reset and restart passed")
     print("Three distinct DirectWrite fonts, override, cancel and restart passed")
     print("Three distinct title renders, local override, cancel and restart passed")
     print("Square, 8 and 20 DIP corners, per-fence override and native restart passed")

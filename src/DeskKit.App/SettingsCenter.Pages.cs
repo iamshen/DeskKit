@@ -161,11 +161,7 @@ internal sealed partial class SettingsCenter
     private const int IconSizeId = 243;
     private static readonly int[] IconSizes = [24, 32, 48, 64];
     private const int PaletteId = 245;
-    private static readonly (string? Key, string Name)[] Palettes =
-    [
-        (null, "跟随主题"), ("obsidian", "极夜曜黑"), ("mist", "经典雾白"), ("sky", "晴空浅蓝"),
-        ("sage", "鼠尾草绿"), ("sand", "暖沙米灰"), ("indigo", "静谧靛蓝")
-    ];
+
     private const int CornerRadiusId = 248;
     private const int DelayId = 250;
     private static readonly int[] CollapseDelays = [250, 500, 1000];
@@ -199,7 +195,7 @@ internal sealed partial class SettingsCenter
         if ((uint)iconIndex >= IconSizes.Length) throw new InvalidDataException("请选择图标大小。");
         int iconSize = IconSizes[iconIndex];
         int palette = (int)SendMessageW(GetDlgItem(hwnd, PaletteId), 0x147, 0, 0);
-        if ((uint)palette >= Palettes.Length) throw new InvalidDataException("请选择格子配色。");
+        if ((uint)palette >= FenceMenu.Palettes.Length) throw new InvalidDataException("请选择格子配色。");
         nint radiusField = GetDlgItem(hwnd, CornerRadiusId);
         char* radiusText = stackalloc char[12];
         int radiusLength = GetWindowTextLengthW(radiusField);
@@ -230,7 +226,7 @@ internal sealed partial class SettingsCenter
         if (text != originalOpacityText) next.SetGlobalOpacity(value);
         if (mode != originalMode) next.SetThemeMode(ThemeModes[mode]);
         if (iconSize != originalIconSize) next.SetGlobalIconSize(iconSize);
-        if (palette != originalPalette) next.SetGlobalPalette(Palettes[palette].Key);
+        if (palette != originalPalette) next.SetGlobalPalette(FenceMenu.Palettes[palette].Key);
         if (radius != originalRadius) next.SetCornerRadius(radius);
         if (fontIndex != originalFontIndex) next.SetFontFamily(FontFamilies[fontIndex]);
         if (textSize != originalTextSize) next.SetTextSize(textSize);
@@ -269,8 +265,8 @@ internal sealed partial class SettingsCenter
                 originalIconSize = theme.IconSize ?? 32;
                 SendMessageW(sizes, 0x14e, (nuint)Array.IndexOf(IconSizes, originalIconSize), 0);
                 nint presets = GetDlgItem(hwnd, PaletteId);
-                foreach (var preset in Palettes) SendListText(presets, 0x143, 0, preset.Name);
-                originalPalette = Math.Max(0, Array.FindIndex(Palettes, preset => string.Equals(preset.Key, theme.Preset, StringComparison.OrdinalIgnoreCase)));
+                foreach (var preset in FenceMenu.Palettes) SendListText(presets, 0x143, 0, preset.Name);
+                originalPalette = Math.Max(0, Array.FindIndex(FenceMenu.Palettes, preset => string.Equals(preset.Key, theme.Preset, StringComparison.OrdinalIgnoreCase)));
                 SendMessageW(presets, 0x14e, (nuint)originalPalette, 0);
                 nint families = GetDlgItem(hwnd, FontFamilyId);
                 foreach (string label in new[] { "设计默认", "微软雅黑", "等宽（Consolas）" }) SendListText(families, 0x143, 0, label);

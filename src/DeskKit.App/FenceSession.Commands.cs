@@ -92,6 +92,9 @@ internal sealed partial class FenceSession
                 return next.SetViewOption(id, (FenceViewOption)command);
             }));
         }
+        else if (command >= FenceMenu.FirstPaletteCommand && command - FenceMenu.FirstPaletteCommand < FenceMenu.Palettes.Length)
+            RunCommand(view.Window.Hwnd, () => EditLayout(next => next.SetFencePalette(EnsureStoredFence(next, view),
+                FenceMenu.Palettes[command - FenceMenu.FirstPaletteCommand].Key)));
         else if ((FenceMenuCommand)command == FenceMenuCommand.Back)
             Back(view);
         else if ((FenceMenuCommand)command == FenceMenuCommand.Unmap && view.MappedRoot is not null)

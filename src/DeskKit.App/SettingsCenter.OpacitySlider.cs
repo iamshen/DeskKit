@@ -28,8 +28,8 @@ internal sealed partial class SettingsCenter
         {
             int mode = (int)SendMessageW(GetDlgItem(hwnd, ThemeModeId), 0x147, 0, 0);
             int palette = (int)SendMessageW(GetDlgItem(hwnd, PaletteId), 0x147, 0, 0);
-            if ((uint)mode >= ThemeModes.Length || (uint)palette >= Palettes.Length) return;
-            percent = FenceSession.Appearance(new LayoutTheme(ThemeModes[mode], Palettes[palette].Key)).BodyOpacity * 100;
+            if ((uint)mode >= ThemeModes.Length || (uint)palette >= FenceMenu.Palettes.Length) return;
+            percent = FenceSession.Appearance(new LayoutTheme(ThemeModes[mode], FenceMenu.Palettes[palette].Key)).BodyOpacity * 100;
         }
         else
         {
