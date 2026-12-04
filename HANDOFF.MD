@@ -14,7 +14,7 @@
 
 - 快捷搜索使用内存 FTS5 trigram，少于三个 Unicode 字符走同表字面匹配。AOT 发布 App/CLI 后运行 `python tests/smoke/quick-search.py` 和 `--mounted`，验证热键注册与释放、键盘打开临时便签/待办及源库只读。在 RDP 22631，`SendInput` 可能返回 5，脚本默认从 `WM_HOTKEY` 复验面板消息路径。
 
-- 桌面空白级联使用 `DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSubCommandsKey\Shell`。隔离验证用 `RegLoadAppKeyW` 创建私有蜂巢。AOT 发布 `tests/smoke/desktop-menu` 并传入发布版 `DeskKit.exe`，可验证同路径已启用注册升级、动词管道转交和便签冷启动/重启。测试使用空布局便携副本及其本机 SQLite DLL，短暂持有正常实例锁。
+- 桌面空白级联使用 `DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSubCommandsKey\Shell`，顶层必须显式登记 `ExtendedSubCommandsKey` 值指向自有子树。私有蜂巢能读取内嵌动词时 Explorer 仍可能只显示顶层标签，使用 `explorer-desktop-menu-sandbox.py` 实际点开级联复验。隔离验证用 `RegLoadAppKeyW` 创建私有蜂巢。AOT 发布 `tests/smoke/desktop-menu` 并传入发布版 `DeskKit.exe`，可验证同路径已启用注册升级、动词管道转交和便签冷启动/重启。测试使用空布局便携副本及其本机 SQLite DLL，短暂持有正常实例锁。
 
 - 映射格在可见时注册 OLE 目标，隐藏和销毁前撤销。在拖入时才绑定当前目录的 Shell 目标；Shell 优化移动可返回效果 0。用原生 `tests/smoke/ole-file-data --drop-target` 复验目标变更及解绑，用 `tests/smoke/explorer-fence-drop-sandbox.ps1` 验证来宾 Explorer 的复制、移动、冲突和取消。Explorer 隐藏 SysListView32 后，空 DefView 仍能拦鼠标。仅在原生列表实际隐藏时把自有交互窗口排到空视图前，保留透明底板在后。用 `tests/smoke/browser-file-drop-sandbox.ps1` 核对真实命中、Win+D、Edge 拖放和图标恢复。
 - Windows Sandbox 来宾关机后宿主可能残留 `WindowsSandboxClient.exe`。用本次 `WindowsSandbox.exe` 启动器 PID 匹配客户端父 PID，仅关闭本次客户端后再交接。

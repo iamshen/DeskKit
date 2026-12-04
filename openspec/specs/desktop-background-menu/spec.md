@@ -35,3 +35,10 @@ DeskKit SHALL 在常规设置显示当前桌面右键菜单开关，并通过原
 #### Scenario: 设置与托盘共用状态
 - **WHEN** 用户保存开关或使用托盘修改集成状态
 - **THEN** Windows 注册启用状态与两个入口一致，未保存的草稿不改变注册
+
+### Requirement: Explorer 展开已启用的桌面级联
+DeskKit SHALL 注册 Explorer 能够展开的桌面菜单级联，并在同一路径启动时修复此前缺少级联链接的启用注册。
+
+#### Scenario: 已有注册只显示顶层标签
+- **WHEN** Windows 注册包含正确的 DeskKit 按用户动词但缺少级联链接，用户再次从同一路径启动 DeskKit
+- **THEN** Explorer 展开该级联后可以选择现有命令

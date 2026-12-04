@@ -15,6 +15,7 @@ public static partial class DesktopMenuRegistration
     private const string Owner = "DeskKitRegistration";
     private const string Disabled = "LegacyDisable";
     private const string CommandsKey = "ExtendedSubCommandsKey";
+    private const string CommandsReference = DesktopShell + @"\" + GroupName + @"\" + CommandsKey;
 
     public static bool IsEnabled(RegistryKey classes)
     {
@@ -42,6 +43,7 @@ public static partial class DesktopMenuRegistration
         // Keep the group hidden until every command is present.
         group.SetValue(Disabled, string.Empty, RegistryValueKind.String);
         group.SetValue("MUIVerb", "DeskKit 桌匣", RegistryValueKind.String);
+        group.SetValue(CommandsKey, CommandsReference, RegistryValueKind.String);
         group.DeleteSubKeyTree(CommandsKey, throwOnMissingSubKey: false);
         using var submenu = group.CreateSubKey($@"{CommandsKey}\Shell");
         for (int index = 0; index < verbs.Count; index++)
@@ -76,7 +78,8 @@ public static partial class DesktopMenuRegistration
         if (!HasCommand(anchor, CommandLine(executable, verbs[0])))
             return false;
 
-        return submenu!.SubKeyCount != verbs.Count || !HasVerbs(submenu, executable, verbs);
+        return group.GetValue(CommandsKey) as string != CommandsReference ||
+            submenu!.SubKeyCount != verbs.Count || !HasVerbs(submenu, executable, verbs);
     }
 
     private static bool HasVerbs(RegistryKey submenu, string executable, IReadOnlyList<DesktopMenuVerb> verbs)

@@ -16,7 +16,7 @@ Windows 11 x64 22631，.NET SDK 11.0.100。App 与桌面菜单冒烟发布来源
 - `OleFileData.exe` 调用真实 `SHDoDragDrop`，取消返回 `0x40101`、`effect=0`。独立原生进程读到 `CF_HDROP=1`，Unicode 临时完整路径一致且原文件保留。当前会话 `GetCursorPos` 返回错误 5。
 - `DesktopMenuSmoke.exe <已发布的 DeskKit.exe>` 在临时应用蜂巢核对 8 个桌面级联动词，验证旧菜单升级和同一会话管道。然后从实际动词命令启动正常空布局便携宿主，冷启动创建一张原生便签，已有实例命令创建第二张，重启恢复两张。用户 Explorer 的 HideIcons 0→0，桌面菜单的真实 HKCU 项 False→False。
 
-## 3. 待验或未交付
+## 3. 独立交互验收
 
 - [x] 3.6 [Windows Sandbox 的真实格子到浏览器拖放](../2026-12-04-restore-mounted-fence-hit-testing/tasks.md)。正常便携宿主挂载在来宾 Explorer，Edge 的可信 Drop 事件收到 Unicode 文件名和全部 12 字节；源文件、布局和退出后图标偏好保持一致。来宾为 Windows 11 22H2，24H2+ 未复验。
-- [ ] 3.7 在独立交互桌面启用 Explorer 菜单并点击“新建桌面便签”，确认 Explorer 显示的菜单和宿主效果。当前实测使用私有注册和实际命令。
+- [x] 3.7 [Explorer 真实桌面菜单](../2026-12-04-fix-explorer-desktop-menu-cascade/tasks.md)。Windows Sandbox 22H2 实际启用并展开八项级联，鼠标点击新建便签验证已有宿主和冷启动，点击退出恢复图标，关闭后原菜单和源文件保持一致。24H2+ 尚待复验。

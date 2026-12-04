@@ -8,8 +8,9 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-if (args.Length != 1 || !File.Exists(args[0]))
-    throw new ArgumentException("Pass the product's native DeskKit.exe path.");
+if (args.Length is < 1 or > 2 || !File.Exists(args[0]) || args.Length == 2 && args[1] != "--registry-only")
+    throw new ArgumentException("Pass the product's native DeskKit.exe path and optional --registry-only.");
+bool registryOnly = args.Length == 2;
 string executable = Path.GetFullPath(args[0]);
 string hivePath = Path.Combine(Path.GetTempPath(), $"DeskKit Desktop Menu {Guid.NewGuid():N}.hiv");
 try
@@ -62,6 +63,9 @@ try
     }
 
     Check(DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup adds the new note menu to an enabled installation");
+    using (var legacy = classes.OpenSubKey(groupPath, writable: true)!)
+        legacy.DeleteValue("ExtendedSubCommandsKey");
+    Check(DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup repairs a missing Explorer cascade reference");
     Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Current registration remains untouched");
     Check(DesktopMenuRegistration.IsEnabled(classes), "Group is enabled");
     var commands = new List<(string Arguments, DesktopMenuAction Action)>();
@@ -69,6 +73,8 @@ try
     using (var menu = group.OpenSubKey(@"ExtendedSubCommandsKey\Shell") ?? throw new InvalidOperationException("Missing submenu"))
     {
         Check(group.GetValue("MUIVerb") as string == "DeskKit 桌匣" && group.GetValue("") is null, "Native cascade labels");
+        Check(group.GetValue("ExtendedSubCommandsKey") as string == groupPath + @"\ExtendedSubCommandsKey",
+            "Explorer cascade references the owned command subtree");
         string[] itemNames = menu.GetSubKeyNames();
         Array.Sort(itemNames, StringComparer.Ordinal);
         Check(itemNames.Length == DesktopMenuActions.Verbs.Count, "Only supported verbs are registered");
@@ -91,6 +97,8 @@ try
     Check(!DesktopMenuRegistration.IsEnabled(classes) && classes.OpenSubKey(groupPath) is null, "Disable removes only the group");
     Check(sibling.GetValue("MUIVerb") as string == "Unrelated entry", "Preserve sibling verbs");
     Console.WriteLine($"Application hive only: enabled, updated, removed {commands.Count} verbs; preserved sibling and unowned entries.");
+    if (registryOnly)
+        return;
 
     using (var instance = SingleInstance.TryAcquire() ?? throw new InvalidOperationException("DeskKit is running. Close it before this smoke check."))
     using (var stopping = new CancellationTokenSource())
