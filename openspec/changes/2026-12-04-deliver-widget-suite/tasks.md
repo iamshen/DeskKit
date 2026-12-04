@@ -47,3 +47,5 @@
   - 复测 a19045c（Win11 22631，隔离目录，真实 Explorer 挂载，win-x64 Native AOT）。运行 mounted-host-performance.py --check-thresholds --rounds 3 --settle 3，三轮按顺序观察到宿主可用 315.42 / 312.44 / 309.06 ms，文件及目录增删的像素更新上界各轮最大 189.30 / 176.63 / 187.60 ms。四窗可见时宿主与守护合计 35,659,776 / 35,397,632 / 35,319,808 B，三轮均超 25 MB，命令退出 1。退出方式依次为正常、正常、强杀。
   - [正式 MSI 安装态 f5b3f6e](../archive/2026-12-04-measure-installed-desktop-host/delivery.md#f5b3f6e-同口径复测)在 Windows Sandbox 22621 独立验收启动、非空四窗工作集、动态刷新和两种真实恢复。四窗 25 MB 项保持开放。
   - [正式 MSI 安装态 a54ed82](../archive/2026-12-04-measure-installed-desktop-host/delivery.md#a54ed82-发布-msi-复测)完成三轮启动、四窗、增删和两种实际图标恢复。四窗 25 MB 项保持开放。
+
+- [图片便签安装态重开回归](../archive/2026-12-04-verify-reopened-image-release/delivery.md)在 c8a3ffa 的正式 MSI 上六轮四窗仍超 25 MB，正常及强杀恢复通过，最终已保存图片重启可用 287.03 ms。4.19 继续开放。

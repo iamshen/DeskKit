@@ -161,6 +161,17 @@ def reopen_picture(app, cache):
     return dict(**state, milestones_ms=timing, icons_restored=installed.icon_state())
 
 
+def require_reopened_picture(result):
+    if result["dialogs"] or result["timed_out"] or result["exit_before_cleanup"] != 0:
+        raise AssertionError("Image note did not reopen and exit normally; see image-reopen.json")
+    note = result.get("note", {})
+    if ("usable" not in result["milestones_ms"] or not note.get("picture_visible") or
+            not note.get("center_hits_note") or not note.get("picture_rect")):
+        raise AssertionError("Restored image note was not usable on screen; see image-reopen.json")
+    if result["icons_restored"] != dict(preference_hidden=False, list_visible=True):
+        raise AssertionError("Explorer icons were not restored after image note exit; see image-reopen.json")
+
+
 def picture_pixels(note):
     left, top, right, bottom = probe.bounds(note)
     width, height = right - left, bottom - top
@@ -271,6 +282,7 @@ def main():
                         reopen = reopen_picture(app, cache)
                         args.output.with_name("image-reopen.json").write_text(
                             json.dumps(reopen, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                        require_reopened_picture(reopen)
                     data.rename(workspace / f"{pair}-{label}-data")
                     cache.rename(workspace / f"{pair}-{label}-cache")
     finally:
