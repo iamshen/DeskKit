@@ -9,11 +9,13 @@ using Microsoft.Win32;
 namespace DeskKit.App;
 
 internal sealed unsafe partial class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray,
-    Action<string?>? configureSync, QuickSearchSession? search)
+    Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
+    private const int TodoFoldId = 205;
     private static nint active;
     private CalendarDisplay initial;
+    private TodoDisplay todoDisplay;
     private bool loginEnabled;
     private bool preferEverything;
     private string[] roots = [];
@@ -21,16 +23,17 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("无法获取程序路径。");
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null,
-        Action<string?>? configureSync = null, QuickSearchSession? search = null, bool previewSearch = false)
+        Action<string?>? configureSync = null, QuickSearchSession? search = null, bool previewSearch = false,
+        Action<TodoDisplay>? applyTodoDisplay = null)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply, tray, configureSync, search) { initial = CalendarDisplay.Read(directory),
+            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay) { initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
                 roots = tray is null ? [] : FileSearchRoots.Read(directory),
                 preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
-                syncFolder = WidgetSyncFolder.Read(directory) };
+                syncFolder = WidgetSyncFolder.Read(directory), todoDisplay = TodoDisplay.Read(directory) };
             using var template = center.BuildPages();
             var state = GCHandle.Alloc(center);
             try
@@ -72,6 +75,13 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             }
         }
         SaveFolder(folder);
+        var nextTodoDisplay = new TodoDisplay(IsDlgButtonChecked(hwnd, TodoFoldId) == 1);
+        if (nextTodoDisplay != todoDisplay)
+        {
+            nextTodoDisplay.Save(directory);
+            todoDisplay = nextTodoDisplay;
+            applyTodoDisplay?.Invoke(nextTodoDisplay);
+        }
         if (value != initial)
         {
             value.Save(directory);
@@ -143,6 +153,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             CheckDlgButton(hwnd, 104, center.loginEnabled ? 1u : 0u);
             CheckDlgButton(hwnd, 101, center.initial.Lunar ? 1u : 0u);
             CheckDlgButton(hwnd, 102, center.initial.Holidays ? 1u : 0u);
+            CheckDlgButton(hwnd, TodoFoldId, center.todoDisplay.AutoCollapseCompleted ? 1u : 0u);
             SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), center.syncFolder ?? "");
             if (center.HasPendingImport())
                 SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), "已找到新快照。下次启动桌匣时导入。");

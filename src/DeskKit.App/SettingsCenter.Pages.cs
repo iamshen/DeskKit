@@ -15,7 +15,7 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 17 : canRebuild ? 24 : 22));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 18 : canRebuild ? 25 : 23));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -29,11 +29,12 @@ internal sealed partial class SettingsCenter
 
         template.Item(122, 35, 218, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
         template.Item(122, 54, 218, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
-        template.Item(122, 79, 218, 12, 200, 0x82, "轻办公同步目录", child);
-        template.Item(122, 94, 156, 15, SyncFolderId, 0x81, "", child | tab | 0x80, 0x200);
-        template.Item(285, 93, 55, 17, PickFolderId, 0x80, "选择目录…", child | tab);
-        template.Item(122, 116, 55, 17, SynchronizeId, 0x80, "立即同步", child | tab);
-        template.Item(183, 116, 157, 32, SyncStatusId, 0x82, "", child);
+        template.Item(122, 73, 218, 16, TodoFoldId, 0x80, "自动折叠已完成待办", child | tab | 3);
+        template.Item(122, 98, 218, 12, 200, 0x82, "轻办公同步目录", child);
+        template.Item(122, 113, 156, 15, SyncFolderId, 0x81, "", child | tab | 0x80, 0x200);
+        template.Item(285, 112, 55, 17, PickFolderId, 0x80, "选择目录…", child | tab);
+        template.Item(122, 135, 55, 17, SynchronizeId, 0x80, "立即同步", child | tab);
+        template.Item(183, 135, 157, 32, SyncStatusId, 0x82, "", child);
 
         if (tray is not null)
         {
@@ -89,7 +90,7 @@ internal sealed partial class SettingsCenter
         0 => [104],
         1 => [AppearanceThemeId, AppearanceIconSizeId],
         2 => [RulesStateId],
-        3 => [101, 102, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
+        3 => [101, 102, TodoFoldId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
         4 => [105, 106, 109, 107, 108, RebuildId, RebuildStatusId],
         _ => []
     };

@@ -18,7 +18,7 @@
 - [x] 4.7 [快速回车新增、勾选/恢复和完成项沉底](../archive/2026-12-04-show-desktop-todos/tasks.md)及[全部、今日、已完成和自建清单](../archive/2026-12-04-organize-todo-lists/tasks.md)。
 - [x] 4.8 [正文、优先级和截止时间](../archive/2026-12-04-edit-todo-details/tasks.md)、[每天/工作日/每周](../archive/2026-12-04-repeat-todo-tasks/tasks.md)及[每月重复](../archive/2026-12-04-repeat-todos-monthly/tasks.md)。
 - [x] 4.9 [到期弹窗和 Shell 通知](../archive/2026-12-04-remind-due-todos/tasks.md)。已验证托盘时钟、实际弹窗、Shell 接受、完成排除、改期通知、重启去重和日程回归。
-- [ ] 4.10 在设置中心提供待办完成项自动折叠，并保留查看、恢复已完成任务的入口。
+- [x] 4.10 [设置中心配置待办完成项自动折叠](../archive/2026-12-04-fold-completed-todos/tasks.md)，保留展开、已完成筛选、恢复及搜索定位入口。
 
 ## 3. 桌面月历和轻办公设置
 

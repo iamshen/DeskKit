@@ -13,6 +13,7 @@ public static class TodoWindow
     [DllImport("user32")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
     [DllImport("user32")] public static extern bool IsWindow(IntPtr window);
+    [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
     [DllImport("user32", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
     [DllImport("user32", EntryPoint="SendMessageW", CharSet=CharSet.Unicode)] public static extern IntPtr Text(IntPtr window, uint message, IntPtr wp, string text);
@@ -360,12 +361,48 @@ with sqlite3.connect(Path(sys.argv[1]) / 'deskkit.db') as conn:
     [void][TodoWindow]::SendMessage($editor, 0x111, [IntPtr]1, [IntPtr]::Zero)
     [void][TodoWindow]::SendMessage($list, 0x100, [IntPtr]32, [IntPtr]1)
     Assert-Row $list 1 "未完成，高优先级：更新月度待办，截止 $marchLabel，每月重复"
+    Assert-Count 5
+
+    [void][TodoWindow]::PostMessage($tray, 0x111, [IntPtr]12, [IntPtr]::Zero)
+    $settings = Find-OwnedWindow '#32770' '设置中心'
+    $navigation = [TodoWindow]::GetDlgItem($settings, 112)
+    [void][TodoWindow]::SendMessage($navigation, 0x186, [IntPtr]3, [IntPtr]::Zero)
+    [void][TodoWindow]::SendMessage($settings, 0x111, [IntPtr]0x10070, $navigation)
+    $option = [TodoWindow]::GetDlgItem($settings, 205)
+    Assert-Row $option 0 '自动折叠已完成待办'
+    if ([TodoWindow]::SendMessage($option, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) -ne [IntPtr]::Zero) { throw 'Legacy profile must retain sinking' }
+    [void][TodoWindow]::SendMessage($option, 0xF1, [IntPtr]1, [IntPtr]::Zero)
+    [void][TodoWindow]::SendMessage($settings, 0x111, [IntPtr]1, [IntPtr]::Zero)
+    Assert-Count 2
+    $fold = [TodoWindow]::GetDlgItem($window, 110)
+    Assert-Row $fold 0 '展开已完成（3）'
+    [void][TodoWindow]::SendMessage($fold, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Count 5
+    Assert-Row $fold 0 '收起已完成（3）'
+    [void][TodoWindow]::SendMessage($fold, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Count 2
+    Select-Filter '已完成'
+    Assert-Count 4
+    if ([TodoWindow]::IsWindowVisible($fold)) { throw 'Completed filter must show the full group' }
+    [void][TodoWindow]::SendMessage($list, 0x186, [IntPtr]0, [IntPtr]::Zero)
+    [void][TodoWindow]::SendMessage($list, 0x100, [IntPtr]32, [IntPtr]1)
+    Assert-Count 3
     Stop-Preview
-    'tray, MSAA names, quick add, lists, filters, due date, priority, weekday recurrence and Jan 31/month-end/Mar 31 after restart passed'
+
+    $process = Start-Process -FilePath $executablePath -ArgumentList '--preview-todos', ('"' + $tempPath + '"') -PassThru
+    $tray = Find-OwnedWindow 'DeskKit.Tray' $null
+    $window = Open-Panel
+    $list = [TodoWindow]::GetDlgItem($window, 104)
+    Assert-Count 5
+    Assert-Row ([TodoWindow]::GetDlgItem($window, 110)) 0 '展开已完成（3）'
+    Stop-Preview
+    'tray, MSAA names, todo settings, automatic fold/expand, completed filter and restore, recurrence and settings after restart passed'
 } finally {
     if ($null -ne $process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force }
     if (Test-Path -LiteralPath $tempPath) {
         [System.IO.File]::Delete((Join-Path $tempPath 'deskkit.db'))
+        [System.IO.File]::Delete((Join-Path $tempPath 'settings.json'))
+        [System.IO.File]::Delete((Join-Path $tempPath 'settings.json.lock'))
         [System.IO.Directory]::Delete($tempPath)
     }
 }

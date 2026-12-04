@@ -20,6 +20,11 @@ internal sealed unsafe partial class TodoPanel
             switch (id, code)
             {
                 case (FilterId, 1): // CBN_SELCHANGE
+                    completedExpanded = false;
+                    Reload();
+                    break;
+                case (FoldCompletedId, 0):
+                    completedExpanded = !completedExpanded;
                     Reload();
                     break;
                 case (ListId, 1): // LBN_SELCHANGE
@@ -30,6 +35,7 @@ internal sealed unsafe partial class TodoPanel
                     {
                         store.CreateList(name);
                         LoadFilters(name);
+                        completedExpanded = false;
                         Reload();
                         SetFocus(input);
                     }

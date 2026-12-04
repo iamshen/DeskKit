@@ -383,8 +383,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
     note = run("--note", "add", "出发记录", "上午核对部署 'quote' \"yes\" 明早出发")
     removed = run("--note", "add", "删除记录", "核对部署")
     run("--note", "trash", removed)
-    run("--todo", "add", "default", "核对部署 北区")
-    run("--todo", "add", "default", "核对部署 南区")
+    for task in ["核对部署 北区", "核对部署 南区"]:
+        run("--todo", "done", run("--todo", "add", "default", task))
     run("--todo", "add", "other", "核对部署 排除项")
     root_folder = Path(path) / "scoped files"
     source_file = root_folder / "子目录" / "隔离路径原件.txt"
@@ -430,7 +430,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
     (data / "settings.json").write_text(json.dumps({"search": {
         "index_roots": [str(root_folder)] if args.files else [],
         "prefer_everything": args.everything or args.fallback,
-    }}), encoding="utf-8")
+    }, "widgets": {"todo_auto_collapse": True}}), encoding="utf-8")
     database = data / "deskkit.db"
 
     def search_source():
@@ -529,7 +529,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         def selected_todo():
             todos = get_item(todo, 104)
             selected_index = send(todos, 0x188, 0, 0) if todos else -1
-            return selected_index >= 0 and text(todos, 0x189, selected_index).endswith(selected)
+            return selected_index >= 0 and text(todos, 0x189, selected_index) == f"已完成：{selected}"
 
         wait_for(selected_todo, "Opening a result did not focus its todo")
 

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using DeskKit.Core.Settings;
 using DeskKit.Host.Rendering;
 using DeskKit.Widgets;
 using Microsoft.Data.Sqlite;
@@ -17,23 +18,25 @@ internal sealed class TodoPanelSession(string dataDirectory) : IDisposable
     {
         try
         {
-            panel ??= new TodoPanel(owner, new TodoStore(dataDirectory), () => panel = null);
+            panel ??= new TodoPanel(owner, new TodoStore(dataDirectory), TodoDisplay.Read(dataDirectory), () => panel = null);
             panel.Show(selectedId);
         }
-        catch (Exception error) when (TodoPanel.IsOperationError(error))
+        catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
         {
             TodoPanel.ShowError(owner, error);
         }
     }
 
     public void Dispose() => panel?.Dispose();
+
+    public void ApplyDisplay(TodoDisplay display) => panel?.ApplyDisplay(display);
 }
 
 internal sealed unsafe partial class TodoPanel : IDisposable
 {
     private const int InputLabelId = 101, InputId = 102, ListLabelId = 103, ListId = 104;
     private const int FilterLabelId = 105, FilterId = 106, NewListId = 107, MoveId = 108;
-    private const int EditId = 109, PriorityId = 201, DueId = 202, RepeatId = 205, ReminderModeId = 207;
+    private const int EditId = 109, FoldCompletedId = 110, PriorityId = 201, DueId = 202, RepeatId = 205, ReminderModeId = 207;
     private const uint WmClose = 0x10, WmSize = 0x05, WmDrawItem = 0x2B, WmInitDialog = 0x110;
     private const uint WmSetRedraw = 0x0B, WmKeyDown = 0x100, WmChar = 0x102, WmLeftButtonUp = 0x202;
     private const uint LbAddString = 0x180, LbResetContent = 0x184, LbSetCurSel = 0x186, LbGetCurSel = 0x188;
@@ -44,13 +47,16 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private readonly Action closed;
     private readonly TodoRowRenderer renderer = new();
     private GCHandle self;
-    private nint window, input, list, filter, move, edit;
+    private nint window, input, list, filter, move, edit, completedGroup;
     private IReadOnlyList<TodoItem> items = [];
     private string[] names = [];
+    private TodoDisplay display;
+    private bool completedExpanded, showCompletedGroup;
 
-    public TodoPanel(nint owner, TodoStore store, Action closed)
+    public TodoPanel(nint owner, TodoStore store, TodoDisplay display, Action closed)
     {
         this.store = store;
+        this.display = display;
         this.closed = closed;
         self = GCHandle.Alloc(this);
         try
@@ -64,8 +70,9 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             filter = GetDlgItem(window, FilterId);
             move = GetDlgItem(window, MoveId);
             edit = GetDlgItem(window, EditId);
+            completedGroup = GetDlgItem(window, FoldCompletedId);
             nint state = GCHandle.ToIntPtr(self);
-            foreach (nint control in new[] { input, list, filter, move, edit, GetDlgItem(window, NewListId) })
+            foreach (nint control in new[] { input, list, filter, move, edit, completedGroup, GetDlgItem(window, NewListId) })
             {
                 if (!SetWindowSubclass(control, &ControlProc, 1, state))
                     throw new Win32Exception();
@@ -86,12 +93,21 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     {
         if (selectedId is not null)
         {
+            completedExpanded = false;
             SendMessageW(filter, CbSetCurSel, 0, 0);
-            Reload(selectedId);
+            Reload(selectedId, revealSelected: true);
         }
         ShowWindow(window, 5);
         SetForegroundWindow(window);
         SetFocus(selectedId is null ? input : list);
+    }
+
+    public void ApplyDisplay(TodoDisplay value)
+    {
+        display = value;
+        completedExpanded = false;
+        int selected = SelectedTask();
+        Reload((uint)selected < (uint)items.Count ? items[selected].Id : null);
     }
 
     public void Dispose()
@@ -139,7 +155,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 
         writer.Write(mode == DialogMode.Panel ? 0x80CC0840u : 0x80C80840u);
         writer.Write(0x80u); // WS_EX_TOOLWINDOW
-        writer.Write((ushort)(mode switch { DialogMode.Panel => 9, DialogMode.Details => 12, _ => 4 }));
+        writer.Write((ushort)(mode switch { DialogMode.Panel => 10, DialogMode.Details => 12, _ => 4 }));
         writer.Write(0); // x/y
         writer.Write((short)216);
         writer.Write((short)(mode switch { DialogMode.Panel => 224, DialogMode.Details => 196, _ => 70 }));
@@ -182,6 +198,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         Item(6, 85, 200, 130, ListId, 0x83, "", visibleChild | tabStop | 0x200000 | 0x0151, 0x200);
         Item(102, 68, 38, 15, EditId, 0x80, "编辑…", visibleChild | tabStop);
         Item(144, 68, 62, 15, MoveId, 0x80, "移到清单…", visibleChild | tabStop);
+        Item(6, 199, 200, 15, FoldCompletedId, 0x80, "展开已完成", 0x40000000 | tabStop);
         return stream.ToArray();
     }
 
@@ -200,7 +217,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(122), Math.Max(1, width - buttonWidth - Dip(70)), Dip(18), true);
         MoveWindow(edit, Math.Max(Dip(12), buttonX - Dip(76)), Dip(116), Dip(68), Dip(24), true);
         MoveWindow(move, buttonX, Dip(116), buttonWidth, Dip(24), true);
-        MoveWindow(list, Dip(12), Dip(146), width, Math.Max(1, rect.Bottom - Dip(158)), true);
+        MoveWindow(list, Dip(12), Dip(146), width, Math.Max(1, rect.Bottom - Dip(showCompletedGroup ? 190 : 158)), true);
+        MoveWindow(completedGroup, Dip(12), Math.Max(Dip(146), rect.Bottom - Dip(36)), width, Dip(24), true);
         SendMessageW(list, LbSetItemHeight, 0, Dip(32));
     }
 
@@ -231,15 +249,27 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         };
     }
 
-    private void Reload(string? selection = null)
+    private void Reload(string? selection = null, bool revealSelected = false)
     {
         var (view, name) = Selection();
         var refreshed = store.Read(view, name);
+        int completed = refreshed.Count(item => item.Completed);
+        bool group = display.AutoCollapseCompleted && view != TodoView.Completed && completed > 0;
+        if (group && revealSelected && refreshed.Any(item => item.Id == selection && item.Completed))
+            completedExpanded = true;
+        if (group)
+            SetWindowTextW(completedGroup, $"{(completedExpanded ? "收起" : "展开")}已完成（{completed}）");
+        if (group != showCompletedGroup)
+        {
+            showCompletedGroup = group;
+            ShowWindow(completedGroup, group ? 8 : 0);
+            Layout();
+        }
         SendMessageW(list, WmSetRedraw, 0, 0);
         try
         {
             SendMessageW(list, LbResetContent, 0, 0);
-            items = refreshed;
+            items = group && !completedExpanded ? refreshed.Where(item => !item.Completed).ToArray() : refreshed;
             int selected = -1;
             for (int index = 0; index < items.Count; index++)
             {
@@ -295,7 +325,10 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             var (view, name) = Selection();
             string id = store.Add(name ?? TodoStore.DefaultList, content);
             if (view is TodoView.Today or TodoView.Completed)
+            {
+                completedExpanded = false;
                 SendMessageW(filter, CbSetCurSel, (nuint)StandardFilters.Length, 0);
+            }
             SetWindowTextW(input, "");
             Reload(id);
         }

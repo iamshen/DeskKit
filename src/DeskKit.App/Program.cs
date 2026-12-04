@@ -75,8 +75,10 @@ internal static class Program
             {
                 if (args.Length != 2)
                     return 2;
-                using var todos = new TodoPanelSession(Path.GetFullPath(args[1]));
+                string directory = Path.GetFullPath(args[1]);
+                using var todos = new TodoPanelSession(directory);
                 using var tray = new TrayIcon(0, restart: null) { OpenTodos = todos.Show };
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, applyTodoDisplay: todos.ApplyDisplay);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
             if (args.Length != 0 && args[0] == "--preview-fences")
@@ -95,7 +97,8 @@ internal static class Program
                     preview: true, everythingInstance: args.Length == 3 ? args[2] : null);
                 using var tray = new TrayIcon(0, restart: null);
                 tray.ConfigureSearch(search.Show, previewData);
-                tray.OpenSettings = owner => SettingsCenter.Show(owner, previewData, _ => { }, tray, search: search, previewSearch: true);
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, previewData, _ => { }, tray, search: search,
+                    previewSearch: true, applyTodoDisplay: todos.ApplyDisplay);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
             DesktopMenuAction? startupAction = null;
@@ -219,7 +222,8 @@ internal sealed class MountedDesktop : IDisposable
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
-                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure, search);
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure,
+                    search, applyTodoDisplay: todos.ApplyDisplay);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
