@@ -209,6 +209,44 @@ def verify_replaced_icon(preview, folder):
     print("Same-path replacement matches freshly loaded Shell folder pixels")
 
 
+def verify_retained_selection(preview, folder):
+    from calendar_window import send
+
+    def click(x, y):
+        point = round(x * preview.scale) | (round(y * preview.scale) << 16)
+        send(preview.window, 0x201, 1, point)
+        send(preview.window, 0x202, 0, point)
+
+    def cell_colors():
+        preview.capture()
+        # Sample the highlight beside each icon, above the filename.
+        y = round(52 * preview.scale)
+        offsets = [(preview.width * y + round(x * preview.scale)) * 4 for x in (20, 96)]
+        return tuple(preview.buffer[i:i + 3] for i in offsets)
+
+    original = folder / "z-original.txt"
+    neighbor = folder / "a-neighbor.txt"
+    start = ticks()
+    original.touch()
+    preview.submitted(start, 1, 1)
+    click(35, 54)
+    selected, plain = cell_colors()
+    assert selected != plain, "File selection was not visible"
+
+    start = ticks()
+    neighbor.touch()
+    preview.submitted(start, 2, 2)
+    assert cell_colors() == (plain, selected), "Selection did not follow the original path"
+    start = ticks()
+    original.unlink()
+    preview.submitted(start, 1, 1)
+    assert cell_colors() == (plain, plain), "Removing the selected path selected another file"
+    start = ticks()
+    neighbor.unlink()
+    preview.submitted(start, 0)
+    print("Selection followed the original file after sorting and cleared on removal")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", nargs="?", type=Path, default=Path(__file__).resolve().parents[2] /
@@ -245,6 +283,7 @@ def main():
                 try:
                     time.sleep(0.25)  # Initial mapped snapshot and listener are ready before measuring.
                     verify(preview, folder, args.cold_rounds, args.warm_rounds)
+                    verify_retained_selection(preview, folder)
                     verify_replaced_icon(preview, folder)
                 finally:
                     preview.close()

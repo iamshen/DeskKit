@@ -159,6 +159,26 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             PostMessageW(window, DirectoryBatchStarting, 0, 0);
     }
 
+    private void ApplySnapshot(IReadOnlyList<FenceItem> snapshot)
+    {
+        string? selectedPath = selection >= 0 ? items[selection].FullPath : null;
+        items = snapshot;
+        selection = -1;
+        if (selectedPath is not null)
+        {
+            for (int index = 0; index < items.Count; index++)
+            {
+                if (StringComparer.OrdinalIgnoreCase.Equals(items[index].FullPath, selectedPath))
+                {
+                    selection = index;
+                    break;
+                }
+            }
+        }
+        hover = -1;
+        Redraw();
+    }
+
     public void QueueItems(IReadOnlyList<FenceItem> snapshot)
     {
         Interlocked.Exchange(ref pendingItems, snapshot);
@@ -526,12 +546,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 break;
             case ItemsChanged:
                 if (Interlocked.Exchange(ref window.pendingItems, null) is { } snapshot)
-                {
-                    window.items = snapshot;
-                    window.selection = -1;
-                    window.hover = -1;
-                    window.Redraw();
-                }
+                    window.ApplySnapshot(snapshot);
                 return 0;
             case 0x0200: // WM_MOUSEMOVE
                 if (window.settingsButton != 0)
