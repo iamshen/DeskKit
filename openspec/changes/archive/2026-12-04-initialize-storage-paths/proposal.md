@@ -6,7 +6,7 @@
 
 ## Why
 
-桌面宿主需要在接管系统桌面前确认数据与日志有可写的存放位置。此案交付 [M1 1.2](../m1-desktop-host-foundation/tasks.md)。
+桌面宿主需要在接管系统桌面前确认数据与日志有可写的存放位置。此案交付 [M1 1.2](../2026-12-04-m1-desktop-host-foundation/tasks.md)。
 
 ## What Changes
 

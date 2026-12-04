@@ -6,7 +6,7 @@
 
 ## Why
 
-只有在可原样归还原生桌面时，DeskKit 才能接管图标。此案对应 [M1 1.8](../../m1-desktop-host-foundation/tasks.md)。
+只有在可原样归还原生桌面时，DeskKit 才能接管图标。此案对应 [M1 1.8](../2026-12-04-m1-desktop-host-foundation/tasks.md)。
 
 ## What Changes
 

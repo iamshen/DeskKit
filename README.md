@@ -14,4 +14,4 @@ dotnet test
 dotnet publish src/DeskKit.App -c Release -r win-x64
 ~~~
 
-发布目录为 src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/。便携标记放在 DeskKit.exe 旁，约定见 portable.flag.example。规格原稿存档见 docs/specs/DeskKit-PRD-v1.md，当前任务见 openspec/changes/m1-desktop-host-foundation/tasks.md。
+发布目录为 src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/。便携标记放在 DeskKit.exe 旁，约定见 portable.flag.example。规格原稿存档见 docs/specs/DeskKit-PRD-v1.md，M1 实测结果见[桌面宿主基座验收记录](openspec/changes/archive/2026-12-04-m1-desktop-host-foundation/tasks.md)。

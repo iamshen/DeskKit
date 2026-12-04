@@ -6,7 +6,7 @@
 
 ## Why
 
-[M1 1.9](../../m1-desktop-host-foundation/tasks.md)需要从桌匣外部验证宿主窗口及桌面层级，供冒烟验证和故障诊断。
+[M1 1.9](../2026-12-04-m1-desktop-host-foundation/tasks.md)需要从桌匣外部验证宿主窗口及桌面层级，供冒烟验证和故障诊断。
 
 ## What Changes
 

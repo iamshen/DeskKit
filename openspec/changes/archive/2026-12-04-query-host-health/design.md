@@ -1,6 +1,6 @@
 ## Context
 
-沿用 [M1 父案设计](../../m1-desktop-host-foundation/design.md)及 [单实例规格](../../../specs/desktop-single-instance/spec.md)。使用原有按用户 SID 和登录会话隔离的本地管道。
+沿用 [M1 父案设计](../2026-12-04-m1-desktop-host-foundation/design.md)及 [单实例规格](../../../specs/desktop-single-instance/spec.md)。使用原有按用户 SID 和登录会话隔离的本地管道。
 
 ## Decisions
 

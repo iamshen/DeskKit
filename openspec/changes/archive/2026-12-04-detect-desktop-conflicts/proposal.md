@@ -5,7 +5,7 @@
 
 ## Why
 
-DeskKit 开始接管前应确认当前会话中的桌面工具，避免两个应用同时管理原生桌面图标。本案交付 [M1 父案 1.4](../../m1-desktop-host-foundation/tasks.md)。
+DeskKit 开始接管前应确认当前会话中的桌面工具，避免两个应用同时管理原生桌面图标。本案交付 [M1 父案 1.4](../2026-12-04-m1-desktop-host-foundation/tasks.md)。
 
 ## What Changes
 

@@ -1,6 +1,6 @@
 # DeskKit 主控交付流程
 
-1. 主控从 HANDOFF.MD、PRD、正式规格和活动提案恢复上下文。按 M1–M5 路线自主排序、审阅、实施与复验。已有 m1-desktop-host-foundation 保留为父案和历史证据入口；实施前将对应条目链接到独立子案。Stage 0 的 AOT 发布通过后进入 M1。
+1. 主控从 HANDOFF.MD、PRD、正式规格和活动提案恢复上下文。按 M1–M5 路线自主排序、审阅、实施与复验。[M1 父案](changes/archive/2026-12-04-m1-desktop-host-foundation/tasks.md)记录从 Stage 0 到桌面宿主交付的子案与实测证据；后续里程碑沿用同样的父子案关联方式。
 2. 一个可独立验收的成果建一案，案内步骤共用 tasks.md。在仓库根运行 openspec list，查相关能力避免重复。以上海日期命名 YYYY-MM-DD-动作-具体对象，运行 openspec new change <名称>；创建日期、目录名和 proposal.md 须一致。
 3. 从 main 创建 change/<名称> 分支，先完成 proposal、specs、design、tasks、delivery 五件套。主控审阅范围、依赖与预期输出后实施。tasks.md 是唯一进度清单。主控可调用子 Agent 独立复验，由主控负责最终决定与集成。
 4. 先执行 openspec validate <名称> --strict，再从真实入口验收。代码改动执行适用构建、测试、AOT 与实机冒烟。文档改动核对内容、链接；schema 变更另验模板解析。记录实际命令、环境、退出码、结果与缺口。失败项保持未勾选，修复后复验。

@@ -1,6 +1,6 @@
 ## Context
 
-沿用 PRD 的全局锁名和 [M1 父案设计](../../m1-desktop-host-foundation/design.md)的 `ACTIVATE 1` 请求。主实例的窗口和消息泵将在下游子案接入。
+沿用 PRD 的全局锁名和 [M1 父案设计](../2026-12-04-m1-desktop-host-foundation/design.md)的 `ACTIVATE 1` 请求。主实例的窗口和消息泵将在下游子案接入。
 
 ## Decisions
 

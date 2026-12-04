@@ -6,7 +6,7 @@
 
 ## Why
 
-[M1 桌面宿主父案](../../m1-desktop-host-foundation/tasks.md)的 1.3 需要在后续桌面挂载前确定主实例归属，避免多个进程争用桌面。
+[M1 桌面宿主父案](../2026-12-04-m1-desktop-host-foundation/tasks.md)的 1.3 需要在后续桌面挂载前确定主实例归属，避免多个进程争用桌面。
 
 ## What Changes
 
