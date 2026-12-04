@@ -26,4 +26,4 @@ Windows 11 x64 22631、96 DPI、.NET SDK 11.0.100，集成基线 `b07f5d2`。`do
 保留 `RegisterDragDrop` 的真实功能产物超出 20,000,000 B 目标约 1.95–2.08 MB。定位时仅省略注册调用的对照为 20,316,160 B；同阶段功能产物为 21,979,136 B，主要增加在 `combase.dll`、`twinapi.appcore.dll`、`clbcatq.dll` 与 `dataexchange.dll`。目标文件夹的 Shell 对象等到拖动进入才初始化。组合数据仍为独立预览和真实守护，完整 Explorer 接管须在独立桌面复验。
 
 - [ ] 恢复原口径的 20 MB 合计预算，保留标准 Windows OLE 注册。
-- [ ] 从实际 Explorer 或外部应用用鼠标拖入真实映射格。输入桌面当前仍不可操作；已验原生静态注册、完整 COM 调用及实际临时文件结果。
+- [x] Windows Sandbox 22H2 从实际 Explorer 用真实来宾鼠标拖入正常宿主的映射格，验证复制、移动、同名冲突及取消。见[来宾物理拖放](../2026-12-04-verify-explorer-drop-into-fence/tasks.md)。

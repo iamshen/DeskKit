@@ -16,7 +16,8 @@
 
 - 桌面空白级联使用 `DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSubCommandsKey\Shell`。隔离验证用 `RegLoadAppKeyW` 创建私有蜂巢。AOT 发布 `tests/smoke/desktop-menu` 并传入发布版 `DeskKit.exe`，可验证同路径已启用注册升级、动词管道转交和便签冷启动/重启。测试使用空布局便携副本及其本机 SQLite DLL，短暂持有正常实例锁。
 
-- 映射格在可见时注册 OLE 目标，隐藏和销毁前撤销。在拖入时才绑定当前目录的 Shell 目标；Shell 优化移动可返回效果 0。用原生 `tests/smoke/ole-file-data --drop-target` 复验临时文件、目标变更及解绑。Explorer 隐藏 SysListView32 后，空 DefView 仍能拦鼠标。仅在原生列表实际隐藏时把自有交互窗口排到空视图前，保留透明底板在后。用 `tests/smoke/browser-file-drop-sandbox.ps1` 核对真实命中、Win+D、Edge 拖放和图标恢复。
+- 映射格在可见时注册 OLE 目标，隐藏和销毁前撤销。在拖入时才绑定当前目录的 Shell 目标；Shell 优化移动可返回效果 0。用原生 `tests/smoke/ole-file-data --drop-target` 复验目标变更及解绑，用 `tests/smoke/explorer-fence-drop-sandbox.ps1` 验证来宾 Explorer 的复制、移动、冲突和取消。Explorer 隐藏 SysListView32 后，空 DefView 仍能拦鼠标。仅在原生列表实际隐藏时把自有交互窗口排到空视图前，保留透明底板在后。用 `tests/smoke/browser-file-drop-sandbox.ps1` 核对真实命中、Win+D、Edge 拖放和图标恢复。
+- Windows Sandbox 来宾关机后宿主可能残留 `WindowsSandboxClient.exe`。用本次 `WindowsSandbox.exe` 启动器 PID 匹配客户端父 PID，仅关闭本次客户端后再交接。
 
 - 格子文件菜单从 `IShellFolder.GetUIObjectOf` 获取 `IContextMenu`，保留父文件夹及 PIDL 直至命令结束。菜单跟踪期间只对子类化自有 HWND 转发 IContextMenu3/IContextMenu2 消息。 `tests/smoke/fence-context-menu.ps1 -InspectOnly` 可复验远程会话的原生菜单、扩展和取消，完整模式另需输入桌面接受选择。
 

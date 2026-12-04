@@ -5,7 +5,7 @@
 - [x] 3.3 [标准 OLE 文件拖出](../2026-12-04-drag-shell-files/tasks.md)、跨进程接收和取消。
 - [x] 3.4 [桌面级联注册](../2026-12-04-register-desktop-menu/tasks.md)与宿主动作，包括[新建便签](../2026-12-04-add-desktop-note-verb/tasks.md)。
 - [x] 3.5 正式 AOT、构建和严格规格校验。
-- [x] 3.8 [映射格入站标准 OLE](../2026-12-04-drop-files-into-mapped-fences/tasks.md)已实现，验证实际窗口注册、当前映射路径的 Shell 文件复制和移动。物理拖入与新版驻留预算见子案待验项。
+- [x] 3.8 [映射格入站标准 OLE](../2026-12-04-drop-files-into-mapped-fences/tasks.md)及[正常入口的来宾 Explorer 鼠标拖入](../2026-12-04-verify-explorer-drop-into-fence/tasks.md)。Windows Sandbox 22H2 验证映射子目录内的 Ctrl 复制、Shift 移动、原生同名冲突取消和拖动取消，源和目标按 SHA-256 核对。24H2+ 与驻留预算另行验收。
 
 ## 2. 实测
 

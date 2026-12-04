@@ -36,6 +36,10 @@ DeskKit SHALL 为可用的映射格窗口注册标准 OLE 拖放目标，并将�
 - **WHEN** 拖放取消，或拖动期间窗口失效、目标更改或卷帘收起
 - **THEN** 原目标不会接收本次放下，操作保留原文件
 
+#### Scenario: Explorer 拖入同名文件
+- **WHEN** 用户从 Explorer 拖入与映射目录现有文件同名的文件
+- **THEN** Windows Shell 处理文件冲突，用户取消后本机两端文件保持各自内容
+
 ### Requirement: 映射格拖放目标注册开销
 
 映射格 SHALL 保持标准 Windows OLE 接收及 Shell 原生传输，并能用同一可见布局比较注册后的原始工作集。
