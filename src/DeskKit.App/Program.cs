@@ -21,6 +21,14 @@ internal static class Program
                 return FenceIconCommand.RunWorker();
             if (args.Length != 0 && args[0] == "--preview-folder")
                 return FencePreview.Run(args);
+            if (args.Length != 0 && args[0] == "--preview-todos")
+            {
+                if (args.Length != 2)
+                    return 2;
+                using var todos = new TodoPanelSession(Path.GetFullPath(args[1]));
+                using var tray = new TrayIcon(0, restart: null) { OpenTodos = todos.Show };
+                return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+            }
             if (args.Length != 0 && args[0] == "--preview-fences")
             {
                 if (args.Length is not (2 or 3))
@@ -88,10 +96,12 @@ internal sealed class MountedDesktop : IDisposable
     private readonly TrayIcon tray;
     private readonly IconRecovery? recovery;
     private readonly FenceSession fences;
+    private readonly TodoPanelSession todos;
 
     public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory)
     {
         fences = new FenceSession(hwnd, dataDirectory);
+        todos = new TodoPanelSession(dataDirectory);
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
@@ -99,6 +109,7 @@ internal sealed class MountedDesktop : IDisposable
             {
                 tray.Organize = fences.Organize;
                 tray.ToggleFences = fences.ToggleVisibility;
+                tray.OpenTodos = todos.Show;
                 if (fences.HasWindows)
                 {
                     if (fences.DoubleClickEnabled)
@@ -127,8 +138,12 @@ internal sealed class MountedDesktop : IDisposable
         }
         finally
         {
-            try { tray.Dispose(); }
-            finally { recovery?.Dispose(); }
+            try { todos.Dispose(); }
+            finally
+            {
+                try { tray.Dispose(); }
+                finally { recovery?.Dispose(); }
+            }
         }
     }
 }

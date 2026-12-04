@@ -17,7 +17,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-todos-") as directory:
         return subprocess.check_output([exe, "--todo", directory, *args], encoding="utf-8").strip()
 
     identifier = run("add", "工作", "核对清单")
-    assert json.loads(run("list", "工作"))[0]["Content"] == "核对清单"
+    assert json.loads(run("list", "工作")) == [
+        {"Id": identifier, "ListName": "工作", "Content": "核对清单", "Completed": False}
+    ]
     for action, expected in [("done", True), ("done", True), ("open", False)]:
         run(action, identifier)
         assert json.loads(run("list", "工作"))[0]["Completed"] == expected

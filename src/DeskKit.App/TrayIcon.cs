@@ -10,6 +10,7 @@ internal sealed unsafe class TrayIcon : IDisposable
     private const uint Callback = 0x8001;
     private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5, OrganizeCommand = 6;
     private const uint MenuSeparator = 0x0800;
+    private const uint TodoCommand = 7;
     private static TrayIcon? current;
     private readonly nint module = GetModuleHandleW(null);
     private readonly nint host;
@@ -21,6 +22,7 @@ internal sealed unsafe class TrayIcon : IDisposable
     private IconData icon;
     public Action<nint>? Organize { private get; set; }
     public Action? ToggleFences { private get; set; }
+    public Action<nint>? OpenTodos { private get; set; }
     private DesktopClickInput? desktopClicks;
 
     public void SetDesktopDoubleClick(Action? toggle)
@@ -112,6 +114,8 @@ internal sealed unsafe class TrayIcon : IDisposable
                 AppendMenuW(menu, 0, MapFolderCommand, "映射文件夹");
             if (ToggleFences is not null)
                 AppendMenuW(menu, 0, ToggleFencesCommand, "显示或隐藏格子");
+            if (OpenTodos is not null)
+                AppendMenuW(menu, 0, TodoCommand, "待办");
             if (newFence is not null || mapFolder is not null)
                 AppendMenuW(menu, MenuSeparator, 0, null);
             if (restart is not null)
@@ -130,6 +134,9 @@ internal sealed unsafe class TrayIcon : IDisposable
     {
         switch (command)
         {
+            case TodoCommand:
+                OpenTodos?.Invoke(window);
+                break;
             case OrganizeCommand:
                 Organize?.Invoke(window);
                 break;

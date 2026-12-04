@@ -1,8 +1,13 @@
+using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 
 namespace DeskKit.Widgets;
 
-public sealed record TodoItem(string Id, string ListName, string Content, bool Completed);
+public sealed record TodoItem(string Id, string ListName, string Content, bool Completed)
+{
+    [JsonIgnore]
+    public int Priority { get; init; } = 1;
+}
 
 public sealed class TodoStore(string dataDirectory)
 {
@@ -47,14 +52,14 @@ public sealed class TodoStore(string dataDirectory)
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id,list_name,content,is_completed FROM todos WHERE list_name=$list
-            ORDER BY is_completed,priority DESC,created_at,rowid;
+            SELECT id,list_name,content,coalesce(is_completed,0),coalesce(priority,1) FROM todos WHERE list_name=$list
+            ORDER BY coalesce(is_completed,0),coalesce(priority,1) DESC,created_at,rowid;
             """;
         command.Parameters.AddWithValue("$list", list);
         using var rows = command.ExecuteReader();
         List<TodoItem> result = [];
         while (rows.Read())
-            result.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2), rows.GetBoolean(3)));
+            result.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2), rows.GetBoolean(3)) { Priority = rows.GetInt32(4) });
         return result;
     }
 }

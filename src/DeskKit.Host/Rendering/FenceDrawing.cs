@@ -126,13 +126,14 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         target->FillRectangle(&bounds, (ID2D1Brush*)brush);
     }
 
-    internal void Prepare(nint dc, int width, int height, uint dpi)
+    internal void Prepare(nint dc, int width, int height, uint dpi, bool preferHardware = true)
     {
         if (target == null)
         {
             D2D1_RENDER_TARGET_PROPERTIES props = new()
             {
-                type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_HARDWARE,
+                type = preferHardware ? D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_HARDWARE :
+                    D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_SOFTWARE,
                 pixelFormat = PixelFormat(),
                 dpiX = dpi,
                 dpiY = dpi
@@ -141,9 +142,9 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             try
             {
                 factory->CreateDCRenderTarget(&props, &drawingTarget);
-                HardwareTarget = true;
+                HardwareTarget = preferHardware;
             }
-            catch (COMException)
+            catch (COMException) when (preferHardware)
             {
                 props.type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_DEFAULT;
                 factory->CreateDCRenderTarget(&props, &drawingTarget);
@@ -335,7 +336,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         finally { content->Release(); }
     }
 
-    private void Text(string text, IDWriteTextFormat* format, float x, float y, float width, float height, D2D1_COLOR_F color, bool shadow)
+    private void Text(string text, IDWriteTextFormat* format, float x, float y, float width, float height, D2D1_COLOR_F color, bool shadow, bool completed = false)
     {
         if (width <= 0 || height <= 0 || text.Length == 0)
             return;
@@ -361,6 +362,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                     start = end;
                 }
             }
+            if (completed)
+                content->SetStrikethrough(true, new DWRITE_TEXT_RANGE { length = (uint)text.Length });
             if (shadow)
             {
                 SetColor(color.r > .5f ? FenceTokens.Color(0, .27f) : FenceTokens.Color(0xFFFFFF, .33f));
