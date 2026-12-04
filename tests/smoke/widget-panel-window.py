@@ -1,0 +1,151 @@
+"""Exercise a native widget window's desktop placement in a portable normal host."""
+import ctypes as c
+from ctypes import wintypes as w
+from pathlib import Path
+import json
+import shutil
+import subprocess
+import tempfile
+import time
+
+from calendar_window import api, child, is_window, owned, publish, root, send
+from portable_fixture import prepare_empty_layout
+
+source = root / "DeskKit.App" / publish
+get_ancestor = api("GetAncestor", w.HWND, w.HWND, w.UINT)
+get_style = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)
+find = api("FindWindowExW", w.HWND, w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR)
+get_window = api("GetWindow", w.HWND, w.HWND, w.UINT)
+get_menu = api("GetSystemMenu", w.HMENU, w.HWND, w.BOOL)
+get_check = api("GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
+get_rect = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
+visible = api("IsWindowVisible", w.BOOL, w.HWND)
+dpi_context = api("GetWindowDpiAwarenessContext", w.HANDLE, w.HWND)
+equal_dpi_context = api("AreDpiAwarenessContextsEqual", w.BOOL, w.HANDLE, w.HANDLE)
+assert api("SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4)
+
+class MonitorInfo(c.Structure):
+    _fields_ = [("size", w.DWORD), ("monitor", w.RECT), ("work", w.RECT), ("flags", w.DWORD)]
+
+monitor_from_window = api("MonitorFromWindow", w.HANDLE, w.HWND, w.DWORD)
+monitor_info = api("GetMonitorInfoW", w.BOOL, w.HANDLE, c.POINTER(MonitorInfo))
+
+def wait(check):
+    until = time.monotonic() + 4
+    while time.monotonic() < until:
+        if value := check():
+            return value
+        time.sleep(.025)
+    raise AssertionError("Expected native widget state was not observed")
+
+def check(hwnd, command):
+    return get_check(get_menu(hwnd, False), command, 0) == 8
+
+def assert_layer(hwnd, desktop, topmost):
+    assert (get_ancestor(hwnd, 1) == desktop) != topmost
+    assert bool(get_style(hwnd, -16) & 0x40000000) != topmost
+    assert bool(get_style(hwnd, -20) & 8) == topmost
+    assert get_style(hwnd, -20) & 0x80 and equal_dpi_context(dpi_context(hwnd), -4)
+    assert check(hwnd, 0x1140) == topmost
+    if not topmost:
+        icons = find(desktop, None, "SHELLDLL_DefView", None)
+        assert icons
+        sibling = get_window(hwnd, 3)
+        while sibling and sibling != icons:
+            sibling = get_window(sibling, 3)
+        assert sibling == icons
+
+def frame(hwnd):
+    result = w.RECT()
+    assert get_rect(hwnd, c.byref(result))
+    return result.left, result.top, result.right, result.bottom
+
+def open_picker(proc, panel):
+    assert post(panel, 0x112, 0x1150, 0)
+    dialog = owned(proc, "#32770", "固定待办显示器")
+    return dialog, child(dialog, 341)
+
+def select_primary(listing):
+    for i in range(send(listing, 0x18B, 0, 0)):
+        value = c.create_unicode_buffer(256)
+        send(listing, 0x189, i, c.addressof(value))
+        if value.value.startswith("主显示器"):
+            send(listing, 0x186, i, 0)
+            return
+    raise AssertionError("No primary display choice")
+
+def read_settings(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+with tempfile.TemporaryDirectory(prefix="DeskKit-todo-placement-") as temporary:
+    target = Path(temporary)
+    prepare_empty_layout(target)
+    (target / "portable.flag").touch()
+    for name in ("DeskKit.exe", "DeskKit.Guard.exe", "e_sqlite3.dll"):
+        shutil.copy2(source / name, target / name)
+    settings = target / "data" / "settings.json"
+    settings.write_text('{"widgets":{"future":"keep"}}', encoding="utf-8")
+    for phase in range(3):
+        proc = subprocess.Popen([target / "DeskKit.exe"], cwd=target)
+        try:
+            tray = owned(proc, "DeskKit.Tray")
+            host = owned(proc, "DeskKit.DesktopHost", "DeskKit", descendants=True)
+            desktop = get_ancestor(host, 1)
+            send(tray, 0x111, 7, 0)
+            panel = owned(proc, "#32770", "待办", descendants=True)
+            assert visible(panel)
+            control = child(panel, 102)
+            listing = child(panel, 104)
+            assert control and listing
+            assert_layer(panel, desktop, topmost=phase != 0)
+            if phase == 0:
+                topic = c.create_unicode_buffer("层级切换后仍可编辑")
+                send(control, 0xC, 0, c.addressof(topic))
+                send(control, 0x102, 13, 0)
+                assert send(listing, 0x18B, 0, 0) == 1
+                picker, displays = open_picker(proc, panel)
+                select_primary(displays)
+                assert post(child(picker, 2), 0xF5, 0, 0)
+                wait(lambda: not visible(picker))
+                assert not check(panel, 0x1150)
+                start = frame(panel)
+                for topmost in (True, False, True):
+                    send(panel, 0x112, 0x1140, 0)
+                    assert_layer(panel, desktop, topmost)
+                    assert child(panel, 102) == control and child(panel, 104) == listing and frame(panel) == start
+                picker, displays = open_picker(proc, panel)
+                select_primary(displays)
+                assert post(child(picker, 1), 0xF5, 0, 0)
+                wait(lambda: check(panel, 0x1150))
+            elif phase == 1:
+                assert check(panel, 0x1150) and send(listing, 0x18B, 0, 0) == 1
+            else:
+                assert check(panel, 0x1150)
+                dimensions = MonitorInfo(size=c.sizeof(MonitorInfo))
+                assert monitor_info(monitor_from_window(panel, 0), c.byref(dimensions)) and dimensions.flags & 1
+                send(tray, 0x007E, 0, 0)
+                assert frame(panel)[2:] == (dimensions.work.right, dimensions.work.bottom)
+                picker, displays = open_picker(proc, panel)
+                send(displays, 0x186, 0, 0)
+                assert post(child(picker, 1), 0xF5, 0, 0)
+                wait(lambda: not check(panel, 0x1150))
+
+            send(panel, 0x10, 0, 0)
+            wait(lambda: not is_window(panel))
+            send(tray, 0x111, 2, 0)
+            assert proc.wait(timeout=5) == 0
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+        document = read_settings(settings)
+        assert document["widgets"]["future"] == "keep"
+        saved = document["widgets"]["todo_window"]
+        assert saved["topmost"] and saved["display"].startswith("monitor:") == (phase < 2)
+        if phase == 1:
+            saved.update(display="monitor:DeskKit.disconnected.test", x=65535, y=65535)
+            settings.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+
+print("PASS: desktop child, topmost, normal todo actions, monitor choice, disconnect fallback and restart")

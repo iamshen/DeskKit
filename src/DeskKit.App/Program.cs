@@ -210,7 +210,7 @@ internal sealed class MountedDesktop : IDisposable
     public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory, DesktopMenuMailbox menu)
     {
         fences = new FenceSession(hwnd, dataDirectory);
-        todos = new TodoPanelSession(dataDirectory);
+        todos = new TodoPanelSession(dataDirectory, desktopHosted: true);
         calendar = new CalendarPanel(dataDirectory);
         notes = new NoteSession(dataDirectory, desktopHosted: true);
         widgetMonitor = new WidgetSyncMonitor(dataDirectory);
@@ -230,7 +230,11 @@ internal sealed class MountedDesktop : IDisposable
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
                 tray.NewNote = notes.Create;
-                tray.DisplayChanged = notes.RefreshPinnedMonitors;
+                tray.DisplayChanged = () =>
+                {
+                    notes.RefreshPinnedMonitors();
+                    todos.RefreshPosition();
+                };
                 tray.OpenNoteBin = notes.ShowBin;
                 tray.AttachDesktopMenu(menu);
                 if (fences.HasWindows)

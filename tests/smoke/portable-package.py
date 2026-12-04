@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit 便携冒烟 ") as directory:
         assert "便携验证" in [task["Content"] for task in json.loads(todo("list", "default"))]
         assert (target / "data" / "deskkit.db").is_file()
         send(tray, 0x111, 7, 0)
-        owned(proc, "#32770", "待办")
+        owned(proc, "#32770", "待办", descendants=True)
         send(tray, 0x111, 2, 0)
         assert proc.wait(timeout=5) == 0
     finally:

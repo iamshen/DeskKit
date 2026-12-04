@@ -8,7 +8,7 @@ using Microsoft.Data.Sqlite;
 
 namespace DeskKit.App;
 
-internal sealed class TodoPanelSession(string dataDirectory) : IDisposable
+internal sealed class TodoPanelSession(string dataDirectory, bool desktopHosted = false) : IDisposable
 {
     private TodoPanel? panel;
 
@@ -18,7 +18,7 @@ internal sealed class TodoPanelSession(string dataDirectory) : IDisposable
     {
         try
         {
-            panel ??= new TodoPanel(owner, new TodoStore(dataDirectory), TodoDisplay.Read(dataDirectory), () => panel = null);
+            panel ??= new TodoPanel(dataDirectory, desktopHosted, new TodoStore(dataDirectory), TodoDisplay.Read(dataDirectory), () => panel = null);
             panel.Show(selectedId);
         }
         catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
@@ -28,6 +28,8 @@ internal sealed class TodoPanelSession(string dataDirectory) : IDisposable
     }
 
     public void Dispose() => panel?.Dispose();
+
+    public void RefreshPosition() => panel?.RefreshPosition();
 
     public void ApplyDisplay(TodoDisplay display) => panel?.ApplyDisplay(display);
 }
@@ -46,6 +48,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private readonly TodoStore store;
     private readonly Action closed;
     private readonly TodoRowRenderer renderer = new();
+    private WidgetPanelWindow? placement;
     private GCHandle self;
     private nint window, input, list, filter, move, edit, completedGroup;
     private IReadOnlyList<TodoItem> items = [];
@@ -53,7 +56,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private TodoDisplay display;
     private bool completedExpanded, showCompletedGroup;
 
-    public TodoPanel(nint owner, TodoStore store, TodoDisplay display, Action closed)
+    public TodoPanel(string directory, bool desktopHosted, TodoStore store, TodoDisplay display, Action closed)
     {
         this.store = store;
         this.display = display;
@@ -62,7 +65,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         try
         {
             fixed (byte* template = BuildDialogTemplate())
-                window = CreateDialogIndirectParamW(GetModuleHandleW(null), template, owner, &DialogProc, GCHandle.ToIntPtr(self));
+                window = CreateDialogIndirectParamW(GetModuleHandleW(null), template, 0, &DialogProc, GCHandle.ToIntPtr(self));
             if (window == 0)
                 throw new Win32Exception();
             input = GetDlgItem(window, InputId);
@@ -81,6 +84,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             Layout();
             LoadFilters();
             Reload();
+            placement = new(window, directory, "todo_window", "待办", desktopHosted);
+            placement.Initialize();
         }
         catch
         {
@@ -98,9 +103,12 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             Reload(selectedId, revealSelected: true);
         }
         ShowWindow(window, 5);
+        placement?.AfterShow();
         SetForegroundWindow(window);
         SetFocus(selectedId is null ? input : list);
     }
+
+    public void RefreshPosition() => placement?.DisplayChanged();
 
     public void ApplyDisplay(TodoDisplay value)
     {
@@ -114,6 +122,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     {
         if (!self.IsAllocated)
             return;
+        placement?.Dispose();
         nint hwnd = window;
         window = 0;
         if (hwnd != 0)
@@ -382,6 +391,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         nint state = GetWindowLongPtrW(hwnd, userOffset);
         if (state == 0 || GCHandle.FromIntPtr(state).Target is not TodoPanel { window: not 0 } panel)
             return 0;
+        if (panel.placement?.Handle(message, wParam, lParam) == true)
+            return 1;
         switch (message)
         {
             case WmClose:
@@ -403,6 +414,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private static nint ControlProc(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint reference)
     {
         var panel = (TodoPanel)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (message == 0x104 && panel.placement?.Handle(message, wParam, lParam) == true)
+            return 0;
         bool isList = hwnd == panel.list;
         if (message == WmKeyDown && wParam == 9)
         {

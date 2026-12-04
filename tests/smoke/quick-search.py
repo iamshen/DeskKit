@@ -526,7 +526,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         selected = rows(listing)[1].split(" · ", 1)[1]
         assert search_source() == before, "Searching changed the source database"
         key(edit, 13)
-        todo = wait_for(lambda: owned(process.pid, "#32770", "待办"), "Enter did not open the todo panel")
+        todo = wait_for(lambda: next(iter(process_windows(process.pid, "#32770", "待办")), None), "Enter did not open the todo panel")
         assert not alive(panel)
         def selected_todo():
             todos = get_item(todo, 104)
