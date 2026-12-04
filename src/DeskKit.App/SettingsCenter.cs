@@ -3,16 +3,19 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Settings;
 using DeskKit.Shell.Desktop;
+using DeskKit.Widgets;
 using Microsoft.Win32;
 
 namespace DeskKit.App;
 
 internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray)
 {
+    private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
     private static nint active;
     private CalendarDisplay initial;
     private bool loginEnabled;
     private string[] roots = [];
+    private string? syncFolder;
     private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("无法获取程序路径。");
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null)
@@ -22,25 +25,30 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
         {
             var center = new SettingsCenter(directory, apply, tray) { initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
-                roots = tray is null ? [] : FileSearchRoots.Read(directory) };
-            using var template = new NativeDialogTemplate("设置中心", 204, (short)(tray is null ? 142 : 237), (ushort)(tray is null ? 7 : 11));
+                roots = tray is null ? [] : FileSearchRoots.Read(directory), syncFolder = WidgetSyncFolder.Read(directory) };
+            using var template = new NativeDialogTemplate("设置中心", 254, (short)(tray is null ? 197 : 290), (ushort)(tray is null ? 12 : 16));
             const uint child = 0x50000000, tab = 0x10000;
             template.Item(8, 8, 185, 12, 103, 0x82, "常规设置", child);
             template.Item(8, 25, 185, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
             template.Item(8, 47, 185, 12, 100, 0x82, "轻办公组件", child);
             template.Item(8, 65, 185, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
             template.Item(8, 84, 185, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
+            template.Item(8, 105, 230, 12, 200, 0x82, "轻办公同步目录", child);
+            template.Item(8, 120, 178, 15, SyncFolderId, 0x81, "", child | tab | 0x80, 0x200);
+            template.Item(192, 119, 54, 17, PickFolderId, 0x80, "选择目录…", child | tab);
+            template.Item(8, 141, 54, 17, SynchronizeId, 0x80, "立即同步", child | tab);
+            template.Item(69, 140, 177, 32, SyncStatusId, 0x82, "", child);
             if (tray is not null)
             {
-                template.Item(8, 108, 185, 12, 105, 0x82, "快捷搜索组合键", child);
-                template.Item(8, 122, 185, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
-                template.Item(8, 145, 185, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
-                template.Item(8, 159, 185, 46, 108, 0x81, string.Join(Environment.NewLine, center.roots),
+                template.Item(8, 174, 230, 12, 105, 0x82, "快捷搜索组合键", child);
+                template.Item(8, 188, 238, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
+                template.Item(8, 210, 230, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
+                template.Item(8, 224, 238, 37, 108, 0x81, string.Join(Environment.NewLine, center.roots),
                     child | tab | 0x002010c4, 0x200);
             }
-            short buttonsY = (short)(tray is null ? 116 : 213);
-            template.Item(94, buttonsY, 49, 18, 1, 0x80, "保存", child | tab | 1);
-            template.Item(147, buttonsY, 49, 18, 2, 0x80, "取消", child | tab);
+            short buttonsY = (short)(tray is null ? 172 : 266);
+            template.Item(144, buttonsY, 49, 18, 1, 0x80, "保存", child | tab | 1);
+            template.Item(197, buttonsY, 49, 18, 2, 0x80, "取消", child | tab);
             var state = GCHandle.Alloc(center);
             try
             {
@@ -50,13 +58,13 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             }
             finally { active = 0; state.Free(); }
         }
-        catch (Exception error) when (error is InvalidDataException or System.Security.SecurityException || TodoPanel.IsOperationError(error))
+        catch (Exception error) when (IsSettingsError(error))
         {
             MessageBoxW(owner, error.Message, "设置中心", 0x10);
         }
     }
 
-    private void Save(nint hwnd, CalendarDisplay value, bool startAtLogin)
+    private void Save(nint hwnd, CalendarDisplay value, bool startAtLogin, string? folder)
     {
         if (tray is not null)
         {
@@ -75,6 +83,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
                 roots = nextRoots;
             }
         }
+        SaveFolder(folder);
         if (value != initial)
         {
             value.Save(directory);
@@ -88,6 +97,49 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
         }
     }
 
+    private void SaveFolder(string? folder)
+    {
+        if (folder != syncFolder)
+        {
+            if (folder is not null)
+                folder = WidgetSync.NormalizeDirectory(folder);
+            WidgetSyncFolder.Save(directory, folder);
+            syncFolder = folder;
+        }
+    }
+
+    private void Synchronize(nint hwnd, string? folder)
+    {
+        if (folder is null)
+        {
+            SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), "请先选择同步目录。");
+            return;
+        }
+        SaveFolder(folder);
+        string status = new WidgetSync(directory).Synchronize(folder) switch
+        {
+            WidgetSyncResult.Published => "已发布本机快照。",
+            WidgetSyncResult.Current => "本机和同步目录已一致。",
+            WidgetSyncResult.RestartToImport => "已找到新快照。下次启动桌匣时导入。",
+            WidgetSyncResult.Conflict => "有冲突。两端数据和快照均已保留。",
+            _ => "暂无可同步的轻办公数据。"
+        };
+        SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), status);
+    }
+
+    private static string? ReadFolder(nint hwnd, bool verify)
+    {
+        nint field = GetDlgItem(hwnd, SyncFolderId);
+        var buffer = new char[GetWindowTextLengthW(field) + 1];
+        string path;
+        fixed (char* text = buffer)
+            path = new string(text, 0, GetWindowTextW(field, text, buffer.Length)).Trim();
+        return path.Length == 0 ? null : verify ? WidgetSync.NormalizeDirectory(path) : path;
+    }
+
+    internal static bool IsSettingsError(Exception error) => error is InvalidDataException or ArgumentException or
+        System.Security.SecurityException or System.Text.Json.JsonException || TodoPanel.IsOperationError(error);
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint Proc(nint hwnd, uint message, nuint wp, nint lp)
     {
@@ -100,6 +152,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             CheckDlgButton(hwnd, 104, center.loginEnabled ? 1u : 0u);
             CheckDlgButton(hwnd, 101, center.initial.Lunar ? 1u : 0u);
             CheckDlgButton(hwnd, 102, center.initial.Holidays ? 1u : 0u);
+            SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), center.syncFolder ?? "");
             return 1;
         }
         if (message == 0x10 || (message == 0x111 && wp == 2))
@@ -107,14 +160,29 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             EndDialog(hwnd, 0);
             return 1;
         }
-        if (message != 0x111 || wp != 1) return 0;
+        if (message != 0x111 || wp is not (1 or PickFolderId or SynchronizeId)) return 0;
         try
         {
             var center = (SettingsCenter)GCHandle.FromIntPtr(GetWindowLongPtrW(hwnd, offset)).Target!;
-            center.Save(hwnd, new(IsDlgButtonChecked(hwnd, 101) == 1, IsDlgButtonChecked(hwnd, 102) == 1), IsDlgButtonChecked(hwnd, 104) == 1);
-            EndDialog(hwnd, 1);
+            switch (wp)
+            {
+                case PickFolderId:
+                    string? initial = ReadFolder(hwnd, verify: false);
+                    string? path = FolderPicker.Pick(hwnd, Directory.Exists(initial) ? initial : null, "选择轻办公同步目录");
+                    if (path is not null)
+                        SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), path);
+                    break;
+                case SynchronizeId:
+                    center.Synchronize(hwnd, ReadFolder(hwnd, verify: true));
+                    break;
+                case 1:
+                    center.Save(hwnd, new(IsDlgButtonChecked(hwnd, 101) == 1, IsDlgButtonChecked(hwnd, 102) == 1),
+                        IsDlgButtonChecked(hwnd, 104) == 1, ReadFolder(hwnd, verify: false));
+                    EndDialog(hwnd, 1);
+                    break;
+            }
         }
-        catch (Exception error) when (error is InvalidDataException or System.Security.SecurityException || TodoPanel.IsOperationError(error))
+        catch (Exception error) when (IsSettingsError(error))
         {
             MessageBoxW(hwnd, error.Message, "无法保存设置", 0x10);
         }
@@ -132,6 +200,8 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
     [DllImport("user32")] private static extern bool CheckDlgButton(nint hwnd, int id, uint state);
     [DllImport("user32")] private static extern uint IsDlgButtonChecked(nint hwnd, int id);
     [DllImport("user32")] private static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32", ExactSpelling = true)] private static extern int GetWindowTextW(nint hwnd, char* buffer, int count);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool SetWindowTextW(nint hwnd, string text);
     [DllImport("user32", ExactSpelling = true)] private static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
     [DllImport("user32", ExactSpelling = true)] private static extern nint GetWindowLongPtrW(nint hwnd, int index);
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]

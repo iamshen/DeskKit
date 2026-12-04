@@ -24,7 +24,7 @@ public static unsafe partial class FolderPicker
     private const int GetResultSlot = 20;
     private const int GetDisplayNameSlot = 5;
 
-    public static string? Pick(nint owner, string? initialDirectory = null)
+    public static string? Pick(nint owner, string? initialDirectory = null, string title = "映射文件夹")
     {
         Check(CoInitializeEx(0, ApartmentThreadedWithoutDde), "初始化 Windows 选择器");
         try
@@ -35,7 +35,7 @@ public static unsafe partial class FolderPicker
             Check(CoCreateInstance(&type, 0, InProcessServer, &contract, &dialog), "创建 Windows 选择器");
             try
             {
-                return Show(dialog, owner, initialDirectory);
+                return Show(dialog, owner, initialDirectory, title);
             }
             finally
             {
@@ -48,15 +48,15 @@ public static unsafe partial class FolderPicker
         }
     }
 
-    private static string? Show(nint dialog, nint owner, string? initialDirectory)
+    private static string? Show(nint dialog, nint owner, string? initialDirectory, string title)
     {
         var table = *(nint**)dialog;
         uint options;
         Check(((delegate* unmanaged[Stdcall]<nint, uint*, int>)table[GetOptionsSlot])(dialog, &options), "读取选择器选项");
         Check(((delegate* unmanaged[Stdcall]<nint, uint, int>)table[SetOptionsSlot])(dialog, options | PickFileSystemFolder), "设置选择器选项");
-        fixed (char* title = "映射文件夹")
+        fixed (char* caption = title)
         {
-            Check(((delegate* unmanaged[Stdcall]<nint, char*, int>)table[SetTitleSlot])(dialog, title), "设置选择器标题");
+            Check(((delegate* unmanaged[Stdcall]<nint, char*, int>)table[SetTitleSlot])(dialog, caption), "设置选择器标题");
         }
         if (initialDirectory is not null)
         {

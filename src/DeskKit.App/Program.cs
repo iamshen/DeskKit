@@ -2,7 +2,9 @@ using System.ComponentModel;
 using DeskKit.Host.Desktop;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Storage;
+using DeskKit.Core.Settings;
 using DeskKit.Shell.ContextMenu;
+using DeskKit.Widgets;
 
 namespace DeskKit.App;
 
@@ -24,6 +26,13 @@ internal static class Program
                 return FenceIconCommand.RunWorker();
             if (args.Length != 0 && args[0] == "--preview-folder")
                 return FencePreview.Run(args);
+            if (args is ["--preview-widget-sync", var syncDirectory])
+            {
+                string directory = Path.GetFullPath(syncDirectory);
+                ApplyWidgetImport(directory);
+                SettingsCenter.Show(0, directory, _ => { });
+                return 0;
+            }
             if (args is ["--preview-todo-reminders", var todoReminderDirectory])
             {
                 using var tray = new TrayIcon(0, restart: null);
@@ -100,6 +109,7 @@ internal static class Program
 
             var paths = PathResolver.Initialize();
             IconRecovery.RepairPending(paths.CacheDirectory);
+            ApplyWidgetImport(paths.DataDirectory);
 
             while (true)
             {
@@ -143,6 +153,18 @@ internal static class Program
         {
             StartupDialog.ShowError(exception.Message);
             return 1;
+        }
+    }
+
+    private static void ApplyWidgetImport(string directory)
+    {
+        var sync = new WidgetSync(directory);
+        if (!sync.HasPending)
+            return;
+        try { sync.ApplyPending(WidgetSyncFolder.Read(directory)); }
+        catch (Exception error) when (SettingsCenter.IsSettingsError(error))
+        {
+            StartupDialog.ShowWidgetSyncError(error.Message);
         }
     }
 }
@@ -231,6 +253,7 @@ internal static partial class StartupDialog
 {
     public static void ShowError(string message) => MessageBox(0, message, "DeskKit 无法启动", 0x10);
     public static void ShowDesktopMenuError(nint owner, string message) => MessageBox(owner, message, "桌面右键菜单", 0x10);
+    public static void ShowWidgetSyncError(string message) => MessageBox(0, message, "轻办公同步", 0x30);
     public static void ShowSearchError(nint owner, string message) => MessageBox(owner, message, "快捷搜索", 0x10);
 
     public static void ShowConflicts(string[] products)
