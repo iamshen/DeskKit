@@ -25,7 +25,7 @@ internal sealed class NativeDialogTemplate : IDisposable
             writer.Write((ushort)character);
         writer.Write((ushort)0);
     }
-    internal void Item(short x, short y, short width, short height, ushort id, ushort kind, string title, uint style, uint extended = 0)
+    internal void Item(short x, short y, short width, short height, ushort id, ushort kind, string title, uint style, uint extended = 0, string? className = null)
     {
         while ((stream.Position & 3) != 0)
             writer.Write((byte)0);
@@ -36,8 +36,12 @@ internal sealed class NativeDialogTemplate : IDisposable
         writer.Write(width);
         writer.Write(height);
         writer.Write(id);
-        writer.Write(ushort.MaxValue);
-        writer.Write(kind);
+        if (className is null)
+        {
+            writer.Write(ushort.MaxValue);
+            writer.Write(kind);
+        }
+        else Text(className);
         Text(title);
         writer.Write((ushort)0);
     }

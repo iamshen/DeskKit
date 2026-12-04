@@ -60,6 +60,25 @@ with tempfile.TemporaryDirectory() as tmp:
         if palette is not None:
             send(child(dialog, 245), 0x14e, palette, 0)
         rules.close(proc, dialog, button)
+    def slider(proc, tray):
+        assert rules.post(tray, 0x111, 12, 0)
+        dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(rules.SETTINGS))
+        select_page(dialog, APPEARANCE)
+        bar, field = child(dialog, 246), child(dialog, 241)
+        assert bar and send(bar, 0x401, 0, 0) == 0 and send(bar, 0x402, 0, 0) == 100
+        assert send(bar, 0x400, 0, 0) == 100
+        precise = c.create_unicode_buffer("37.4")
+        send(field, 0xc, 0, c.addressof(precise))
+        assert send(bar, 0x400, 0, 0) == 37
+        send(bar, 0x100, 0x27, 0)  # right arrow
+        send(bar, 0x101, 0x27, 0)
+        result = c.create_unicode_buffer(10)
+        send(field, 0xd, 10, c.addressof(result))
+        assert result.value == "38", result.value
+        rules.close(proc, dialog, 1)
+        assert json.loads(layout.read_text(encoding="utf8"))["theme"]["global_opacity"] == .38
+        change(proc, tray, "100", 1)
+    rules.run(profile, desktop, slider)
     def handles(proc):
         return [rules.wait_for(lambda i=i: rules.windows(proc.pid).get(("DeskKit.DesktopFence", "↗ " + str(i)))) for i in (0, 1)]
     def edit(proc, tray):

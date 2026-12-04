@@ -13,8 +13,9 @@ internal sealed partial class SettingsCenter
 
     private NativeDialogTemplate BuildPages()
     {
+        InitializeSliderClass();
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 38 : canRebuild ? 45 : 43));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 39 : canRebuild ? 46 : 44));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -31,6 +32,7 @@ internal sealed partial class SettingsCenter
         template.Item(186, 52, 125, 85, IconSizeId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 77, 218, 12, 240, 0x82, "全局不透明度（0–100%，留空使用主题默认值）", child);
         template.Item(122, 93, 65, 15, 241, 0x81, "", child | tab | 0x80, 0x200);
+        template.Item(190, 91, 150, 19, SliderId, 0, "全局不透明度", child | tab | 0x10, className: "msctls_trackbar32");
         template.Item(122, 119, 62, 14, 244, 0x82, "默认格子配色", child);
         template.Item(186, 116, 125, 100, PaletteId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
@@ -107,7 +109,7 @@ internal sealed partial class SettingsCenter
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
         0 => [104, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId],
-        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, 244, PaletteId],
+        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
@@ -191,6 +193,7 @@ internal sealed partial class SettingsCenter
                 SendMessageW(presets, 0x14e, (nuint)originalPalette, 0);
                 originalOpacityText = theme.Opacity is double alpha ? (alpha * 100).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "";
                 SetWindowTextW(GetDlgItem(hwnd, 241), originalOpacityText);
+                SyncOpacitySlider(hwnd);
             }
         }
         catch (Exception error) when (IsSettingsError(error))

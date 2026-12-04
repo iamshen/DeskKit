@@ -186,13 +186,22 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         }
         bool rebuildTick = message == 0x113 && wp == RebuildTimer;
         bool ruleDrag = dragListMessage != 0 && message == dragListMessage && wp == RuleListId;
-        if (!rebuildTick && !ruleDrag && message != 0x111) return 0;
+        bool sliderMoved = message == 0x114 && lp != 0 && lp == GetDlgItem(hwnd, SliderId);
+        if (!rebuildTick && !ruleDrag && !sliderMoved && message != 0x111) return 0;
         nint state = GetWindowLongPtrW(hwnd, offset);
         if (state == 0)
             return 0;
         try
         {
             var center = (SettingsCenter)GCHandle.FromIntPtr(state).Target!;
+            if (sliderMoved)
+            {
+                int position = (int)SendMessageW(lp, 0x400, 0, 0); // TBM_GETPOS
+                SetWindowTextW(GetDlgItem(hwnd, 241), position.ToString());
+                return 1;
+            }
+            if (wp is (0x300u << 16 | 241u) or (1u << 16 | ThemeModeId) or (1u << 16 | PaletteId))
+                center.SyncOpacitySlider(hwnd);
             if (ruleDrag)
                 return center.HandleRuleDrag(hwnd, (DragListInfo*)lp);
             if (rebuildTick)

@@ -279,9 +279,9 @@ internal sealed partial class FenceSession : IDisposable
             .Select(entry => new FenceItem(entry.Name, entry.FullPath)).ToArray();
     }
 
-    private static FenceAppearance Appearance(LayoutTheme global, FencePlacement placement)
+    internal static FenceAppearance Appearance(LayoutTheme global, FencePlacement? placement = null)
     {
-        LayoutTheme? local = placement.Theme;
+        LayoutTheme? local = placement?.Theme;
         var theme = (local?.Mode ?? global.Mode)?.ToLowerInvariant() switch
         {
             "light" => FenceTheme.Light,
@@ -298,8 +298,8 @@ internal sealed partial class FenceSession : IDisposable
             "indigo" => FencePalette.Indigo,
             _ => FencePalette.Default
         };
-        return new(theme, palette, placement.Opacity ?? local?.Opacity ?? global.Opacity,
-            placement.IconSizeOverride ?? local?.IconSize ?? global.IconSize ?? 32);
+        return new(theme, palette, placement?.Opacity ?? local?.Opacity ?? global.Opacity,
+            placement?.IconSizeOverride ?? local?.IconSize ?? global.IconSize ?? 32);
     }
 
     public void Dispose()
