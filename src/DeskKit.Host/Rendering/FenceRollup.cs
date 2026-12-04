@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace DeskKit.Host.Rendering;
 
 // System owns the region after SetWindowRgn succeeds.
-internal sealed class FenceRollup
+public sealed class FenceRollup
 {
     private const nuint DelayTimer = 0xDA01, AnimationTimer = 0xDA02;
     private const int RevealDelay = 120, AnimationDuration = 120;
@@ -20,10 +20,10 @@ internal sealed class FenceRollup
     public bool EdgeAutoHide { get; set; }
     public int CollapseDelay { get; set; }
     internal bool Enabled => AutoCollapse || EdgeAutoHide;
-    internal bool IsClipped => progress > 0;
+    public bool IsClipped => progress > 0;
     internal Side EdgeStrip => IsClipped ? side : Side.None;
 
-    internal void Enter(nint hwnd)
+    public void Enter(nint hwnd)
     {
         if (!Enabled || inside) return;
         inside = true;
@@ -37,7 +37,7 @@ internal sealed class FenceRollup
             ScheduleDelay(hwnd, RevealDelay);
     }
 
-    internal void Leave(nint hwnd)
+    public void Leave(nint hwnd)
     {
         inside = false;
         CancelDelay(hwnd);
@@ -45,7 +45,7 @@ internal sealed class FenceRollup
             ScheduleDelay(hwnd, CollapseDelay);
     }
 
-    internal bool Tick(nint hwnd, nuint timer)
+    public bool Tick(nint hwnd, nuint timer)
     {
         if (timer == DelayTimer)
         {
@@ -87,7 +87,7 @@ internal sealed class FenceRollup
         return true;
     }
 
-    internal void Reset(nint hwnd)
+    public void Reset(nint hwnd)
     {
         CancelDelay(hwnd);
         KillTimer(hwnd, AnimationTimer);

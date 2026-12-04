@@ -75,6 +75,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 throw new Win32Exception();
             AddFormatMenu();
             AddFontSizeMenu();
+
+            AddRollupMenu();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
             editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
             // The accessibility proxy labels standard controls from the preceding static sibling.
@@ -110,11 +112,14 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 
     public void Show(bool activate)
     {
+        if (activate)
+            rollup.Reset(window);
         ShowWindow(window, activate ? 5 : 8);
+        ResumeEdgeHide(activate);
         if (activate)
         {
             SetForegroundWindow(window);
-            SetFocus(enlarged ? image : editor);
+            SetFocus(note.Collapsed ? colorPreset : enlarged ? image : editor);
             if (note.Opacity == 0)
                 ChangeOpacity();
         }
@@ -212,6 +217,11 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         int colorWidth = Math.Min(width, Dip(128));
         MoveWindow(label, Dip(10), Dip(6), Math.Max(1, width - colorWidth - padding), Dip(20), true);
         MoveWindow(colorPreset, bounds.Right - padding - colorWidth, Dip(3), colorWidth, Dip(26), true);
+        if (note.Collapsed)
+        {
+            RollUpToHeader();
+            return;
+        }
         MoveWindow(editor, padding, contentTop, width, editorHeight, true);
         ShowWindow(editor, enlarged ? 0 : 8);
         if (imageHeight > 0)
@@ -232,7 +242,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private void ReadPicture()
     {
         picture = null;
-        if (images.Count > 0 && GetClientRect(image, out Rect bounds))
+        if (!note.Collapsed && images.Count > 0 && GetClientRect(image, out Rect bounds))
         {
             try
             {
@@ -315,7 +325,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 enlarged = !enlarged;
                 Layout();
                 ReadPicture();
-                SetFocus(enlarged ? image : editor);
+                SetFocus(note.Collapsed ? colorPreset : enlarged ? image : editor);
                 break;
             case PreviousId when images.Count > 1:
             case NextId when images.Count > 1:
@@ -367,6 +377,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         fileDrop?.Dispose();
         if (window != 0)
         {
+            rollup.Reset(window);
             Try(window, Flush);
             DestroyWindow(window);
             window = 0;
@@ -394,6 +405,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x112 when (wp & 0xfff0) is BoldCommand or ItalicCommand or StrikeCommand or
                 BulletCommand or NumberCommand or ChecklistCommand or ToggleCheckCommand:
                 Try(hwnd, () => note.ApplyFormat((uint)wp & 0xfff0));
+                return 0;
+            case 0x112 when (wp & 0xfff0) is CollapseCommand or EdgeAutoHideCommand:
+                Try(hwnd, () => note.ChangeRollup((uint)wp & 0xfff0));
                 return 0;
             case 0x112 when (wp & 0xfff0) == OpacityCommand:
                 note.ChangeOpacity();
@@ -424,7 +438,28 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 note.Layout();
                 note.ReadPicture();
                 return 0;
+            case 0x211: // WM_ENTERMENULOOP
+            case 0x231: // WM_ENTERSIZEMOVE
+                note.SuspendEdgeHide();
+                break;
+            case 0x212: // WM_EXITMENULOOP
+                note.ResumeEdgeHide();
+                break;
+            case 0x0006 when (wp & 0xffff) == 0: // WM_ACTIVATE, WA_INACTIVE
+                if (!note.rollupSuspended && !note.PointerIsOverNote())
+                    note.rollup.Leave(hwnd);
+                break;
+            case 0x0200: // WM_MOUSEMOVE
+            case 0x00A0: // WM_NCMOUSEMOVE
+            case 0x02A3: // WM_MOUSELEAVE
+            case 0x02A2: // WM_NCMOUSELEAVE
+                note.TrackEdgePointer(hwnd, message);
+                break;
+            case 0x0084 when note.rollup.IsClipped: // WM_NCHITTEST
+                return 1; // Let the strip receive hover without becoming a resize handle.
             case 0x232: // WM_EXITSIZEMOVE
+                note.rollup.Reset(hwnd);
+                note.ResumeEdgeHide();
                 note.SaveBounds();
                 note.ReadPicture();
                 return 0;
@@ -439,6 +474,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 return 0;
             case 0x113 when wp == SaveTimer:
                 Try(hwnd, note.Flush);
+                return 0;
+            case 0x113 when note.rollup.Tick(hwnd, wp): // WM_TIMER
                 return 0;
             case 0x15:
             case 0x1A:
@@ -471,6 +508,10 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private static nint ControlProc(nint hwnd, uint message, nuint wp, nint lp, nuint id, nuint reference)
     {
         var note = (NoteWindow)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (message is 0x0200 or 0x02A3)
+            note.TrackEdgePointer(hwnd, message);
+        if (message == 0x100 && wp == 9 && note.note.Collapsed)
+            return 0;
         if (message == 0x100 && wp == 9)
         {
             Span<nint> order = stackalloc nint[5];

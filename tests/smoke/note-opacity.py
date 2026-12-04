@@ -12,6 +12,7 @@ import time
 from calendar_window import api, child, find, is_window, owned, owner, publish, root, send
 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
+visible = api("IsWindowVisible", w.BOOL, w.HWND)
 get_layer = api("GetLayeredWindowAttributes", w.BOOL, w.HWND, c.POINTER(w.DWORD),
                 c.POINTER(c.c_ubyte), c.POINTER(w.DWORD))
 exe = root / "DeskKit.App" / publish / "DeskKit.exe"
@@ -38,7 +39,7 @@ def windows(process):
     while hwnd := find(None, hwnd, "DeskKit.Note", None):
         pid = w.DWORD()
         owner(hwnd, c.byref(pid))
-        if pid.value == process.pid:
+        if pid.value == process.pid and visible(hwnd):
             result.append(hwnd)
     return result
 

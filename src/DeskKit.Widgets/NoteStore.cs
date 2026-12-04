@@ -72,6 +72,11 @@ public sealed class NoteStore(string dataDirectory)
             id, ("$opacity", opacity));
     }
 
+    public bool SetRollup(string id, bool collapsed, bool edgeAutoHide) => Change("""
+        UPDATE notes SET is_collapsed=$collapsed,edge_auto_hide=$edge,updated_at=unixepoch()
+        WHERE id=$id AND coalesce(is_deleted,0)=0
+        """, id, ("$collapsed", collapsed), ("$edge", edgeAutoHide));
+
     public bool SetDeleted(string id, bool deleted) => Change(
         "UPDATE notes SET is_deleted=$deleted,updated_at=unixepoch() WHERE id=$id", id, ("$deleted", deleted));
 
