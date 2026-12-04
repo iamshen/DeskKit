@@ -66,7 +66,7 @@ internal sealed partial class FenceSession
     private void ChangeDirectory(View view, string path)
     {
         DirectorySource[] sources = [new(DirectorySourceKind.Mapped, path)];
-        FenceItem[] items = ReadItems(sources, tolerateUnavailable: false);
+        FenceItem[] items = ReadItems(sources, tolerateUnavailable: false, placement: view.Placement);
         StopWatching();
         try
         {
@@ -81,7 +81,17 @@ internal sealed partial class FenceSession
 
     private void HandleFenceMenuCommand(View view, uint command)
     {
-        if ((FenceMenuCommand)command == FenceMenuCommand.Back)
+        if (Enum.IsDefined((FenceViewOption)command))
+        {
+            RunCommand(view.Window.Hwnd, () => EditLayout(next =>
+            {
+                string id = view.Placement.Id;
+                if (next.SnapshotCount == 0)
+                    id = next.AddFence(view.Display, view.Placement.Bounds, view.Placement.Title).Id;
+                return next.SetViewOption(id, (FenceViewOption)command);
+            }));
+        }
+        else if ((FenceMenuCommand)command == FenceMenuCommand.Back)
             Back(view);
         else if ((FenceMenuCommand)command == FenceMenuCommand.Unmap && view.MappedRoot is not null)
             RunCommand(view.Window.Hwnd, () =>

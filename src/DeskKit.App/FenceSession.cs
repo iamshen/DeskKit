@@ -87,14 +87,14 @@ internal sealed partial class FenceSession : IDisposable
             var (x, y) = screen.ToScreen(placement.Bounds);
             string title = GetTitle(placement.Title, mappedRoot, currentDirectory);
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
-                ReadItems(roots), Appearance(globalTheme, placement), ShellFileIcon.Load,
+                ReadItems(roots, placement: placement), Appearance(globalTheme, placement), ShellFileIcon.Load,
                 placement.ViewMode == "list", placement.IsCollapsed);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);
             window.ItemInvoked += path => OpenItem(view, path);
             window.BackRequested += () => Back(view);
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,
-                view.CanGoBack, view.MappedRoot is not null);
+                view.CanGoBack, view.MappedRoot is not null, placement, Appearance(globalTheme, placement).IconSize);
             window.HeaderCommandRequested += command => HandleFenceMenuCommand(view, command);
         }
     }
@@ -137,7 +137,7 @@ internal sealed partial class FenceSession : IDisposable
             monitor = new DirectoryChangeMonitor(roots);
             stopping = new CancellationTokenSource();
             foreach (View view in views)
-                view.Window.QueueItems(ReadItems(view.Sources));
+                view.Window.QueueItems(ReadItems(view.Sources, placement: view.Placement));
             listener = ListenAsync(monitor, stopping.Token);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -168,7 +168,7 @@ internal sealed partial class FenceSession : IDisposable
                 {
                     if (view.Sources.Any(source => batch.Any(change => change.Kind == source.Kind &&
                         StringComparer.OrdinalIgnoreCase.Equals(change.Path, Path.TrimEndingDirectorySeparator(source.Path)))))
-                        view.Window.QueueItems(ReadItems(view.Sources));
+                        view.Window.QueueItems(ReadItems(view.Sources, placement: view.Placement));
                 }
             }
         }
@@ -176,9 +176,9 @@ internal sealed partial class FenceSession : IDisposable
         catch (IOException) { /* Keep the last visible contents if the backing folder is removed. */ }
     }
 
-    internal static FenceItem[] ReadItems(IEnumerable<DirectorySource> sources, bool tolerateUnavailable = true)
+    internal static FenceItem[] ReadItems(IEnumerable<DirectorySource> sources, bool tolerateUnavailable = true, FencePlacement? placement = null)
     {
-        var items = new List<FenceItem>();
+        var items = new List<DirectoryEntry>();
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (DirectorySource source in sources)
         {
@@ -187,7 +187,7 @@ internal sealed partial class FenceSession : IDisposable
                 foreach (var entry in DirectoryCatalog.Read(source))
                 {
                     if ((entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0 && paths.Add(entry.FullPath))
-                        items.Add(new(entry.Name, entry.FullPath));
+                        items.Add(entry);
                 }
             }
             catch (Exception exception) when (tolerateUnavailable && exception is (IOException or UnauthorizedAccessException))
@@ -195,7 +195,8 @@ internal sealed partial class FenceSession : IDisposable
                 // One unavailable root does not hide items from other desktop roots.
             }
         }
-        return items.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        return DirectoryEntryOrder.Sort(items, placement?.SortBy ?? FenceSort.Name, placement?.Descending ?? false)
+            .Select(entry => new FenceItem(entry.Name, entry.FullPath)).ToArray();
     }
 
     private static FenceAppearance Appearance(LayoutTheme global, FencePlacement placement)

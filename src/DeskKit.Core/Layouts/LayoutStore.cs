@@ -293,7 +293,17 @@ public sealed partial class LayoutStore
             : [];
         return new(id, ValueOr(fence["title"], id, "格子标题"), rect,
             ValueOr(fence["is_collapsed"], false, "卷帘状态"), ValueOr(fence["is_pinned"], false, "固定状态"),
-            ValueOr(fence["is_locked"], false, "锁定状态"), opacity, ValueOr(fence["view_mode"], "icon_grid", "视图模式"), tabs, ReadTheme(fence["theme_override"]), ReadIconSize(fence["icon_size_override"]));
+            ValueOr(fence["is_locked"], false, "锁定状态"), opacity, ValueOr(fence["view_mode"], "icon_grid", "视图模式"), tabs, ReadTheme(fence["theme_override"]), ReadIconSize(fence["icon_size_override"]))
+        {
+            SortBy = ValueOr(fence["sort_by"], "name", "排序字段") switch
+            {
+                "time" => Desktop.FenceSort.Time,
+                "size" => Desktop.FenceSort.Size,
+                "type" => Desktop.FenceSort.Type,
+                _ => Desktop.FenceSort.Name
+            },
+            Descending = ValueOr(fence["sort_order"], "asc", "排序方向") == "desc"
+        };
     }
 
     private static LayoutTheme? ReadTheme(JsonNode? node)

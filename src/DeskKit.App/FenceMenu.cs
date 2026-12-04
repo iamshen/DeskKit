@@ -1,3 +1,4 @@
+using DeskKit.Core.Layouts;
 using System.Runtime.InteropServices;
 
 namespace DeskKit.App;
@@ -11,10 +12,8 @@ internal enum FenceMenuCommand : uint
 
 internal static partial class FenceMenu
 {
-    public static void Show(nint owner, int screenX, int screenY, bool canGoBack, bool mapped)
+    public static void Show(nint owner, int screenX, int screenY, bool canGoBack, bool mapped, FencePlacement placement, int iconSize)
     {
-        if (!canGoBack && !mapped)
-            return;
 
         nint menu = CreatePopupMenu();
         if (menu == 0)
@@ -22,6 +21,11 @@ internal static partial class FenceMenu
 
         try
         {
+            AddOptions(menu, "视图", FenceViewOption.Grid, ["图标网格", "紧凑列表"], placement.ViewMode == "list" ? 1 : 0);
+            AddOptions(menu, "图标大小", FenceViewOption.Small, ["小（24）", "中（32）", "大（48）", "超大（64）"],
+                iconSize switch { 24 => 0, 48 => 2, 64 => 3, _ => 1 });
+            AddOptions(menu, "排序方式", FenceViewOption.Name, ["名称", "修改时间", "类型", "大小"], (int)placement.SortBy);
+            AddOptions(menu, "排序方向", FenceViewOption.Ascending, ["升序", "降序"], placement.Descending ? 1 : 0);
             if (canGoBack)
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Back, "返回上一级");
             if (mapped)
@@ -33,6 +37,17 @@ internal static partial class FenceMenu
         {
             DestroyMenu(menu);
         }
+    }
+
+    private static void AddOptions(nint menu, string title, FenceViewOption first, string[] labels, int selected)
+    {
+        nint child = CreatePopupMenu();
+        if (child == 0)
+            return;
+        for (int index = 0; index < labels.Length; index++)
+            AppendMenu(child, index == selected ? 8u : 0u, (nuint)((uint)first + index), labels[index]);
+        if (!AppendMenu(menu, 0x10, (nuint)child, title))
+            DestroyMenu(child);
     }
 
     public static bool ConfirmUnmap(nint owner) =>

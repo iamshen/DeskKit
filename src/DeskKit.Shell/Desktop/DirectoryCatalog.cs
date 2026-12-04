@@ -25,7 +25,11 @@ public static class DirectoryCatalog
         var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };
         var directory = new DirectoryInfo(source.Path);
         return directory.EnumerateFileSystemInfos("*", options)
-            .Select(entry => new DirectoryEntry(entry.Name, entry.FullName, entry.Attributes))
+            .Select(entry => new DirectoryEntry(entry.Name, entry.FullName, entry.Attributes)
+            {
+                Length = entry is FileInfo file ? file.Length : 0,
+                LastWriteTimeUtc = entry.LastWriteTimeUtc
+            })
             .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(entry => entry.Name, StringComparer.Ordinal)
             .ToArray();

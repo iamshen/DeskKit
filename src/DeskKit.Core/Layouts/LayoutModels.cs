@@ -25,6 +25,10 @@ public sealed record FenceTab(string Id, string Name, string TargetPath, bool Is
 public sealed record LayoutTheme(string? Mode = null, string? Preset = null, double? Opacity = null, int? IconSize = null);
 
 public sealed record FencePlacement(string Id, string Title, LayoutRect Bounds, bool IsCollapsed, bool IsPinned,
-    bool IsLocked, double? Opacity, string ViewMode, IReadOnlyList<FenceTab> Tabs, LayoutTheme? Theme = null, int? IconSizeOverride = null);
+    bool IsLocked, double? Opacity, string ViewMode, IReadOnlyList<FenceTab> Tabs, LayoutTheme? Theme = null, int? IconSizeOverride = null)
+{
+    public DeskKit.Core.Desktop.FenceSort SortBy { get; init; }
+    public bool Descending { get; init; }
+}
 
 public sealed record ResolvedFence(LayoutDisplay Display, FencePlacement Fence);
