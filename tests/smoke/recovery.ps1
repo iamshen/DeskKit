@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Executable = (Join-Path $PSScriptRoot '../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe')
 )
 
@@ -132,7 +132,7 @@ function Get-SnapshotCount {
 
 function Get-DeskKitWatchdog([Diagnostics.Process]$instance) {
     Get-CimInstance Win32_Process -Filter "ParentProcessId = $($instance.Id)" | Where-Object {
-        $_.ExecutablePath -eq $copy -and $_.CommandLine -match ' --watch-icon-recovery '
+        ($_.ExecutablePath -eq $guardCopy -or $_.ExecutablePath -eq $copy) -and $_.CommandLine -match ' --watch-icon-recovery '
     }
 }
 
@@ -140,10 +140,12 @@ $initiallyHidden = [DeskKitRecoverySmoke]::IconsHidden()
 Wait-IconState $initiallyHidden
 $temporary = [IO.Directory]::CreateTempSubdirectory('deskkit-recovery-smoke-')
 $copy = Join-Path $temporary.FullName 'DeskKit.exe'
+$guardCopy = Join-Path $temporary.FullName 'DeskKit.Guard.exe'
 $launched = [Collections.Generic.List[Diagnostics.Process]]::new()
 
 try {
     Copy-Item -LiteralPath $published -Destination $copy
+    Copy-Item -LiteralPath (Join-Path (Split-Path $published) "DeskKit.Guard.exe") -Destination $guardCopy
     New-Item -ItemType File -Path (Join-Path $temporary.FullName 'portable.flag') | Out-Null
 
     [DeskKitRecoverySmoke]::SetIconsHidden($false)

@@ -192,7 +192,8 @@ public sealed class IconRecovery : IDisposable
     private static Process StartWatchdog(string cacheDirectory, Snapshot snapshot)
     {
         var executable = Environment.ProcessPath ?? throw new IOException("无法定位 DeskKit 守护进程入口。");
-        var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true };
+        string helper = Path.Combine(AppContext.BaseDirectory, "DeskKit.Guard.exe");
+        var start = new ProcessStartInfo(File.Exists(helper) ? helper : executable) { UseShellExecute = false, CreateNoWindow = true };
         start.ArgumentList.Add(WatchArgument);
         start.ArgumentList.Add(cacheDirectory);
         start.ArgumentList.Add(snapshot.Token.ToString("N"));

@@ -1,4 +1,4 @@
-param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
+﻿param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
 $ErrorActionPreference='Stop'
 Add-Type @"
 using System;
@@ -42,7 +42,7 @@ try {
     } while (!$ready)
     $watch.Stop()
     Start-Sleep -Seconds 5
-    $children=@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($hostProc.Id) AND Name='DeskKit.exe'" | Where-Object { $_.CommandLine -like '*--watch-icon-recovery*' })
+    $children=@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($hostProc.Id) AND (Name='DeskKit.exe' OR Name='DeskKit.Guard.exe')" | Where-Object { $_.CommandLine -like '*--watch-icon-recovery*' })
     $ids=@($hostProc.Id)+@($children | ForEach-Object {[int]$_.ProcessId})
     if (!$originalHidden -and $children.Count -ne 1) {throw "预期一个恢复进程，实际为 $($children.Count)"}
     $procs=Get-Process -Id $ids

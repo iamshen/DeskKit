@@ -14,4 +14,9 @@
     <ProjectReference Include="../DeskKit.Widgets/DeskKit.Widgets.csproj" />
     <ProjectReference Include="../DeskKit.Search/DeskKit.Search.csproj" />
   </ItemGroup>
+  <Target Name="PublishIconWatchdog" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <MakeDir Directories="$(IntermediateOutputPath)watchdog" />
+    <Exec Command="&quot;$(MSBuildProjectDirectory)\..\DeskKit.Host\Native\build-watchdog.cmd&quot; &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)watchdog&quot;" />
+    <Copy SourceFiles="$(IntermediateOutputPath)watchdog/DeskKit.Guard.exe" DestinationFolder="$(PublishDir)" />
+  </Target>
 </Project>
