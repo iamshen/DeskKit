@@ -7,11 +7,14 @@ namespace DeskKit.App;
 internal sealed unsafe partial class NoteWindow
 {
     private const uint LayerCommand = 0x1140;
+    private const nuint RestoreEditedLayerTimer = 0xD125;
+    private const uint EditingLayerCheckInterval = 120;
     private const int StyleIndex = -16;
     private const uint ChildStyle = 0x40000000, PopupStyle = 0x80000000;
     private const uint LayerPositionFlags = 0x31; // SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED.
     private readonly bool desktopHosted;
-    private bool embedded;
+    private bool embedded, editingInTopLevel;
+    private Rect editingBounds;
 
     private void AddLayerMenu()
     {
@@ -26,6 +29,8 @@ internal sealed unsafe partial class NoteWindow
     private void ChangeLayer()
     {
         bool topmost = !note.Topmost;
+        KillTimer(window, RestoreEditedLayerTimer);
+        editingInTopLevel = false;
         try
         {
             ApplyLayer(topmost);
@@ -46,13 +51,15 @@ internal sealed unsafe partial class NoteWindow
         Show(true);
     }
 
-    private void ApplyLayer(bool topmost)
+    private void ApplyLayer(bool topmost) => ApplyLayer(topmost, desktopHosted && !topmost);
+
+    private void ApplyLayer(bool topmost, bool attachToDesktop)
     {
         if (!GetWindowRect(window, out Rect bounds))
             throw new Win32Exception();
         uint style = unchecked((uint)GetWindowLongPtrW(window, StyleIndex));
 
-        if (!topmost && desktopHosted)
+        if (attachToDesktop)
         {
             if (!embedded)
             {
@@ -79,6 +86,51 @@ internal sealed unsafe partial class NoteWindow
         if (!SetWindowPos(window, topmost ? -1 : -2, bounds.Left, bounds.Top, 0, 0, LayerPositionFlags))
             throw new Win32Exception();
     }
+
+    private void BeginTopLevelEdit()
+    {
+        if (!GetWindowRect(window, out editingBounds))
+            throw new Win32Exception();
+        ApplyLayer(topmost: false, attachToDesktop: false);
+        editingInTopLevel = true;
+        ShowWindow(window, 5);
+        if (GetForegroundWindow() != window)
+            SetForegroundWindow(window);
+        SetFocus(editor);
+        if (GetForegroundWindow() != window || SetTimer(window, RestoreEditedLayerTimer, EditingLayerCheckInterval, 0) == 0)
+            RestoreEditedLayer();
+    }
+
+    private void RestoreEditedLayer()
+    {
+        if (IsIconic(window))
+        {
+            ShowWindow(window, 4); // SW_SHOWNOACTIVATE
+            if (!SetWindowPos(window, 0, editingBounds.Left, editingBounds.Top, editingBounds.Right - editingBounds.Left,
+                editingBounds.Bottom - editingBounds.Top, 0x14)) // SWP_NOACTIVATE | SWP_NOZORDER.
+                throw new Win32Exception();
+        }
+        ApplyLayer(note.Topmost);
+        KillTimer(window, RestoreEditedLayerTimer);
+        editingInTopLevel = false;
+        if (!IsWindowVisible(window))
+            ShowWindow(window, 8);
+        Flush();
+    }
+
+    private bool ShouldRestoreEditedLayer()
+    {
+        if (!editingInTopLevel)
+            return false;
+        nint active = GetForegroundWindow();
+        return IsIconic(window) || !IsWindowVisible(window) ||
+            active != window && GetAncestor(active, 3) != window; // GA_ROOTOWNER.
+    }
+
+    [DllImport("user32")] private static extern nint GetForegroundWindow();
+    [DllImport("user32")] private static extern nint GetAncestor(nint hwnd, uint flags);
+    [DllImport("user32")] private static extern bool IsIconic(nint hwnd);
+    [DllImport("user32")] private static extern bool IsWindowVisible(nint hwnd);
 
     private void SetWindowStyle(nint value)
     {

@@ -500,6 +500,10 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 if (!note.rollupSuspended && !note.PointerIsOverNote())
                     note.rollup.Leave(hwnd);
                 break;
+            case 0x113 when wp == RestoreEditedLayerTimer:
+                if (note.ShouldRestoreEditedLayer())
+                    Try(hwnd, note.RestoreEditedLayer);
+                return 0;
             case 0x0200: // WM_MOUSEMOVE
             case 0x00A0: // WM_NCMOUSEMOVE
             case 0x02A3: // WM_MOUSELEAVE
@@ -512,6 +516,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x0084 when note.rollup.IsClipped: // WM_NCHITTEST
                 return 1; // Let the strip receive hover without becoming a resize handle.
             case 0x232: // WM_EXITSIZEMOVE
+                if (note.editingInTopLevel)
+                    GetWindowRect(hwnd, out note.editingBounds);
                 note.rollup.Reset(hwnd);
                 note.ResumeEdgeHide();
                 note.SaveBounds();
@@ -611,6 +617,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         // Recheck on release because Explorer may finish switching its active window during the press.
         if (message is 0x201 or 0x202 && note.embedded && hwnd == note.editor && GetFocus() != hwnd)
             SetFocus(hwnd);
+        if (message == 0x202 && hwnd == note.editor && note.embedded)
+            Try(note.window, note.BeginTopLevelEdit);
         return result;
     }
 }

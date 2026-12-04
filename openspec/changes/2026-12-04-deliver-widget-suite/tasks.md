@@ -15,6 +15,7 @@
 - [x] 4.5 [便签独立透明度](../archive/2026-12-04-adjust-note-opacity/tasks.md)、[标题条与贴边自动隐藏](../archive/2026-12-04-roll-up-desktop-notes/tasks.md)、[便签桌面嵌入和置顶](../archive/2026-12-04-switch-note-layer/tasks.md)及[选屏](../archive/2026-12-04-pin-note-to-monitor/tasks.md)。已验证独立窗口属性、重启、真实 Explorer 父层和图标层顺序、当前屏选择及离线屏回退。
 - [x] 4.6 [隔离桌面的真实截图剪贴板](../archive/2026-12-04-preserve-note-screenshot-colors/tasks.md)。Windows Sandbox 来宾 22H2 用正常便携宿主、独立置顶便签和来宾 Ctrl+V，读回全部 14,400 个 RGB 像素。
 - [x] 4.6 [Explorer 拖入、固定及 Win+D](../archive/2026-12-04-verify-note-explorer-drop/tasks.md)。Windows Sandbox 22621.3296 单屏的正常宿主中，SendInput 拖入独立置顶便签，验证源 PNG 与附件字节一致。固定本屏和缩略图随重启恢复，嵌入桌面层的便签经两次真实 Win+D 显示并恢复原遮挡。
+- [x] 4.6 [原生拼音和编辑层恢复](../archive/2026-12-04-verify-normal-note-ime-window/tasks.md)。真实 MSI 的两张便签各自提交拼音，普通顶层时仍保持原便签和 EDIT HWND。外部焦点和两次 Win+D 恢复嵌入，置顶偏好保持原值，图片与两张便签编辑随重启恢复。
 - [ ] 4.6 实机联调。在支持的 Win11 24H2+ 双屏交互桌面复验真实截图粘贴、拖入独立窗口、固定副屏并重启，核对原图、位置、跨 DPI 和 Win+D。
 
 ## 2. 桌面待办

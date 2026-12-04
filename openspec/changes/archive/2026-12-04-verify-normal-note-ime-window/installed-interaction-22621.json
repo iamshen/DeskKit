@@ -1,0 +1,255 @@
+{
+  "before": {
+    "saved_topmost": 0,
+    "note": {
+      "hwnd": 66292,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "DeskKit.Note"
+    },
+    "edit": {
+      "hwnd": 66306,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "Edit"
+    },
+    "bounds": [
+      92,
+      123,
+      412,
+      363
+    ]
+  },
+  "topmost_control": {
+    "note": {
+      "hwnd": 66292,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "DeskKit.Note"
+    },
+    "edit": {
+      "hwnd": 66306,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "Edit"
+    },
+    "saved_topmost": 1,
+    "pinyin": [
+      {
+        "layout": 134481924,
+        "imm": true,
+        "name": "",
+        "ime_window": {
+          "hwnd": 262220,
+          "pid": 2400,
+          "thread": 3956,
+          "role": "IME"
+        },
+        "trials": [
+          {
+            "shift_toggled": false,
+            "open_status": 1,
+            "before_space": "恢复与搜索测量",
+            "after_space": "恢复与搜索测量",
+            "after_candidate_number": "恢复与搜索测量"
+          },
+          {
+            "shift_toggled": true,
+            "open_status": 1,
+            "before_space": "恢复与搜索测量nihao",
+            "after_space": "恢复与搜索测量nihao "
+          }
+        ]
+      },
+      {
+        "layout": 134481924,
+        "imm": true,
+        "name": "",
+        "ime_window": {
+          "hwnd": 262220,
+          "pid": 2400,
+          "thread": 3956,
+          "role": "IME"
+        },
+        "trials": [
+          {
+            "shift_toggled": false,
+            "open_status": 1,
+            "before_space": "恢复与搜索测量nihao",
+            "after_space": "恢复与搜索测量nihao "
+          },
+          {
+            "shift_toggled": true,
+            "open_status": 1,
+            "before_space": "恢复与搜索测量",
+            "after_space": "恢复与搜索测量你好"
+          }
+        ]
+      }
+    ]
+  },
+  "ordinary_top_level": {
+    "note": {
+      "hwnd": 66292,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "DeskKit.Note"
+    },
+    "edit": {
+      "hwnd": 66306,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "Edit"
+    },
+    "foreground": {
+      "hwnd": 66292,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "DeskKit.Note"
+    },
+    "saved_topmost": 0,
+    "native_topmost": false,
+    "bounds": [
+      92,
+      123,
+      412,
+      363
+    ],
+    "body_bounds": [
+      108,
+      194,
+      396,
+      347
+    ],
+    "pinyin": {
+      "layout": 134481924,
+      "imm": true,
+      "name": "",
+      "ime_window": {
+        "hwnd": 262220,
+        "pid": 2400,
+        "thread": 3956,
+        "role": "IME"
+      },
+      "trials": [
+        {
+          "shift_toggled": false,
+          "open_status": 1,
+          "before_space": "恢复与搜索测量你好",
+          "after_space": "恢复与搜索测量你好你好"
+        }
+      ]
+    }
+  },
+  "selection_undo": {
+    "selection": [
+      0,
+      11
+    ],
+    "restored_text": "恢复与搜索测量你好你好"
+  },
+  "pasted_image": {
+    "path": "images/2d5ce0c6563f4610947a72bd1ffdab66.bmp",
+    "pixel": [
+      17,
+      183,
+      92
+    ]
+  },
+  "tab": {
+    "next_control": 303
+  },
+  "win_d": {
+    "saved_topmost": 0,
+    "bounds": [
+      92,
+      123,
+      412,
+      363
+    ],
+    "editor": {
+      "hwnd": 66306,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "Edit"
+    }
+  },
+  "blur": {
+    "external": {
+      "hwnd": 131408,
+      "pid": 6116,
+      "thread": 7116,
+      "role": "CabinetWClass"
+    },
+    "parent": {
+      "hwnd": 65772,
+      "pid": 4148,
+      "thread": 4152,
+      "role": "Progman"
+    },
+    "persisted": [
+      0,
+      "恢复与搜索测量你好你好"
+    ],
+    "bounds": [
+      92,
+      123,
+      412,
+      363
+    ]
+  },
+  "second_note": {
+    "editor": {
+      "hwnd": 66280,
+      "pid": 2400,
+      "thread": 3956,
+      "role": "Edit"
+    },
+    "pinyin": {
+      "layout": 134481924,
+      "imm": true,
+      "name": "",
+      "ime_window": {
+        "hwnd": 262220,
+        "pid": 2400,
+        "thread": 3956,
+        "role": "IME"
+      },
+      "trials": [
+        {
+          "shift_toggled": false,
+          "open_status": 1,
+          "before_space": "另一张原生便签",
+          "after_space": "另一张原生便签你好"
+        }
+      ]
+    },
+    "preferences": {
+      "测量启动便签": 0,
+      "第二张编辑便签": 0
+    }
+  },
+  "restart": {
+    "primary": [
+      92,
+      123,
+      412,
+      363
+    ],
+    "second": [
+      64,
+      445,
+      384,
+      685
+    ],
+    "displayed_picture": [
+      17,
+      183,
+      92
+    ]
+  },
+  "exit": {
+    "status": 0,
+    "result": "PASS"
+  }
+}
