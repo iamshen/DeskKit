@@ -1,6 +1,6 @@
 ﻿param([string]$Executable = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName Accessibility, System.Drawing
+Add-Type -AssemblyName Accessibility, System.Drawing, System.Windows.Forms
 Add-Type -ReferencedAssemblies Accessibility, System.Drawing @'
 using System;
 using System.Collections.Generic;
@@ -18,6 +18,7 @@ public static class NoteSmoke
     [DllImport("user32")] public static extern bool IsWindow(IntPtr window);
     [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32")] public static extern bool GetWindowRect(IntPtr window, out Rect bounds);
+    [DllImport("user32")] public static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("user32")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
@@ -80,7 +81,7 @@ public static class NoteSmoke
         }
     }
 
-    public static Color Picture(IntPtr window, IntPtr picture)
+    public static Color Picture(IntPtr window, IntPtr picture, out int pixelWidth)
     {
         Rect bounds, client;
         var origin = new Point();
@@ -92,7 +93,13 @@ public static class NoteSmoke
             IntPtr dc = graphics.GetHdc();
             try { if (!PrintWindow(window, dc, 0)) throw new InvalidOperationException("PrintWindow failed"); }
             finally { graphics.ReleaseHdc(dc); }
-            return bitmap.GetPixel(origin.X - bounds.Left + client.Right / 2, origin.Y - bounds.Top + client.Bottom / 2);
+            int x = origin.X - bounds.Left;
+            int y = origin.Y - bounds.Top + client.Bottom / 2;
+            Color center = bitmap.GetPixel(x + client.Right / 2, y);
+            pixelWidth = 0;
+            for (int offset = 0; offset < client.Right; offset++)
+                if (bitmap.GetPixel(x + offset, y) == center) pixelWidth++;
+            return center;
         }
     }
 }
@@ -127,11 +134,13 @@ function Exit-Preview {
     if (!$process.WaitForExit(3500) -or $process.ExitCode -ne 0) { throw 'Preview quit failed' }
 }
 
-function Assert-Picture($note, $picture) {
+function Assert-Picture($note, $picture, $red = 104, $green = 46, $blue = 209, [ref]$measuredWidth) {
     if (![NoteSmoke]::IsWindowVisible($picture)) { throw 'Image control is hidden' }
     Start-Sleep -Milliseconds 150
-    $color = [NoteSmoke]::Picture($note, $picture)
-    if ($color.R -ne 104 -or $color.G -ne 46 -or $color.B -ne 209) { throw "Incorrect rendered image pixel: $color" }
+    $pixelWidth = 0
+    $color = [NoteSmoke]::Picture($note, $picture, [ref]$pixelWidth)
+    if ($null -ne $measuredWidth) { $measuredWidth.Value = $pixelWidth }
+    if ($color.R -ne $red -or $color.G -ne $green -or $color.B -ne $blue) { throw "Incorrect rendered image pixel: $color" }
     "WIC preview pixel=$($color.R),$($color.G),$($color.B)"
 }
 
@@ -202,11 +211,69 @@ try {
     [void][NoteSmoke]::SendMessage($editor, 0x302, [IntPtr]::Zero, [IntPtr]::Zero)
     $saved = @(Get-ChildItem -LiteralPath (Join-Path $data 'images') -Filter '*.png' -File)
     if ($saved.Count -ne 1 -or (Get-FileHash $fixture).Hash -ne (Get-FileHash $saved[0].FullName).Hash) { throw 'Original PNG did not survive the paste path' }
-    Assert-Picture $first $picture
+    $originalBytes = [IO.File]::ReadAllBytes($fixture)
+    $beforeMove = $afterMove = $afterResize = $afterEnlarge = 0
+    Assert-Picture $first $picture -measuredWidth ([ref]$beforeMove)
     if ([NoteSmoke]::Name($picture) -cne '查看图片 1/1') { throw 'Incorrect image accessibility name' }
+    [void][NoteSmoke]::SetWindowPos($first, [IntPtr]::Zero, 64, 64, 366, 288, 0x14)
+    [void][NoteSmoke]::SendMessage($first, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Picture $first $picture -measuredWidth ([ref]$afterMove)
+    if ($beforeMove -ne $afterMove) { throw 'Moving changed the number of picture pixels' }
+    [void][NoteSmoke]::SetWindowPos($first, [IntPtr]::Zero, 54, 62, 410, 318, 0x14)
+    [void][NoteSmoke]::SendMessage($first, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Picture $first $picture -measuredWidth ([ref]$afterResize)
+    if ($afterResize -le $afterMove) { throw 'Resizing did not increase the number of picture pixels' }
+    $initialDpi = [NoteSmoke]::GetDpiForWindow($first)
+    $dpiTransition = $false
+    foreach ($screen in [Windows.Forms.Screen]::AllScreens) {
+        if ($screen.Bounds.Contains(54, 62)) { continue }
+        [void][NoteSmoke]::SetWindowPos($first, [IntPtr]::Zero, ($screen.Bounds.Left + 48), ($screen.Bounds.Top + 48), 410, 318, 0x14)
+        $otherDpi = [NoteSmoke]::GetDpiForWindow($first)
+        if ($otherDpi -ne $initialDpi) {
+            Assert-Picture $first $picture
+            $dpiTransition = $true
+            "Picture verified after native DPI transition $initialDpi -> $otherDpi"
+        }
+        [void][NoteSmoke]::SetWindowPos($first, [IntPtr]::Zero, 54, 62, 410, 318, 0x14)
+        if ([NoteSmoke]::Position($first) -ne '54,62,410,318') {
+            [void][NoteSmoke]::SetWindowPos($first, [IntPtr]::Zero, 54, 62, 410, 318, 0x14)
+        }
+        [void][NoteSmoke]::SendMessage($first, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+    }
+    if (!$dpiTransition) { "Mixed-DPI transition unavailable at initial DPI $initialDpi" }
+    $firstPosition = [NoteSmoke]::Position($first)
     [void][NoteSmoke]::SendMessage($picture, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
-    Assert-Picture $first $picture
+    Assert-Picture $first $picture -measuredWidth ([ref]$afterEnlarge)
+    if ($afterEnlarge -le $afterResize) { throw 'Enlarging did not increase the number of picture pixels' }
     if ([NoteSmoke]::IsWindowVisible($editor) -or [NoteSmoke]::Name($picture) -cne '返回正文') { throw 'Enlarged view did not replace the editor' }
+    [void][NoteSmoke]::SendMessage($picture, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    $bitmap = New-Object Drawing.Bitmap 1280,720
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.Clear([Drawing.Color]::FromArgb(17, 183, 92))
+        $bitmap.Save($fixture, [Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+    }
+    [void][NoteSmoke]::SendMessage($editor, 0x302, [IntPtr]::Zero, [IntPtr]::Zero)
+    if ([NoteSmoke]::Name($picture) -cne '查看图片 2/2') { throw 'Incorrect second image accessibility name' }
+    Assert-Picture $first $picture 17 183 92
+    [void][NoteSmoke]::SendMessage($picture, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    [void][NoteSmoke]::SendMessage([NoteSmoke]::GetDlgItem($first, 304), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Picture $first $picture
+    [IO.File]::Copy($fixture, $saved[0].FullName, $true)
+    [void][NoteSmoke]::SendMessage($first, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Picture $first $picture 17 183 92
+    [IO.File]::WriteAllBytes($saved[0].FullName, $originalBytes)
+    [void][NoteSmoke]::SendMessage($first, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Picture $first $picture
+    [void][NoteSmoke]::SendMessage([NoteSmoke]::GetDlgItem($first, 305), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Picture $first $picture 17 183 92
+    [void][NoteSmoke]::SendMessage($first, 0x112, [IntPtr]0x1120, [IntPtr]::Zero)
+    if ([NoteSmoke]::IsWindowVisible($picture)) { throw 'Collapsed picture remained visible' }
+    [void][NoteSmoke]::SendMessage($first, 0x112, [IntPtr]0x1120, [IntPtr]::Zero)
+    Assert-Picture $first $picture 17 183 92
     [void][NoteSmoke]::SendMessage($picture, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
     [void][NoteSmoke]::SendMessage($editor, 0xB1, [IntPtr](-1), [IntPtr](-1))
     [void][NoteSmoke]::SetText($editor, 0xC2, [IntPtr]1, '!')
@@ -230,7 +297,7 @@ try {
     Assert-Palette $first 1
     Assert-Palette $second 0
     "palette_cycle=6; wrap=True; independent_notes=True; persisted_on_restart=True; dark=$dark"
-    Assert-Picture $first ([NoteSmoke]::GetDlgItem($first, 303))
+    Assert-Picture $first ([NoteSmoke]::GetDlgItem($first, 303)) 17 183 92
     Exit-Preview
 
     $dibData = Join-Path $testFolder 'dib-data'
@@ -243,7 +310,7 @@ try {
     if ($saved.Count -ne 1 -or (Get-FileHash $bmpOriginal).Hash -ne (Get-FileHash $saved[0].FullName).Hash) { throw 'BMP file wrapping changed the image' }
     Assert-Picture $note ([NoteSmoke]::GetDlgItem($note, 303))
     Exit-Preview
-    "Two native notes recovered at $firstPosition and $secondPosition. MSAA names, edit/close, WM_PASTE, PNG and DIB payloads, and enlarged view passed. WinSta0 clipboard untouched."
+    "Two native notes recovered at $firstPosition and $secondPosition. MSAA names, edit/close, WM_PASTE, PNG and DIB payloads, move, resize, enlarge, rollup, and distinct attachment pixels passed. WinSta0 clipboard untouched."
 } finally {
     if ($null -ne $process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force }
     if ((Split-Path -Parent $testFolder) -eq $tempBase.TrimEnd('\') -and (Test-Path -LiteralPath $testFolder)) {

@@ -38,7 +38,10 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private bool disposed;
     private int imageIndex;
     private NotePicture? picture;
+    private PictureSource pictureSource;
     private ShellFileDrop? fileDrop;
+
+    private readonly record struct PictureSource(string Path, long Length, DateTime LastWrite, int Width, int Height, uint Dpi);
 
     public NoteWindow(DesktopNote note, Rectangle bounds, string directory, NoteStore store,
         Func<NoteImage?>? previewImage, bool desktopHosted, Action closed)
@@ -249,18 +252,28 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 
     private void ReadPicture()
     {
-        picture = null;
-        if (!note.Collapsed && images.Count > 0 && GetClientRect(image, out Rect bounds))
+        if (note.Collapsed || images.Count == 0 || !GetClientRect(image, out Rect bounds))
         {
-            try
-            {
-                picture = NotePicture.Read(OriginalPath(images[imageIndex]), bounds.Right - 8, bounds.Bottom - 8);
-            }
-            catch (Exception error) when (IsOperationError(error)) { }
-            string caption = enlarged ? "返回正文" : $"查看图片 {imageIndex + 1}/{images.Count}";
-            SetWindowTextW(image, picture is null && !enlarged ? "图片不可用" : caption);
-            InvalidateRect(image, 0, true);
+            picture = null;
+            return;
         }
+
+        try
+        {
+            var file = new FileInfo(OriginalPath(images[imageIndex]));
+            var source = new PictureSource(file.FullName, file.Length, file.LastWriteTimeUtc,
+                bounds.Right - 8, bounds.Bottom - 8, GetDpiForWindow(window));
+            if (picture is null || pictureSource != source)
+            {
+                picture = null;
+                picture = NotePicture.Read(source.Path, source.Width, source.Height);
+                pictureSource = source;
+            }
+        }
+        catch (Exception error) when (IsOperationError(error)) { picture = null; }
+        string caption = enlarged ? "返回正文" : $"查看图片 {imageIndex + 1}/{images.Count}";
+        SetWindowTextW(image, picture is null && !enlarged ? "图片不可用" : caption);
+        InvalidateRect(image, 0, true);
     }
 
     private string OriginalPath(string relative)
