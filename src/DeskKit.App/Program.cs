@@ -28,6 +28,7 @@ internal static class Program
             {
                 using var calendar = new CalendarPanel(Path.GetFullPath(calendarDirectory));
                 using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show };
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, calendarDirectory, calendar.ApplyDisplay);
                 tray.EnableCalendarReminders(calendarDirectory);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
@@ -164,6 +165,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show);
                 tray.AttachDesktopMenu(menu);

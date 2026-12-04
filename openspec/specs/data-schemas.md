@@ -147,3 +147,16 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
 );
 ```
 
+
+## settings.json
+
+活动数据目录中的 settings.json 保存独立用户偏好。月历默认显示农历和休班角标；缺少配置文件或对应键时沿用该默认值。修改单个设置组须保留其他组和未识别的字段。
+
+```json
+{
+  "calendar": {
+    "show_lunar": true,
+    "show_holidays": true
+  }
+}
+```

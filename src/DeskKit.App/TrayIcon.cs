@@ -9,6 +9,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private const string Name = "DeskKit.Tray";
     private const uint Callback = 0x8001;
     private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5, OrganizeCommand = 6;
+    private const uint SettingsCommand = 12;
+    public Action<nint>? OpenSettings { private get; set; }
     private const uint MenuSeparator = 0x0800;
     private const uint TodoCommand = 7, NoteCommand = 9, CalendarCommand = 10;
     private static TrayIcon? current;
@@ -135,6 +137,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 AppendMenuW(menu, 0, MapFolderCommand, "映射文件夹");
             if (ToggleFences is not null)
                 AppendMenuW(menu, 0, ToggleFencesCommand, "显示或隐藏格子");
+            if (OpenSettings is not null)
+                AppendMenuW(menu, 0, SettingsCommand, "设置中心");
             if (OpenCalendar is not null)
                 AppendMenuW(menu, 0, CalendarCommand, "月历");
             if (OpenTodos is not null)
@@ -163,6 +167,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     {
         switch (command)
         {
+            case SettingsCommand:
+                OpenSettings?.Invoke(window);
+                break;
             case CalendarCommand:
                 OpenCalendar?.Invoke(window);
                 break;

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using DeskKit.Host.Rendering;
+using DeskKit.Core.Settings;
 using DeskKit.Widgets;
 
 namespace DeskKit.App;
@@ -13,6 +14,15 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
     private CalendarCellRenderer? renderer;
     private DateTime selected;
     private DateTime firstCell;
+    private CalendarDisplay display;
+    public void ApplyDisplay(CalendarDisplay settings)
+    {
+        display = settings;
+        if (window != 0) SelectDate(selected);
+    }
+
+    private string Lunar(DateTime date) => display.Lunar ? MonthCalendar.LunarLabel(date) : "";
+    private string Holiday(DateTime date) => display.Holidays ? HolidaySchedule.Mark(date) : "";
 
     public void Show(nint owner)
     {
@@ -27,10 +37,11 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                 for (int i = 100; i < 142; i++)
                     if (!SetWindowSubclass(GetDlgItem(window, i), &DateKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
+                display = CalendarDisplay.Read(directory);
                 renderer = new();
                 SelectDate(DateTime.Today);
             }
-            catch (Exception error) when (TodoPanel.IsOperationError(error))
+            catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
             {
                 Dispose();
                 MessageBoxW(owner, error.Message, "打开月历失败", 0x10);
@@ -64,8 +75,8 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
             var button = GetDlgItem(window, 100 + i);
             string suffix = day == DateTime.Today ? " 今天" : "";
             if (day == selected) suffix += " 已选择";
-            suffix += HolidaySchedule.Mark(day) switch { "休" => " 放假休息", "班" => " 调休上班", _ => "" };
-            SetWindowTextW(button, $"{day:yyyy-MM-dd} {MonthCalendar.LunarLabel(day)}{suffix}");
+            suffix += Holiday(day) switch { "休" => " 放假休息", "班" => " 调休上班", _ => "" };
+            SetWindowTextW(button, $"{day:yyyy-MM-dd} {Lunar(day)}{suffix}");
             InvalidateRect(button, 0, false);
         }
         SetWindowTextW(GetDlgItem(window, 5), $"{date:M月d日}日程");
@@ -107,7 +118,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                     panel.SelectDate(next.Value);
                     SetFocus(GetDlgItem(panel.window, 100 + (panel.selected - panel.firstCell).Days));
                 }
-                catch (Exception error) when (TodoPanel.IsOperationError(error))
+                catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
                 {
                     MessageBoxW(panel.window, error.Message, "月历操作失败", 0x10);
                 }
@@ -142,13 +153,13 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                     if (item->Id is < 100 or >= 142) return 0;
                     var date = panel.firstCell.AddDays(item->Id - 100);
                     panel.renderer?.Draw(item->Dc, item->Bounds.Right, item->Bounds.Bottom, GetDpiForWindow(hwnd),
-                        date.Day.ToString(), MonthCalendar.LunarLabel(date), date == DateTime.Today,
-                        date == panel.selected, date.Month != panel.selected.Month, HolidaySchedule.Mark(date));
+                        date.Day.ToString(), panel.Lunar(date), date == DateTime.Today,
+                        date == panel.selected, date.Month != panel.selected.Month, panel.Holiday(date));
                     if ((item->State & 0x10) != 0) DrawFocusRect(item->Dc, in item->Bounds);
                     return 1;
             }
         }
-        catch (Exception error) when (TodoPanel.IsOperationError(error))
+        catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
         {
             if (message != 0x2B) MessageBoxW(hwnd, error.Message, "月历操作失败", 0x10);
         }
