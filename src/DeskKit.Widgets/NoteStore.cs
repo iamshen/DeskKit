@@ -56,6 +56,13 @@ public sealed class NoteStore(string dataDirectory)
             id, ("$preset", preset));
     }
 
+    public bool SetFontSize(string id, int size)
+    {
+        if (size is < 12 or > 20) throw new ArgumentOutOfRangeException(nameof(size));
+        return Change("UPDATE notes SET font_size=$size, updated_at=unixepoch() WHERE id=$id AND coalesce(is_deleted,0)=0",
+            id, ("$size", size));
+    }
+
     public bool SetOpacity(string id, double opacity)
     {
         if (!double.IsFinite(opacity) || opacity is < 0 or > 1)

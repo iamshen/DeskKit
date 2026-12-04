@@ -29,6 +29,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private GCHandle self;
     private nint window, label, editor, image, previous, next, saveImage, colorPreset, background, stripe, font;
     private uint fontDpi;
+    private nint bodyFont, fontSizeMenu;
     private NoteColors colors;
     private bool dirty, hasClass, enlarged;
     private bool disposed;
@@ -73,6 +74,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             if (!AppendMenuW(GetSystemMenu(window, false), 0, 0x3100, "导出 Markdown…"))
                 throw new Win32Exception();
             AddFormatMenu();
+            AddFontSizeMenu();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
             editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
             // The accessibility proxy labels standard controls from the preceding static sibling.
@@ -190,9 +192,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         if (fontDpi != dpi)
         {
             nint previousFont = font;
-            font = CreateFontW(-Dip(Math.Clamp(note.FontSize, 12, 20)), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, "Segoe UI Variable Text");
+            font = CreateNoteFont(14);
             SendMessageW(label, 0x30, (nuint)font, 1);
-            SendMessageW(editor, 0x30, (nuint)font, 1);
+            ApplyBodyFont();
             SendMessageW(previous, 0x30, (nuint)font, 1);
             SendMessageW(saveImage, 0x30, (nuint)font, 1);
             SendMessageW(next, 0x30, (nuint)font, 1);
@@ -370,6 +372,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             window = 0;
         }
         header.Dispose();
+        if (bodyFont != 0) DeleteObject(bodyFont);
         if (font != 0) DeleteObject(font);
         if (background != 0) DeleteObject(background);
         if (stripe != 0) DeleteObject(stripe);
@@ -394,6 +397,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 return 0;
             case 0x112 when (wp & 0xfff0) == OpacityCommand:
                 note.ChangeOpacity();
+                return 0;
+            case 0x112 when (wp & 0xfff0) is >= FirstFontSize and <= LastFontSize:
+                Try(hwnd, () => note.SetFontSize(12 + ((int)(wp & 0xfff0) - FirstFontSize) / 16));
                 return 0;
             case 0x112 when (wp & 0xfff0) == 0x3100:
                 Try(hwnd, () => NoteExport.SaveMarkdown(hwnd, note.directory, note.ReadBody(), note.images.Select(note.OriginalPath).ToArray()));
