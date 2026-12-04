@@ -7,29 +7,35 @@ using Microsoft.Win32;
 
 namespace DeskKit.App;
 
-internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDisplay> apply)
+internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray)
 {
     private static nint active;
     private CalendarDisplay initial;
     private bool loginEnabled;
     private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("无法获取程序路径。");
 
-    public static void Show(nint owner, string directory, Action<CalendarDisplay> apply)
+    public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply) { initial = CalendarDisplay.Read(directory),
+            var center = new SettingsCenter(directory, apply, tray) { initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable) };
-            using var template = new NativeDialogTemplate("设置中心", 204, 142, 7);
+            using var template = new NativeDialogTemplate("设置中心", 204, (short)(tray is null ? 142 : 170), (ushort)(tray is null ? 7 : 9));
             const uint child = 0x50000000, tab = 0x10000;
             template.Item(8, 8, 185, 12, 103, 0x82, "常规设置", child);
             template.Item(8, 25, 185, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
             template.Item(8, 47, 185, 12, 100, 0x82, "轻办公组件", child);
             template.Item(8, 65, 185, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
             template.Item(8, 84, 185, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
-            template.Item(94, 116, 49, 18, 1, 0x80, "保存", child | tab | 1);
-            template.Item(147, 116, 49, 18, 2, 0x80, "取消", child | tab);
+            if (tray is not null)
+            {
+                template.Item(8, 108, 185, 12, 105, 0x82, "快捷搜索组合键", child);
+                template.Item(8, 122, 185, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
+            }
+            short buttonsY = (short)(tray is null ? 116 : 146);
+            template.Item(94, buttonsY, 49, 18, 1, 0x80, "保存", child | tab | 1);
+            template.Item(147, buttonsY, 49, 18, 2, 0x80, "取消", child | tab);
             var state = GCHandle.Alloc(center);
             try
             {
@@ -45,8 +51,15 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
         }
     }
 
-    private void Save(CalendarDisplay value, bool startAtLogin)
+    private void Save(nint hwnd, CalendarDisplay value, bool startAtLogin)
     {
+        if (tray is not null)
+        {
+            char* buffer = stackalloc char[128];
+            int length = GetDlgItemTextW(hwnd, 106, buffer, 128);
+            string requested = new(buffer, 0, length);
+            if (requested != tray.SearchShortcut) tray.ChangeSearchShortcut(directory, requested);
+        }
         if (value != initial)
         {
             value.Save(directory);
@@ -83,7 +96,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
         try
         {
             var center = (SettingsCenter)GCHandle.FromIntPtr(GetWindowLongPtrW(hwnd, offset)).Target!;
-            center.Save(new(IsDlgButtonChecked(hwnd, 101) == 1, IsDlgButtonChecked(hwnd, 102) == 1), IsDlgButtonChecked(hwnd, 104) == 1);
+            center.Save(hwnd, new(IsDlgButtonChecked(hwnd, 101) == 1, IsDlgButtonChecked(hwnd, 102) == 1), IsDlgButtonChecked(hwnd, 104) == 1);
             EndDialog(hwnd, 1);
         }
         catch (Exception error) when (error is InvalidDataException or System.Security.SecurityException || TodoPanel.IsOperationError(error))
@@ -93,6 +106,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
         return 1;
     }
 
+    [DllImport("user32", ExactSpelling = true)] private static extern int GetDlgItemTextW(nint hwnd, int id, char* buffer, int count);
     [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint GetModuleHandleW(string? name);
     [DllImport("user32", ExactSpelling = true, SetLastError = true)]
     private static extern nint DialogBoxIndirectParamW(nint module, byte* template, nint owner,

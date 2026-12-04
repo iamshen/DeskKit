@@ -100,7 +100,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 self.CheckWidgetReminders();
                 return 0;
             }
-            if (message == 0x0312 && wParam == SearchHotKey)
+            if (message == 0x0312 && self.searchHotKeyRegistered && wParam == (nuint)self.searchHotKeyId)
             {
                 self.Command(SearchCommand);
                 return 0;
@@ -146,7 +146,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             if (NewNote is not null)
                 AppendMenuW(menu, 0, NoteCommand, "新建桌面便签");
             if (openSearch is not null)
-                AppendMenuW(menu, 0, SearchCommand, searchHotKeyRegistered ? "快捷搜索\tAlt+X" : "快捷搜索");
+                AppendMenuW(menu, 0, SearchCommand, searchHotKeyRegistered ? "快捷搜索\t" + SearchShortcut : "快捷搜索");
             if (desktopMenu is not null)
                 AppendMenuW(menu, DesktopMenuState(), DesktopMenuCommand, "桌面右键菜单");
             if (newFence is not null || mapFolder is not null)

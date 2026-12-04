@@ -28,6 +28,15 @@ public sealed partial class LayoutStore
     public int SnapshotCount => snapshots.Count;
     public LayoutTheme Theme => ReadTheme(document["theme"]) ?? new();
 
+    public string SearchHotkey => document["theme"] is JsonObject theme
+        ? ThemeText(theme["search_hotkey"]) ?? "Alt+X" : "Alt+X";
+
+    public void SetSearchHotkey(string hotkey)
+    {
+        if (document["theme"] is null) document["theme"] = new JsonObject();
+        AsObject(document["theme"], "主题")["search_hotkey"] = hotkey;
+    }
+
     public bool DoubleClickHideIcons => document["theme"] is JsonObject theme
         ? ValueOr(theme["double_click_hide_icons"], true, "桌面双击开关")
         : true;
