@@ -15,12 +15,12 @@ public sealed class IconRecovery : IDisposable
     private static readonly NamedWaitHandleOptions LocalUser = new() { CurrentUserOnly = true, CurrentSessionOnly = true };
     private static readonly NamedWaitHandleOptions GlobalUser = new() { CurrentUserOnly = true, CurrentSessionOnly = false };
 
-    private readonly string snapshotPath;
+    private readonly string? snapshotPath;
     private readonly Guid token;
     private readonly Process watcher;
     private EventWaitHandle? release;
 
-    private IconRecovery(string snapshotPath, Guid token, Process watcher, EventWaitHandle release)
+    private IconRecovery(string? snapshotPath, Guid token, Process watcher, EventWaitHandle release)
     {
         this.snapshotPath = snapshotPath;
         this.token = token;
@@ -34,13 +34,23 @@ public sealed class IconRecovery : IDisposable
         RepairStoppedOwner(GetSnapshotPath(cacheDirectory));
     }
 
-    public static IconRecovery? TakeOver(string cacheDirectory)
+    public static IconRecovery? TakeOver(string cacheDirectory) => Start(cacheDirectory, measureOnly: false);
+
+    public static IconRecovery? MeasureWatchdog(string cacheDirectory) => Start(cacheDirectory, measureOnly: true);
+
+    private static IconRecovery? Start(string cacheDirectory, bool measureOnly)
     {
         using var recoveryLock = RecoveryLock.Acquire();
         var path = GetSnapshotPath(cacheDirectory);
-        RepairStoppedOwner(path);
+        if (measureOnly)
+        {
+            if (File.Exists(path) || !File.Exists(Path.Combine(AppContext.BaseDirectory, "DeskKit.Guard.exe")))
+                throw new IOException("组合测量需要原生守护和没有恢复快照的临时便携目录。");
+        }
+        else
+            RepairStoppedOwner(path);
 
-        if (DesktopManager.CheckForClose() || !DesktopIconPreference.CanTakeOver())
+        if (DesktopManager.CheckForClose() || (!measureOnly && !DesktopIconPreference.CanTakeOver()))
         {
             return null;
         }
@@ -53,7 +63,7 @@ public sealed class IconRecovery : IDisposable
 
         try
         {
-            WriteSnapshot(path, snapshot);
+            if (!measureOnly) WriteSnapshot(path, snapshot);
             try
             {
                 watchdog = StartWatchdog(cacheDirectory, snapshot);
@@ -66,7 +76,7 @@ public sealed class IconRecovery : IDisposable
             catch
             {
                 // The Shell preference has not been modified by this owner.
-                File.Delete(path);
+                if (!measureOnly) File.Delete(path);
                 releaseEvent.Set();
                 throw;
             }
@@ -75,23 +85,23 @@ public sealed class IconRecovery : IDisposable
             {
                 if (DesktopManager.CheckForClose())
                 {
-                    File.Delete(path);
+                    if (!measureOnly) File.Delete(path);
                     ReleaseWatchdog(watchdog, releaseEvent);
                     watchdog.Dispose();
                     releaseEvent.Dispose();
                     return null;
                 }
 
-                DesktopIconPreference.Apply(hidden: true);
+                if (!measureOnly) DesktopIconPreference.Apply(hidden: true);
             }
             catch
             {
-                Restore(path, snapshot);
+                if (!measureOnly) Restore(path, snapshot);
                 releaseEvent.Set();
                 throw;
             }
 
-            return new IconRecovery(path, snapshot.Token, watchdog, releaseEvent);
+            return new IconRecovery(measureOnly ? null : path, snapshot.Token, watchdog, releaseEvent);
         }
         catch
         {
@@ -111,8 +121,9 @@ public sealed class IconRecovery : IDisposable
 
         using (watcher)
         {
-            using (var recoveryLock = RecoveryLock.Acquire())
+            if (snapshotPath is not null)
             {
+                using var recoveryLock = RecoveryLock.Acquire();
                 RestoreOwnedSnapshot(snapshotPath, token);
             }
 

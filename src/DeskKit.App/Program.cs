@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using DeskKit.Host.Desktop;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Storage;
@@ -111,6 +112,9 @@ internal static class Program
             if (args.Length != 0 && args[0] == "--preview-desktop-menu-settings")
                 return args.Length == 3 ? DesktopMenuSettingsPreview.Run(args[1], args[2]) : 2;
 
+            bool measureMountedHost = args.Length != 0 && args[0] == "--measure-mounted-host";
+            if (measureMountedHost && (args.Length != 1 || !File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"))))
+                return 2;
             DesktopMenuAction? startupAction = null;
             if (args.Length != 0 && args[0] == DesktopMenuRegistration.ActionSwitch)
             {
@@ -123,6 +127,7 @@ internal static class Program
             var pipe = new HostPipe();
             if (instance is null)
             {
+                if (measureMountedHost) return 2;
                 var request = startupAction is { } action ? pipe.TryDesktopActionAsync(action) : pipe.TryActivateAsync();
                 if (request.GetAwaiter().GetResult())
                     return 0;
@@ -134,7 +139,7 @@ internal static class Program
                 return 0;
 
             var paths = PathResolver.Initialize();
-            IconRecovery.RepairPending(paths.CacheDirectory);
+            if (!measureMountedHost) IconRecovery.RepairPending(paths.CacheDirectory);
             ApplyWidgetImport(paths.DataDirectory);
 
             while (true)
@@ -159,7 +164,8 @@ internal static class Program
                         listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, menu.Post, stopping.Token);
                         if (listener.IsFaulted)
                             listener.GetAwaiter().GetResult();
-                        var desktop = new MountedDesktop(hwnd, () => restart = true, paths, menu);
+                        var desktop = new MountedDesktop(hwnd, () => restart = true, paths, menu, measureMountedHost);
+                        if (measureMountedHost) Console.WriteLine($"mounted tick={Stopwatch.GetTimestamp()}");
                         startupAction = null;
                         return desktop;
                     });
@@ -215,11 +221,11 @@ internal sealed class MountedDesktop : IDisposable
     private readonly QuickSearchSession search;
     private readonly WidgetSyncMonitor widgetMonitor;
 
-    public MountedDesktop(nint hwnd, Action restart, StoragePaths paths, DesktopMenuMailbox menu)
+    public MountedDesktop(nint hwnd, Action restart, StoragePaths paths, DesktopMenuMailbox menu, bool measure = false)
     {
         string dataDirectory = paths.DataDirectory;
         string cacheDirectory = paths.CacheDirectory;
-        fences = new FenceSession(hwnd, dataDirectory);
+        fences = new FenceSession(hwnd, dataDirectory, measure ? [] : null, traceFrames: measure);
         todos = new TodoPanelSession(dataDirectory, desktopHosted: true);
         calendar = new CalendarPanel(dataDirectory, desktopHosted: true);
         notes = new NoteSession(dataDirectory, desktopHosted: true);
@@ -237,7 +243,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure,
                     search, applyTodoDisplay: todos.ApplyDisplay, applyRules: fences.ApplyRules,
                     applyAppearance: fences.ApplyAppearance, layoutRestored: tray.RestartDesktop, portableMode: paths.IsPortable,
-                    applyDesktopDoubleClick: ApplyDesktopDoubleClick);
+                    applyDesktopDoubleClick: measure ? null : ApplyDesktopDoubleClick);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
@@ -250,11 +256,11 @@ internal sealed class MountedDesktop : IDisposable
                     calendar.RefreshPosition();
                 };
                 tray.OpenNoteBin = notes.ShowBin;
-                tray.AttachDesktopMenu(menu);
+                if (!measure) tray.AttachDesktopMenu(menu);
                 if (fences.HasWindows)
                 {
-                    ApplyDesktopDoubleClick(fences.DoubleClickEnabled);
-                    recovery = IconRecovery.TakeOver(cacheDirectory);
+                    if (!measure) ApplyDesktopDoubleClick(fences.DoubleClickEnabled);
+                    recovery = measure ? IconRecovery.MeasureWatchdog(cacheDirectory) : IconRecovery.TakeOver(cacheDirectory);
                 }
                 notes.Restore(tray.Handle);
                 Program.ConfigureWidgetMonitor(widgetMonitor, dataDirectory);

@@ -61,6 +61,7 @@ class Preview:
         self.process = process
         self.window = window
         self.records = []
+        self.mounted_tick = None
         self.ready = threading.Condition()
         rect = w.RECT()
         assert window_rect(window, c.byref(rect))
@@ -84,6 +85,10 @@ class Preview:
             if match := frame_line.fullmatch(line.strip()):
                 with self.ready:
                     self.records.append(tuple(map(int, match.groups())))
+                    self.ready.notify_all()
+            elif line.startswith("mounted tick="):
+                with self.ready:
+                    self.mounted_tick = int(line.strip().removeprefix("mounted tick="))
                     self.ready.notify_all()
 
     def submitted(self, since, items, icons=None):

@@ -78,7 +78,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
         string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels>>> loadIcons,
-        bool list = false, bool collapsed = false, bool initiallyVisible = true, string? previewWallpaper = null)
+        bool list = false, bool collapsed = false, bool initiallyVisible = true, string? previewWallpaper = null,
+        Action<long, int, int>? framePresented = null)
     {
         this.title = title;
         this.items = items;
@@ -90,6 +91,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         requestedHeight = collapsed ? FenceTokens.Header : logicalHeight;
         standalone = host == 0;
         shown = initiallyVisible;
+        FramePresented = framePresented;
         icons = new FenceIconCache(loadIcons);
         try
         {

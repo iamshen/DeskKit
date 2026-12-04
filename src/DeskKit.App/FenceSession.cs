@@ -139,11 +139,10 @@ internal sealed partial class FenceSession : IDisposable
             string title = GetTitle(placement.Title, mappedRoot, currentDirectory);
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
                 ReadViewItems(roots, placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
-                placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible, previewWallpaper: previewWallpaper);
+                placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible, previewWallpaper: previewWallpaper,
+                framePresented: traceFrames ? TraceFrame : null);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);
-            if (traceFrames)
-                window.FramePresented += (tick, items, icons) => Console.WriteLine($"frame tick={tick} items={items} icons={icons}");
             window.IsLocked = placement.IsLocked;
             window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, CollapseDelay(placement), layout.EdgeDistance);
             window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse);
@@ -160,6 +159,9 @@ internal sealed partial class FenceSession : IDisposable
             view.SetDropAvailable(visible);
         }
     }
+
+    private static void TraceFrame(long tick, int items, int icons) =>
+        Console.WriteLine($"frame tick={tick} items={items} icons={icons}");
 
     private static string GetTitle(string title, string? mappedRoot, string? currentDirectory) =>
         mappedRoot is null ? title : currentDirectory is null ? $"↗ {title}" : $"↗ {title} · {DirectoryLabel(currentDirectory)}";
