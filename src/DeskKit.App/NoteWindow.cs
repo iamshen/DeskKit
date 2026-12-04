@@ -1,0 +1,400 @@
+using System.ComponentModel;
+using System.Drawing;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using DeskKit.Host.Rendering;
+using DeskKit.Widgets;
+using Microsoft.Data.Sqlite;
+
+namespace DeskKit.App;
+
+internal sealed unsafe partial class NoteWindow : IDisposable
+{
+    private const string WindowClass = "DeskKit.Note";
+    private const int BodyId = 302, ImageId = 303, PreviousId = 304, NextId = 305;
+    private const uint VisibleChild = 0x50000000;
+    private const uint Paste = 0x0302;
+    private const int SaveTimer = 1;
+    private readonly NoteStore store;
+    private readonly DesktopNote note;
+    private readonly string directory;
+    private readonly Func<NoteImage?>? previewImage;
+    private readonly Action closed;
+    private readonly NoteHeader header = new();
+    private readonly List<string> images;
+    private readonly nint module = GetModuleHandleW(null);
+    private static int windowCount;
+    private GCHandle self;
+    private nint window, label, editor, image, previous, next, background, stripe, font;
+    private uint fontDpi;
+    private NoteColors colors;
+    private bool dirty, hasClass, enlarged;
+    private bool disposed;
+    private int imageIndex;
+    private NotePicture? picture;
+
+    public NoteWindow(nint owner, DesktopNote note, Rectangle bounds, string directory, NoteStore store,
+        Func<NoteImage?>? previewImage, Action closed)
+    {
+        this.directory = directory;
+        this.note = note;
+        this.store = store;
+        this.previewImage = previewImage;
+        this.closed = closed;
+        images = [.. note.Images];
+        imageIndex = Math.Max(0, images.Count - 1);
+        try
+        {
+            if (windowCount == 0)
+            {
+                fixed (char* name = WindowClass)
+                {
+                    Class cls = new() { Size = (uint)sizeof(Class), Procedure = &WindowProc, Instance = module,
+                        Name = name, Cursor = LoadCursorW(0, 32512) };
+                    if (RegisterClassExW(ref cls) == 0)
+                        throw new Win32Exception();
+                }
+            }
+            windowCount++;
+            hasClass = true;
+            self = GCHandle.Alloc(this);
+            window = CreateWindowExW(0x00080080, WindowClass, string.IsNullOrWhiteSpace(note.Title) ? "便签" : note.Title,
+                0x80CC0000, bounds.X, bounds.Y, bounds.Width, bounds.Height, owner, 0, module, GCHandle.ToIntPtr(self));
+            if (window == 0)
+                throw new Win32Exception();
+
+            label = Child("STATIC", "便签正文", VisibleChild, 301);
+            editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
+            // The accessibility proxy labels standard controls from the preceding static sibling.
+            SetWindowPos(editor, label, 0, 0, 0, 0, 0x13);
+            image = Child("BUTTON", "查看图片", 0x4001000B, ImageId);
+            previous = Child("BUTTON", "上一张", 0x40010000, PreviousId);
+            next = Child("BUTTON", "下一张", 0x40010000, NextId);
+            foreach (nint control in new[] { editor, image, previous, next })
+            {
+                if (!SetWindowSubclass(control, &ControlProc, 1, (nuint)GCHandle.ToIntPtr(self)))
+                    throw new Win32Exception();
+            }
+            SetLayeredWindowAttributes(window, 0, (byte)Math.Round(Math.Clamp(note.Opacity, 0, 1) * 255), 2);
+            if (note.Topmost)
+                SetWindowPos(window, (nint)(-1), 0, 0, 0, 0, 0x13);
+            ApplyPalette();
+            Layout();
+            ReadPicture();
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public void Show(bool activate)
+    {
+        ShowWindow(window, activate ? 5 : 8);
+        if (activate)
+        {
+            SetForegroundWindow(window);
+            SetFocus(enlarged ? image : editor);
+        }
+    }
+
+    private nint Child(string type, string title, uint style, int id)
+    {
+        nint control = CreateWindowExW(0, type, title, style, 0, 0, 0, 0, window, id, module, 0);
+        return control != 0 ? control : throw new Win32Exception();
+    }
+
+    internal static void Try(nint owner, Action action)
+    {
+        try { action(); }
+        catch (Exception error) when (IsOperationError(error))
+        {
+            MessageBoxW(owner, error.Message, "便签操作失败", 0x10);
+        }
+    }
+
+    private static bool IsOperationError(Exception error) => error is SqliteException or IOException or
+        UnauthorizedAccessException or Win32Exception or COMException or InvalidOperationException or ArgumentException;
+
+    public void SaveBounds() => Try(window, () =>
+    {
+        if (!GetWindowRect(window, out var bounds))
+            throw new Win32Exception();
+        var rectangle = Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
+        var monitor = FenceMonitors.FindForBounds(FenceMonitors.Read(), rectangle);
+        var logical = monitor.ToLogical(rectangle);
+        store.Move(note.Id, new(monitor.Display.DeviceId, (int)Math.Round(logical.X), (int)Math.Round(logical.Y),
+            (int)Math.Round(logical.Width), (int)Math.Round(logical.Height)));
+    });
+
+    private void Flush()
+    {
+        if (!dirty)
+            return;
+        KillTimer(window, SaveTimer);
+        int length = GetWindowTextLengthW(editor);
+        var buffer = new char[length + 1];
+        fixed (char* text = buffer)
+            length = GetWindowTextW(editor, text, buffer.Length);
+        store.Edit(note.Id, note.Title, new string(buffer, 0, length));
+        dirty = false;
+    }
+
+    private void ApplyPalette()
+    {
+        colors = NoteColors.Resolve(note.ColorPreset);
+        if (background != 0) DeleteObject(background);
+        if (stripe != 0) DeleteObject(stripe);
+        background = CreateSolidBrush(ColorRef(colors.Body));
+        stripe = CreateSolidBrush(ColorRef(colors.Header));
+        InvalidateRect(window, 0, true);
+        InvalidateRect(label, 0, true);
+        InvalidateRect(editor, 0, true);
+        InvalidateRect(image, 0, true);
+    }
+
+    private static uint ColorRef(uint rgb) => (rgb >> 16) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16);
+
+    private int Dip(int value) => (int)Math.Round(value * GetDpiForWindow(window) / 96d);
+
+    private void Layout()
+    {
+        uint dpi = GetDpiForWindow(window);
+        if (fontDpi != dpi)
+        {
+            nint previousFont = font;
+            font = CreateFontW(-Dip(Math.Clamp(note.FontSize, 12, 20)), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, "Segoe UI Variable Text");
+            SendMessageW(label, 0x30, (nuint)font, 1);
+            SendMessageW(editor, 0x30, (nuint)font, 1);
+            SendMessageW(previous, 0x30, (nuint)font, 1);
+            SendMessageW(next, 0x30, (nuint)font, 1);
+            if (previousFont != 0) DeleteObject(previousFont);
+            fontDpi = dpi;
+        }
+        GetClientRect(window, out Rect bounds);
+        int padding = Dip(8), contentTop = Dip(32) + padding;
+        int width = Math.Max(1, bounds.Right - 2 * padding), height = Math.Max(1, bounds.Bottom - contentTop - padding);
+        int imageHeight = images.Count == 0 ? 0 : enlarged ? height : height / 2;
+        int editorHeight = images.Count == 0 ? height : Math.Max(1, height - imageHeight - padding);
+        bool navigation = images.Count > 1;
+        int buttons = navigation ? Dip(28) : 0;
+        MoveWindow(label, Dip(10), Dip(6), width, Dip(20), true);
+        MoveWindow(editor, padding, contentTop, width, editorHeight, true);
+        ShowWindow(editor, enlarged ? 0 : 8);
+        if (imageHeight > 0)
+        {
+            int imageTop = enlarged ? contentTop : contentTop + editorHeight + padding;
+            MoveWindow(image, padding, imageTop, width, Math.Max(1, imageHeight - buttons), true);
+            MoveWindow(previous, padding, imageTop + imageHeight - buttons, Dip(74), buttons, true);
+            MoveWindow(next, padding + Dip(82), imageTop + imageHeight - buttons, Dip(74), buttons, true);
+            ShowWindow(image, 8);
+            ShowWindow(previous, navigation ? 8 : 0);
+            ShowWindow(next, navigation ? 8 : 0);
+        }
+    }
+
+    private void ReadPicture()
+    {
+        picture = null;
+        if (images.Count > 0 && GetClientRect(image, out Rect bounds))
+        {
+            try
+            {
+                string relative = images[imageIndex];
+                string filename = Path.GetFileName(relative);
+                if (relative is not ("images/" or "images\\") &&
+                    (relative == "images/" + filename || relative == "images\\" + filename))
+                    picture = NotePicture.Read(Path.Combine(directory, "images", filename), bounds.Right - 8, bounds.Bottom - 8);
+            }
+            catch (Exception error) when (IsOperationError(error)) { }
+            string caption = enlarged ? "返回正文" : $"查看图片 {imageIndex + 1}/{images.Count}";
+            SetWindowTextW(image, picture is null && !enlarged ? "图片不可用" : caption);
+            InvalidateRect(image, 0, true);
+        }
+    }
+
+    private bool Attach()
+    {
+        bool handled = false;
+        Try(window, () =>
+        {
+            string relative;
+            using (NoteImage? original = previewImage is null ? NoteClipboard.Read(window) : previewImage())
+            {
+                if (original is null)
+                    return;
+                handled = true;
+                relative = store.AttachImage(note.Id, original.Stream, original.Extension);
+            }
+            images.Add(relative);
+            imageIndex = images.Count - 1;
+            Layout();
+            ReadPicture();
+        });
+        return handled;
+    }
+
+    private void Command(int id)
+    {
+        switch (id)
+        {
+            case ImageId:
+                enlarged = !enlarged;
+                Layout();
+                ReadPicture();
+                SetFocus(enlarged ? image : editor);
+                break;
+            case PreviousId when images.Count > 1:
+            case NextId when images.Count > 1:
+                imageIndex = (imageIndex + images.Count + (id == NextId ? 1 : -1)) % images.Count;
+                ReadPicture();
+                break;
+        }
+    }
+
+    private void PaintInterior(nint dc)
+    {
+        GetClientRect(window, out var bounds);
+        FillRect(dc, in bounds, background);
+        try { header.Draw(dc, bounds.Right, Math.Min(bounds.Bottom, Dip(32)), GetDpiForWindow(window), colors.Header); }
+        catch (Exception error) when (error is COMException or Win32Exception)
+        {
+            bounds.Bottom = Math.Min(bounds.Bottom, Dip(32));
+            FillRect(dc, in bounds, stripe);
+        }
+    }
+
+    private void DrawImage(in DrawItem item)
+    {
+        Rect rect = item.Bounds;
+        FillRect(item.Dc, in rect, background);
+        if (picture is { } bitmap)
+        {
+            BitmapInfo info = new() { Size = (uint)sizeof(BitmapInfo), Width = bitmap.Width,
+                Height = -bitmap.Height, Planes = 1, Bits = 32 };
+            fixed (byte* data = bitmap.Bgra)
+                StretchDIBits(item.Dc, (rect.Right - bitmap.Width) / 2, (rect.Bottom - bitmap.Height) / 2,
+                    bitmap.Width, bitmap.Height, 0, 0, bitmap.Width, bitmap.Height, data, in info, 0, 0xCC0020);
+        }
+        else
+        {
+            SetTextColor(item.Dc, ColorRef(colors.Text));
+            SetBkMode(item.Dc, 1);
+            DrawTextW(item.Dc, "图片不可用", -1, ref rect, 0x25);
+        }
+        if ((item.State & 0x10) != 0)
+            DrawFocusRect(item.Dc, in rect);
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        if (window != 0)
+        {
+            Try(window, Flush);
+            DestroyWindow(window);
+            window = 0;
+        }
+        header.Dispose();
+        if (font != 0) DeleteObject(font);
+        if (background != 0) DeleteObject(background);
+        if (stripe != 0) DeleteObject(stripe);
+        if (self.IsAllocated) self.Free();
+        if (hasClass && --windowCount == 0) UnregisterClassW(WindowClass, module);
+        closed();
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint WindowProc(nint hwnd, uint message, nuint wp, nint lp)
+    {
+        if (message == 0x81) // WM_NCCREATE, first field of CREATESTRUCT is lpCreateParams.
+            SetWindowLongPtrW(hwnd, -21, *(nint*)lp);
+        nint state = GetWindowLongPtrW(hwnd, -21);
+        if (state == 0 || GCHandle.FromIntPtr(state).Target is not NoteWindow { editor: not 0 } note)
+            return DefWindowProcW(hwnd, message, wp, lp);
+        switch (message)
+        {
+            case 0x10: // WM_CLOSE
+                note.Dispose();
+                return 0;
+            case 5: // WM_SIZE
+                note.Layout();
+                break;
+            case 0x02E0: // WM_DPICHANGED
+                Rect proposed = *(Rect*)lp;
+                SetWindowPos(hwnd, 0, proposed.Left, proposed.Top, proposed.Right - proposed.Left, proposed.Bottom - proposed.Top, 0x14);
+                note.Layout();
+                note.ReadPicture();
+                return 0;
+            case 0x232: // WM_EXITSIZEMOVE
+                note.SaveBounds();
+                note.ReadPicture();
+                return 0;
+            case 0x111: // WM_COMMAND
+                if (lp == note.editor && (wp >> 16) == 0x300) // EN_CHANGE
+                {
+                    note.dirty = true;
+                    SetTimer(hwnd, SaveTimer, 300, 0);
+                }
+                else if (lp != 0 && (wp >> 16) == 0)
+                    note.Command((int)wp & 0xffff);
+                return 0;
+            case 0x113 when wp == SaveTimer:
+                Try(hwnd, note.Flush);
+                return 0;
+            case 0x15:
+            case 0x1A:
+                note.ApplyPalette();
+                break;
+            case 0x133: // WM_CTLCOLOREDIT
+            case 0x138: // WM_CTLCOLORSTATIC
+                uint backdrop = lp == note.label ? note.colors.Header : note.colors.Body;
+                SetTextColor((nint)wp, ColorRef(note.colors.Text));
+                SetBkColor((nint)wp, ColorRef(backdrop));
+                return lp == note.label ? note.stripe : note.background;
+            case 0xF: // WM_PAINT
+                nint dc = BeginPaint(hwnd, out Paint paint);
+                try { note.PaintInterior(dc); }
+                finally { EndPaint(hwnd, in paint); }
+                return 0;
+            case 0x318: // WM_PRINTCLIENT
+                note.PaintInterior((nint)wp);
+                return 0;
+            case 0x14: // WM_ERASEBKGND
+                return 1;
+            case 0x2B when wp == ImageId: // WM_DRAWITEM
+                note.DrawImage(in *(DrawItem*)lp);
+                return 1;
+        }
+        return DefWindowProcW(hwnd, message, wp, lp);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint ControlProc(nint hwnd, uint message, nuint wp, nint lp, nuint id, nuint reference)
+    {
+        var note = (NoteWindow)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (message == 0x100 && wp == 9)
+        {
+            Span<nint> order = stackalloc nint[4];
+            int count = 0;
+            if (!note.enlarged) order[count++] = note.editor;
+            if (note.images.Count > 0) order[count++] = note.image;
+            if (note.images.Count > 1)
+            {
+                order[count++] = note.previous;
+                order[count++] = note.next;
+            }
+            int current = order[..count].IndexOf(hwnd);
+            SetFocus(order[(current + count + (GetKeyState(0x10) < 0 ? -1 : 1)) % count]);
+            return 0;
+        }
+        if (message == 0x102 && wp == 9)
+            return 0;
+        if (hwnd == note.editor && (message == Paste || (message == 0x102 && wp == 0x16)) && note.Attach())
+            return 0;
+        return DefSubclassProc(hwnd, message, wp, lp);
+    }
+}

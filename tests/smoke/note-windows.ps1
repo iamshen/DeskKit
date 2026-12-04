@@ -1,0 +1,208 @@
+﻿param([string]$Executable = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName Accessibility, System.Drawing
+Add-Type -ReferencedAssemblies Accessibility, System.Drawing @'
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class NoteSmoke
+{
+    [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
+    [DllImport("user32", CharSet=CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string title);
+    [DllImport("user32")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32")] public static extern bool IsWindow(IntPtr window);
+    [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32")] public static extern bool GetWindowRect(IntPtr window, out Rect bounds);
+    [DllImport("user32")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
+    [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
+    [DllImport("user32", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
+    [DllImport("user32", EntryPoint="SendMessageW", CharSet=CharSet.Unicode)] public static extern IntPtr SetText(IntPtr window, uint message, IntPtr wp, string text);
+    [DllImport("user32", EntryPoint="SendMessageW", CharSet=CharSet.Unicode)] private static extern IntPtr ReadText(IntPtr window, uint message, IntPtr size, StringBuilder text);
+    [DllImport("user32")] private static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+    [DllImport("user32")] private static extern bool ClientToScreen(IntPtr hwnd, ref Point point);
+    [DllImport("user32")] private static extern bool GetClientRect(IntPtr hwnd, out Rect bounds);
+    [DllImport("oleacc")] private static extern int AccessibleObjectFromWindow(IntPtr window, uint obj, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible accessible);
+
+    public static IntPtr[] Find(uint process, string type)
+    {
+        var matches = new List<IntPtr>();
+        IntPtr window = IntPtr.Zero;
+        while ((window = FindWindowEx(IntPtr.Zero, window, type, null)) != IntPtr.Zero)
+        {
+            uint owner;
+            if (GetWindowThreadProcessId(window, out owner) != 0 && owner == process) matches.Add(window);
+        }
+        return matches.ToArray();
+    }
+
+    public static string Name(IntPtr window)
+    {
+        var iid = typeof(Accessibility.IAccessible).GUID;
+        Accessibility.IAccessible accessible;
+        Marshal.ThrowExceptionForHR(AccessibleObjectFromWindow(window, unchecked((uint)-4), ref iid, out accessible));
+        try { return accessible.get_accName(0); }
+        finally { Marshal.ReleaseComObject(accessible); }
+    }
+
+    public static string Content(IntPtr window)
+    {
+        var text = new StringBuilder(4096);
+        ReadText(window, 0xD, (IntPtr)text.Capacity, text);
+        return text.ToString();
+    }
+
+    public static string Position(IntPtr window)
+    {
+        Rect bounds;
+        if (!GetWindowRect(window, out bounds)) throw new InvalidOperationException();
+        return String.Format("{0},{1},{2},{3}", bounds.Left, bounds.Top, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top);
+    }
+
+    public static Color Picture(IntPtr window, IntPtr picture)
+    {
+        Rect bounds, client;
+        var origin = new Point();
+        if (!GetWindowRect(window, out bounds) || !ClientToScreen(picture, ref origin) || !GetClientRect(picture, out client))
+            throw new InvalidOperationException("Cannot locate picture");
+        using (var bitmap = new Bitmap(bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            IntPtr dc = graphics.GetHdc();
+            try { if (!PrintWindow(window, dc, 0)) throw new InvalidOperationException("PrintWindow failed"); }
+            finally { graphics.ReleaseHdc(dc); }
+            return bitmap.GetPixel(origin.X - bounds.Left + client.Right / 2, origin.Y - bounds.Top + client.Bottom / 2);
+        }
+    }
+}
+'@
+
+$executablePath = (Resolve-Path -LiteralPath $Executable).Path
+$tempBase = [IO.Path]::GetTempPath()
+$testFolder = Join-Path $tempBase ('DeskKit-note-ui-' + [Guid]::NewGuid().ToString('N'))
+$process = $null
+
+function Wait-Notes($class, $count) {
+    for ($i = 0; $i -lt 120; $i++) {
+        $windows = [NoteSmoke]::Find($process.Id, $class)
+        if ($windows.Count -eq $count -and ($class -ne 'DeskKit.Note' -or
+            @($windows | Where-Object { [NoteSmoke]::IsWindowVisible($_) -and [NoteSmoke]::GetDlgItem($_, 302) -ne 0 }).Count -eq $count)) {
+            return $windows
+        }
+        if ($process.HasExited) { throw "Native preview exited: $($process.ExitCode)" }
+        Start-Sleep -Milliseconds 25
+    }
+    throw "Expected $count $class windows"
+}
+
+function Launch-Preview($data, $source) {
+    $arguments = @('--preview-notes', ('"' + $data + '"'))
+    if ($source) { $arguments += ('"' + $source + '"') }
+    Start-Process -FilePath $executablePath -ArgumentList $arguments -PassThru
+}
+
+function Exit-Preview {
+    [void][NoteSmoke]::PostMessage($tray, 0x111, [IntPtr]2, [IntPtr]::Zero)
+    if (!$process.WaitForExit(3500) -or $process.ExitCode -ne 0) { throw 'Preview quit failed' }
+}
+
+function Assert-Picture($note, $picture) {
+    if (![NoteSmoke]::IsWindowVisible($picture)) { throw 'Image control is hidden' }
+    Start-Sleep -Milliseconds 150
+    $color = [NoteSmoke]::Picture($note, $picture)
+    if ($color.R -ne 104 -or $color.G -ne 46 -or $color.B -ne 209) { throw "Incorrect rendered image pixel: $color" }
+    "WIC preview pixel=$($color.R),$($color.G),$($color.B)"
+}
+
+try {
+    [void][NoteSmoke]::SetThreadDpiAwarenessContext([IntPtr](-4))
+    $data = Join-Path $testFolder 'data'
+    $fixture = Join-Path $testFolder 'fixture.png'
+    $bmpOriginal = Join-Path $testFolder 'fixture.bmp'
+    $dibFixture = Join-Path $testFolder 'fixture.dib'
+    [void][IO.Directory]::CreateDirectory($testFolder)
+    $bitmap = New-Object Drawing.Bitmap 2048,1024
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.Clear([Drawing.Color]::FromArgb(104,46,209))
+        $bitmap.Save($fixture, [Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Save($bmpOriginal, [Drawing.Imaging.ImageFormat]::Bmp)
+    } finally { $graphics.Dispose(); $bitmap.Dispose() }
+    $bmpStream = [IO.File]::OpenRead($bmpOriginal)
+    $dibStream = [IO.File]::Create($dibFixture)
+    try {
+        $bmpStream.Position = 14
+        $bmpStream.CopyTo($dibStream)
+    } finally { $dibStream.Dispose(); $bmpStream.Dispose() }
+
+    $process = Launch-Preview $data $fixture
+    $tray = Wait-Notes 'DeskKit.Tray' 1
+    if (Test-Path -LiteralPath $data) { throw 'Empty startup created the widget database' }
+    [void][NoteSmoke]::PostMessage($tray, 0x111, [IntPtr]9, [IntPtr]::Zero)
+    $first = Wait-Notes 'DeskKit.Note' 1
+    [void][NoteSmoke]::PostMessage($tray, 0x111, [IntPtr]9, [IntPtr]::Zero)
+    $second = Wait-Notes 'DeskKit.Note' 2 | Where-Object { $_ -ne $first }
+    $editor = [NoteSmoke]::GetDlgItem($first, 302)
+    $picture = [NoteSmoke]::GetDlgItem($first, 303)
+    if ([NoteSmoke]::Name($editor) -cne '便签正文') { throw ('Incorrect editor accessibility name: ' + [NoteSmoke]::Name($editor)) }
+    [void][NoteSmoke]::SetText($editor, 0xC2, [IntPtr]1, "第一张便签`r`nsecond line")
+    [void][NoteSmoke]::SetText([NoteSmoke]::GetDlgItem($second, 302), 0xC2, [IntPtr]1, '第二张便签')
+    [void][NoteSmoke]::SetWindowPos($first, [IntPtr]::Zero, 54, 62, 366, 288, 0x14)
+    [void][NoteSmoke]::SendMessage($first, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+    $firstPosition = [NoteSmoke]::Position($first)
+    [void][NoteSmoke]::SetWindowPos($second, [IntPtr]::Zero, 380, 95, 329, 216, 0x14)
+    [void][NoteSmoke]::SendMessage($second, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
+    $secondPosition = [NoteSmoke]::Position($second)
+    [void][NoteSmoke]::SendMessage($editor, 0x302, [IntPtr]::Zero, [IntPtr]::Zero)
+    $saved = @(Get-ChildItem -LiteralPath (Join-Path $data 'images') -Filter '*.png' -File)
+    if ($saved.Count -ne 1 -or (Get-FileHash $fixture).Hash -ne (Get-FileHash $saved[0].FullName).Hash) { throw 'Original PNG did not survive the paste path' }
+    Assert-Picture $first $picture
+    if ([NoteSmoke]::Name($picture) -cne '查看图片 1/1') { throw 'Incorrect image accessibility name' }
+    [void][NoteSmoke]::SendMessage($picture, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Picture $first $picture
+    if ([NoteSmoke]::IsWindowVisible($editor) -or [NoteSmoke]::Name($picture) -cne '返回正文') { throw 'Enlarged view did not replace the editor' }
+    [void][NoteSmoke]::SendMessage($picture, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    [void][NoteSmoke]::SendMessage($editor, 0xB1, [IntPtr](-1), [IntPtr](-1))
+    [void][NoteSmoke]::SetText($editor, 0xC2, [IntPtr]1, '!')
+    [void][NoteSmoke]::SendMessage($first, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+    if ([NoteSmoke]::IsWindow($first)) { throw 'Note window survived close' }
+    Exit-Preview
+
+    $process = Launch-Preview $data
+    $tray = Wait-Notes 'DeskKit.Tray' 1
+    $restored = @{}
+    foreach ($note in (Wait-Notes 'DeskKit.Note' 2)) {
+        $content = [NoteSmoke]::Content([NoteSmoke]::GetDlgItem($note, 302))
+        $restored[$content] = $note
+    }
+    $first = $restored["第一张便签`r`nsecond line!"]
+    $second = $restored['第二张便签']
+    if (!$first -or !$second -or [NoteSmoke]::Position($first) -ne $firstPosition -or [NoteSmoke]::Position($second) -ne $secondPosition) {
+        $observed = $restored.GetEnumerator() | ForEach-Object { "[$($_.Key)] @ $([NoteSmoke]::Position($_.Value))" }
+        throw "Expected both notes at $firstPosition and $secondPosition. Observed: $($observed -join '; ')"
+    }
+    Assert-Picture $first ([NoteSmoke]::GetDlgItem($first, 303))
+    Exit-Preview
+
+    $dibData = Join-Path $testFolder 'dib-data'
+    $process = Launch-Preview $dibData $dibFixture
+    $tray = Wait-Notes 'DeskKit.Tray' 1
+    [void][NoteSmoke]::PostMessage($tray, 0x111, [IntPtr]9, [IntPtr]::Zero)
+    $note = Wait-Notes 'DeskKit.Note' 1
+    [void][NoteSmoke]::SendMessage([NoteSmoke]::GetDlgItem($note, 302), 0x302, [IntPtr]::Zero, [IntPtr]::Zero)
+    $saved = @(Get-ChildItem -LiteralPath (Join-Path $dibData 'images') -Filter '*.bmp' -File)
+    if ($saved.Count -ne 1 -or (Get-FileHash $bmpOriginal).Hash -ne (Get-FileHash $saved[0].FullName).Hash) { throw 'BMP file wrapping changed the image' }
+    Assert-Picture $note ([NoteSmoke]::GetDlgItem($note, 303))
+    Exit-Preview
+    "Two native notes recovered at $firstPosition and $secondPosition. MSAA names, edit/close, WM_PASTE, PNG and DIB payloads, and enlarged view passed. WinSta0 clipboard untouched."
+} finally {
+    if ($null -ne $process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force }
+    if ((Split-Path -Parent $testFolder) -eq $tempBase.TrimEnd('\') -and (Test-Path -LiteralPath $testFolder)) {
+        Remove-Item -LiteralPath $testFolder -Recurse
+    }
+}

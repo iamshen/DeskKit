@@ -35,4 +35,6 @@
 
 - 待办自绘原生列表需保留 `LBS_HASSTRINGS`，用 `LB_ADDSTRING` 提供辅助技术读取的完成状态和正文。`LB_GETITEMRECT` 以 `LB_ERR` 代表失败。`tests/smoke/todo-panel.ps1` 使用 MSAA 读名称，并通过 `PrintWindow` 默认标志从普通对话框读取勾选与删除线像素。
 
+- 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 从临时文件将 PNG 与 DIB 交给真实 `WM_PASTE` 处理链路，再用 `PrintWindow` 检查 WIC 缩放像素和重启恢复；WinSta0 剪贴板内容不参与测试。
+
 - 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。用 M2 驻留减量归档内的 `measure-preview-and-guard.ps1` 对 AOT 预览宿主与原生守护采集 `WorkingSet64`。20 MB 预算仍在 M2 验收。

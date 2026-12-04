@@ -10,7 +10,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private const uint Callback = 0x8001;
     private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5, OrganizeCommand = 6;
     private const uint MenuSeparator = 0x0800;
-    private const uint TodoCommand = 7, CalendarCommand = 10;
+    private const uint TodoCommand = 7, NoteCommand = 9, CalendarCommand = 10;
     private static TrayIcon? current;
     private readonly nint module = GetModuleHandleW(null);
     private readonly nint host;
@@ -24,6 +24,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public Action? ToggleFences { private get; set; }
     public Action<nint>? OpenCalendar { private get; set; }
     public Action<nint>? OpenTodos { private get; set; }
+    public Action<nint>? NewNote { private get; set; }
+    public nint Handle => window;
     private DesktopClickInput? desktopClicks;
 
     public void SetDesktopDoubleClick(Action? toggle)
@@ -126,6 +128,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 AppendMenuW(menu, 0, CalendarCommand, "月历");
             if (OpenTodos is not null)
                 AppendMenuW(menu, 0, TodoCommand, "待办");
+            if (NewNote is not null)
+                AppendMenuW(menu, 0, NoteCommand, "新建桌面便签");
             if (desktopMenu is not null)
                 AppendMenuW(menu, DesktopMenuState(), DesktopMenuCommand, "桌面右键菜单");
             if (newFence is not null || mapFolder is not null)
@@ -148,6 +152,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         {
             case CalendarCommand:
                 OpenCalendar?.Invoke(window);
+                break;
+            case NoteCommand:
+                NewNote?.Invoke(window);
                 break;
             case TodoCommand:
                 OpenTodos?.Invoke(window);

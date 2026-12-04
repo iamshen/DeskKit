@@ -28,6 +28,17 @@ internal static class Program
                 using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show };
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
+            if (args.Length != 0 && args[0] == "--preview-notes")
+            {
+                if (args.Length is not (2 or 3))
+                    return 2;
+                using var tray = new TrayIcon(0, restart: null);
+                using var notes = new NoteSession(Path.GetFullPath(args[1]), args.Length == 3
+                    ? () => NoteClipboard.ReadFixture(args[2]) : null);
+                tray.NewNote = notes.Create;
+                notes.Restore(tray.Handle);
+                return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+            }
             if (args.Length != 0 && args[0] == "--preview-todos")
             {
                 if (args.Length != 2)
@@ -121,12 +132,14 @@ internal sealed class MountedDesktop : IDisposable
     private readonly FenceSession fences;
     private readonly TodoPanelSession todos;
     private readonly CalendarPanel calendar;
+    private readonly NoteSession notes;
 
     public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory, DesktopMenuMailbox menu)
     {
         fences = new FenceSession(hwnd, dataDirectory);
         todos = new TodoPanelSession(dataDirectory);
         calendar = new CalendarPanel(dataDirectory);
+        notes = new NoteSession(dataDirectory);
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
@@ -137,16 +150,23 @@ internal sealed class MountedDesktop : IDisposable
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
                 tray.AttachDesktopMenu(menu);
+                tray.NewNote = notes.Create;
                 if (fences.HasWindows)
                 {
                     if (fences.DoubleClickEnabled)
                         tray.SetDesktopDoubleClick(fences.ToggleVisibility);
                     recovery = IconRecovery.TakeOver(cacheDirectory);
                 }
+                notes.Restore(tray.Handle);
             }
             catch
             {
-                tray.Dispose();
+                try { notes.Dispose(); }
+                finally
+                {
+                    try { tray.Dispose(); }
+                    finally { recovery?.Dispose(); }
+                }
                 throw;
             }
         }
@@ -165,11 +185,15 @@ internal sealed class MountedDesktop : IDisposable
         }
         finally
         {
-            try { calendar.Dispose(); todos.Dispose(); }
+            try { notes.Dispose(); }
             finally
             {
-                try { tray.Dispose(); }
-                finally { recovery?.Dispose(); }
+                try { calendar.Dispose(); todos.Dispose(); }
+                finally
+                {
+                    try { tray.Dispose(); }
+                    finally { recovery?.Dispose(); }
+                }
             }
         }
     }
