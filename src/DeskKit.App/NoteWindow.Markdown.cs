@@ -77,6 +77,13 @@ internal sealed unsafe partial class NoteWindow
         SendMessageW(editor, 0xb0, (nuint)(&start), (nint)(&end)); // EM_GETSEL
         string source = ReadBody();
         if (start < 0 || end < start || end > source.Length) return;
+        int contentStart = InlineContentStart(source, start, end);
+        if (NoteMarkdown.EditCrossingInlineStyle(source, contentStart, end, opening, highlight: toggle) is { } crossing)
+        {
+            SendMessageW(editor, 0xb1, (nuint)crossing.Start, crossing.End);
+            ReplaceSelection(crossing.Replacement, crossing.SelectionStart, crossing.SelectionEnd);
+            return;
+        }
 
         int editStart = start, editEnd = end;
         int tail = closing.Length;
@@ -97,17 +104,7 @@ internal sealed unsafe partial class NoteWindow
         {
             tagged = false;
             if (opening.Length == 0) return;
-            if (start == 0 || source[start - 1] == '\n')
-            {
-                ReadOnlySpan<char> selected = source.AsSpan(start, end - start);
-                int indent = selected.Length - selected.TrimStart(" \t").Length;
-                selected = selected[indent..];
-                int prefix = ListPrefixLength(selected);
-                if (selected.StartsWith("- [ ] ") || selected.StartsWith("- [x] ", StringComparison.OrdinalIgnoreCase))
-                    prefix = 6;
-                if (prefix > 0)
-                    start = editStart += indent + prefix;
-            }
+            start = editStart = contentStart;
         }
 
         if (opening.Length == 0 || (tagged && toggle))
@@ -115,6 +112,20 @@ internal sealed unsafe partial class NoteWindow
         SendMessageW(editor, 0xb1, (nuint)editStart, editEnd);
         int newStart = editStart + opening.Length;
         ReplaceSelection(opening + source[start..end] + closing, newStart, newStart + end - start);
+    }
+
+    private static int InlineContentStart(string source, int start, int end)
+    {
+        if (start != 0 && source[start - 1] != '\n')
+            return start;
+
+        ReadOnlySpan<char> selected = source.AsSpan(start, end - start);
+        int indent = selected.Length - selected.TrimStart(" \t").Length;
+        selected = selected[indent..];
+        int prefix = ListPrefixLength(selected);
+        if (selected.StartsWith("- [ ] ") || selected.StartsWith("- [x] ", StringComparison.OrdinalIgnoreCase))
+            prefix = 6;
+        return prefix > 0 ? start + indent + prefix : start;
     }
 
     private static bool IsInlineEnd(string source, int start, string closing) =>

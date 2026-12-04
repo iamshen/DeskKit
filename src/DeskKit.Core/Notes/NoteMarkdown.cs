@@ -12,7 +12,9 @@ public readonly record struct NoteChecklistItem(int TextPosition, int SourcePosi
 
 public sealed record NoteMarkup(string Text, IReadOnlyList<NoteTextRange> Ranges, IReadOnlyList<NoteChecklistItem> Checklist);
 
-public static class NoteMarkdown
+public readonly record struct NoteInlineEdit(int Start, int End, string Replacement, int SelectionStart, int SelectionEnd);
+
+public static partial class NoteMarkdown
 {
     private const string ForegroundPrefix = "<span style=\"color:#";
     public const string ForegroundClose = "</span>";
@@ -20,7 +22,10 @@ public static class NoteMarkdown
     public static int ForegroundOpeningLength => ForegroundPrefix.Length + 8;
     private const char ForegroundTag = 'c', HighlightTag = 'h';
 
-    private readonly record struct Marker(int Position, int Length, NoteEmphasis Emphasis, char Symbol, bool Opens, uint? Foreground = null);
+    private readonly record struct Marker(int Position, int Length, NoteEmphasis Emphasis, char Symbol, bool Opens, uint? Foreground = null, int Partner = -1)
+    {
+        internal int End => Position + Length;
+    }
 
     public static string OpenForeground(uint rgb) => FormattableString.Invariant($"{ForegroundPrefix}{rgb:X6}\">");
 
@@ -88,8 +93,7 @@ public static class NoteMarkdown
                 }
                 else if (TryFindOpeningTag(opening, tag.Symbol, out Marker start))
                 {
-                    paired.Add(start.Position, start);
-                    paired.Add(index, tag);
+                    AddPair(paired, start, tag);
                 }
                 index += tag.Length;
                 continue;
@@ -116,8 +120,7 @@ public static class NoteMarkdown
                 bool canOpen = !wordJoin && next < line.Length && !char.IsWhiteSpace(line[next]);
                 if (canClose && opening.TryPeek(out Marker start) && start.Symbol == symbol && start.Length == length)
                 {
-                    paired.Add(start.Position, opening.Pop());
-                    paired.Add(index, new(index, length, emphasis, symbol, false));
+                    AddPair(paired, opening.Pop(), new(index, length, emphasis, symbol, false));
                 }
                 else if (canOpen)
                     opening.Push(new(index, length, emphasis, symbol, true));
@@ -125,6 +128,12 @@ public static class NoteMarkdown
             index = next;
         }
         return paired;
+    }
+
+    private static void AddPair(Dictionary<int, Marker> paired, Marker open, Marker close)
+    {
+        paired.Add(open.Position, open with { Partner = close.Position });
+        paired.Add(close.Position, close with { Partner = open.Position });
     }
 
     private static bool TryReadTag(ReadOnlySpan<char> text, int index, out Marker tag)

@@ -18,7 +18,9 @@ def chunk(name, payload):
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
 parser = argparse.ArgumentParser()
 parser.add_argument("--markdown", action="store_true")
-markdown = parser.parse_args().markdown
+parser.add_argument("--crossing-highlight", action="store_true")
+args = parser.parse_args()
+markdown = args.markdown or args.crossing_highlight
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     source = folder / "fixture.png"
@@ -34,8 +36,13 @@ with tempfile.TemporaryDirectory() as tmp:
         send(child(note, 302), 0x302, 0, 0)
         body = '<span style="color:#1E3454"><mark>**刚输入的中文**</mark></span>\r\n- [x] 检查'
         if markdown:
-            inserted = c.create_unicode_buffer(body)
-            send(child(note, 302), 0xc2, 1, c.addressof(inserted))
+            editor = child(note, 302)
+            inserted = c.create_unicode_buffer("**中文** 重点" if args.crossing_highlight else body)
+            send(editor, 0xc2, 1, c.addressof(inserted))
+            if args.crossing_highlight:
+                send(editor, 0xB1, 3, 9)
+                send(note, 0x112, 0x3470, 0)
+                body = "**中<mark>文</mark>**<mark> 重点</mark>"
             send(note, 0x112, 0x3300, 0)
         else:
             send(child(note, 303), 0xf5, 0, 0)

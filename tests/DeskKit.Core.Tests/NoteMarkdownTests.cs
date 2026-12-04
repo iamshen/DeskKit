@@ -69,4 +69,79 @@ public sealed class NoteMarkdownTests
             range => Assert.Equal(new(5, 2, NoteEmphasis.None, null, true), range));
         Assert.Empty(NoteMarkdown.Render("<mark>未闭合").Ranges);
     }
+
+    [Fact]
+    public void CrossingHighlightPreservesBoldAndCanBeRemovedFromTheRetainedSelection()
+    {
+        const string source = "**中文** 重点";
+        var edit = Assert.IsType<NoteInlineEdit>(NoteMarkdown.EditCrossingInlineStyle(source, 3, 9, "<mark>", highlight: true));
+        string updated = Apply(source, edit);
+        Assert.Equal("**中<mark>文</mark>**<mark> 重点</mark>", updated);
+
+        var preview = NoteMarkdown.Render(updated);
+        Assert.Equal("中文 重点", preview.Text);
+        Assert.Collection(preview.Ranges,
+            range => Assert.Equal(new(0, 1, NoteEmphasis.Bold), range),
+            range => Assert.Equal(new(1, 1, NoteEmphasis.Bold, Highlight: true), range),
+            range => Assert.Equal(new(2, 3, NoteEmphasis.None, Highlight: true), range));
+
+        var removed = Assert.IsType<NoteInlineEdit>(NoteMarkdown.EditCrossingInlineStyle(updated, edit.SelectionStart,
+            edit.SelectionEnd, "<mark>", highlight: true));
+        Assert.Equal(source, Apply(updated, removed));
+        Assert.Equal((3, 9), (removed.SelectionStart, removed.SelectionEnd));
+    }
+
+    [Fact]
+    public void CrossingColorCanReplaceAndRemoveTheWholeSelectionWithoutChangingItsBoldSpan()
+    {
+        const string source = "前缀 **中文**";
+        const uint blue = 0x1E3454, green = 0x1C3D31;
+        var edit = Assert.IsType<NoteInlineEdit>(NoteMarkdown.EditCrossingInlineStyle(source, 0, 6,
+            NoteMarkdown.OpenForeground(blue), highlight: false));
+        string colored = Apply(source, edit);
+        var recolor = Assert.IsType<NoteInlineEdit>(NoteMarkdown.EditCrossingInlineStyle(colored, edit.SelectionStart,
+            edit.SelectionEnd, NoteMarkdown.OpenForeground(green), highlight: false));
+        string greenText = Apply(colored, recolor);
+        Assert.DoesNotContain("#1E3454", greenText);
+
+        var preview = NoteMarkdown.Render(greenText);
+        Assert.Equal("前缀 中文", preview.Text);
+        Assert.Collection(preview.Ranges,
+            range => Assert.Equal(new(0, 3, NoteEmphasis.None, green), range),
+            range => Assert.Equal(new(3, 1, NoteEmphasis.Bold, green), range),
+            range => Assert.Equal(new(4, 1, NoteEmphasis.Bold), range));
+        var remove = Assert.IsType<NoteInlineEdit>(NoteMarkdown.EditCrossingInlineStyle(greenText,
+            recolor.SelectionStart, recolor.SelectionEnd, "", highlight: false));
+        Assert.Equal(source, Apply(greenText, remove));
+        Assert.Equal((0, 6), (remove.SelectionStart, remove.SelectionEnd));
+    }
+
+    [Fact]
+    public void CrossingNestedPairsLeavesUnmatchedAndEscapedMarkersInTheMarkdownSource()
+    {
+        const string source = @"**加_粗体_** 结 \* 未配对~~";
+        var edit = Assert.IsType<NoteInlineEdit>(NoteMarkdown.EditCrossingInlineStyle(source, 4, 11, "<mark>", highlight: true));
+        string updated = Apply(source, edit);
+        Assert.Equal(@"**加_<mark>粗体</mark>_**<mark> 结</mark> \* 未配对~~", updated);
+        Assert.Equal("加粗体 结 * 未配对~~", NoteMarkdown.Render(updated).Text);
+        Assert.Null(NoteMarkdown.EditCrossingInlineStyle(source, 0, source.Length, "<mark>", highlight: true));
+    }
+
+    [Theory]
+    [InlineData("A_B_ **中文**")]
+    [InlineData(@"A\*B **中文**")]
+    public void CrossingStyleDoesNotTurnBoundaryLiteralsIntoMarkup(string source)
+    {
+        int start = source[1] == '\\' ? 2 : 1;
+        int end = source.IndexOf('中') + 1;
+        var edit = Assert.IsType<NoteInlineEdit>(NoteMarkdown.EditCrossingInlineStyle(source, start, end, "<mark>", highlight: true));
+        string updated = Apply(source, edit);
+        Assert.Equal(NoteMarkdown.Render(source).Text, NoteMarkdown.Render(updated).Text);
+        var removed = Assert.IsType<NoteInlineEdit>(NoteMarkdown.EditCrossingInlineStyle(updated, edit.SelectionStart,
+            edit.SelectionEnd, "<mark>", highlight: true));
+        Assert.Equal(source, Apply(updated, removed));
+    }
+
+    private static string Apply(string source, NoteInlineEdit edit) =>
+        source[..edit.Start] + edit.Replacement + source[edit.End..];
 }
