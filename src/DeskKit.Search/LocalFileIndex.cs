@@ -5,6 +5,7 @@ namespace DeskKit.Search;
 
 public sealed class LocalFileIndex : IDisposable
 {
+    private const string DatabaseName = "search-files.db";
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS indexed_files(
             rowid INTEGER PRIMARY KEY, file_path TEXT NOT NULL UNIQUE,
@@ -27,12 +28,15 @@ public sealed class LocalFileIndex : IDisposable
     private readonly SqliteConnection database;
 
     public LocalFileIndex(string cacheDirectory, IReadOnlyList<string> roots, CancellationToken cancellationToken)
+        : this(cacheDirectory, DatabaseName, roots, cancellationToken) { }
+
+    private LocalFileIndex(string cacheDirectory, string databaseName, IReadOnlyList<string> roots, CancellationToken cancellationToken)
     {
         string cache = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheDirectory));
         Directory.CreateDirectory(cache);
         database = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(cache, "search-files.db"), Pooling = false, DefaultTimeout = 2
+            DataSource = Path.Combine(cache, databaseName), Pooling = false, DefaultTimeout = 2
         }.ToString());
         try
         {
@@ -43,6 +47,39 @@ public sealed class LocalFileIndex : IDisposable
         {
             database.Dispose();
             throw;
+        }
+    }
+
+    public static void Rebuild(string cacheDirectory, IReadOnlyList<string> roots, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        string cache = Path.GetFullPath(cacheDirectory);
+        string temporaryName = $"{DatabaseName}.{Guid.NewGuid():N}.tmp";
+        string temporary = Path.Combine(cache, temporaryName);
+        try
+        {
+            using (new LocalFileIndex(cache, temporaryName, roots, cancellationToken)) { }
+            ReplaceCache(temporary, Path.Combine(cache, DatabaseName), cancellationToken);
+        }
+        finally { File.Delete(temporary); }
+    }
+
+    private static void ReplaceCache(string source, string destination, CancellationToken cancellationToken)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                File.Move(source, destination, overwrite: true);
+                return;
+            }
+            catch (Exception error) when (attempt < 5 && (error is IOException or UnauthorizedAccessException) &&
+                (error.HResult & 0xffff) is 5 or 32 or 33)
+            {
+                // Windows can report access denied when an open handle prevents replacement.
+                Thread.Sleep(50);
+            }
         }
     }
 

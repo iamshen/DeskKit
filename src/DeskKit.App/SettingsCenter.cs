@@ -8,8 +8,8 @@ using Microsoft.Win32;
 
 namespace DeskKit.App;
 
-internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray,
-    Action<string?>? configureSync, Action? closeSearch)
+internal sealed unsafe partial class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray,
+    Action<string?>? configureSync, QuickSearchSession? search)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
     private static nint active;
@@ -21,17 +21,19 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
     private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("无法获取程序路径。");
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null,
-        Action<string?>? configureSync = null, Action? closeSearch = null, bool previewSearch = false)
+        Action<string?>? configureSync = null, QuickSearchSession? search = null, bool previewSearch = false)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply, tray, configureSync, closeSearch) { initial = CalendarDisplay.Read(directory),
+            var center = new SettingsCenter(directory, apply, tray, configureSync, search) { initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
                 roots = tray is null ? [] : FileSearchRoots.Read(directory),
                 preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
                 syncFolder = WidgetSyncFolder.Read(directory) };
-            using var template = new NativeDialogTemplate("设置中心", 254, (short)(tray is null ? 197 : 311), (ushort)(tray is null ? 12 : 17));
+            bool canRebuild = tray is not null && search is not null;
+            using var template = new NativeDialogTemplate("设置中心", 254,
+                (short)(tray is null ? 197 : canRebuild ? 335 : 311), (ushort)(tray is null ? 12 : canRebuild ? 19 : 17));
             const uint child = 0x50000000, tab = 0x10000;
             template.Item(8, 8, 185, 12, 103, 0x82, "常规设置", child);
             template.Item(8, 25, 185, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
@@ -51,8 +53,13 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
                 template.Item(8, 231, 230, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
                 template.Item(8, 245, 238, 37, 108, 0x81, string.Join(Environment.NewLine, center.roots),
                     child | tab | 0x002010c4, 0x200);
+                if (canRebuild)
+                {
+                    template.Item(8, 287, 92, 18, RebuildId, 0x80, "重建本地索引", child | tab);
+                    template.Item(106, 290, 140, 13, RebuildStatusId, 0x82, "", child);
+                }
             }
-            short buttonsY = (short)(tray is null ? 172 : 287);
+            short buttonsY = (short)(tray is null ? 172 : canRebuild ? 311 : 287);
             template.Item(144, buttonsY, 49, 18, 1, 0x80, "保存", child | tab | 1);
             template.Item(197, buttonsY, 49, 18, 2, 0x80, "取消", child | tab);
             var state = GCHandle.Alloc(center);
@@ -62,7 +69,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
                     if (DialogBoxIndirectParamW(GetModuleHandleW(null), buffer, owner, &Proc, GCHandle.ToIntPtr(state)) == -1)
                         throw new Win32Exception();
             }
-            finally { active = 0; state.Free(); }
+            finally { center.CancelIndexRebuild(); active = 0; state.Free(); }
         }
         catch (Exception error) when (IsSettingsError(error))
         {
@@ -91,7 +98,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
                 FileSearchRoots.Save(directory, rootsChanged ? nextRoots : null, preferenceChanged ? nextPreference : null);
                 roots = nextRoots;
                 preferEverything = nextPreference;
-                closeSearch?.Invoke();
+                search?.Close();
             }
         }
         SaveFolder(folder);
@@ -177,12 +184,21 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             EndDialog(hwnd, 0);
             return 1;
         }
-        if (message != 0x111 || wp is not (1 or PickFolderId or SynchronizeId)) return 0;
+        bool rebuildTick = message == 0x113 && wp == RebuildTimer;
+        if (!rebuildTick && (message != 0x111 || wp is not (1 or PickFolderId or SynchronizeId or RebuildId))) return 0;
         try
         {
             var center = (SettingsCenter)GCHandle.FromIntPtr(GetWindowLongPtrW(hwnd, offset)).Target!;
+            if (rebuildTick)
+            {
+                center.FinishIndexRebuild(hwnd);
+                return 1;
+            }
             switch (wp)
             {
+                case RebuildId:
+                    center.StartIndexRebuild(hwnd);
+                    break;
                 case PickFolderId:
                     string? initial = ReadFolder(hwnd, verify: false);
                     string? path = FolderPicker.Pick(hwnd, Directory.Exists(initial) ? initial : null, "选择轻办公同步目录");

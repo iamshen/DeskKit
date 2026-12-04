@@ -1,5 +1,7 @@
 # 工程交接
 
+- 手动重建在缓存目录创建新 SQLite 库后同目录替换旧文件。Windows 目标拒绝删除共享时 `File.Move` 可返回 5（Access Denied），重建在后台短暂重试。AOT 后用 `python -B tests/smoke/index-rebuild.py` 验证损坏恢复、取消和占用失败时的旧缓存保护。
+
 - Everything 联动实测 `python tests/smoke/quick-search.py --everything` 只查询工作树内带随机唯一文件名的临时文件。运行中的索引可能延迟收录新文件，脚本反复查该唯一名称。`--files --fallback` 和 `--files --timeout` 分别复验隔离实例缺席和无回执。
 
 - 文件索引冒烟用 `python tests/smoke/quick-search.py --mounted --files`，验证范围隔离、缓存增量和实际 Explorer 打开与选中。普通快捷搜索冒烟显式配置 `search.index_roots: []`，避免读用户默认文件夹。

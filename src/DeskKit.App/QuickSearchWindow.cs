@@ -15,9 +15,13 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
     bool preview = false, string? everythingInstance = null) : IDisposable
 {
     private QuickSearchWindow? window;
+    private Task? rebuilding;
 
     public void Show(nint owner)
     {
+        if (rebuilding is { IsCompleted: false })
+            return;
+        rebuilding = null;
         try
         {
             window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, preview, everythingInstance, Open, () => window = null);
@@ -27,6 +31,18 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
         {
             StartupDialog.ShowSearchError(owner, error.Message);
         }
+    }
+
+    public Task RebuildIndex(CancellationToken token)
+    {
+        if (rebuilding is { IsCompleted: false })
+            return rebuilding;
+        Close();
+        return rebuilding = Task.Factory.StartNew(() =>
+        {
+            Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+            LocalFileIndex.Rebuild(cacheDirectory, FileSearchRoots.Read(dataDirectory), token);
+        }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     public void Close() => window?.Dispose();
