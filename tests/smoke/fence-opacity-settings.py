@@ -11,7 +11,7 @@ from settings_window import APPEARANCE, select_page
 rules = import_module("rules-policy")
 pixels = import_module("fence-refresh")
 
-def body(hwnd):
+def body(hwnd, item=False):
     rect = w.RECT()
     assert pixels.window_rect(hwnd, c.byref(rect))
     width, height = rect.right - rect.left, rect.bottom - rect.top
@@ -23,6 +23,9 @@ def body(hwnd):
         assert pixels.print_window(hwnd, dc, 2)
         buf = c.create_string_buffer(width * height * 4)
         assert pixels.bitmap_bytes(bitmap, len(buf), buf) == len(buf)
+        if item:
+            data = buf.raw
+            return b"".join(data[(width * y + 8) * 4:(width * y + 105) * 4] for y in range(42, 121))
         offset = width * (height // 2) * 4 + (width // 2) * 4
         return buf.raw[offset:offset+4]
     finally:
@@ -35,14 +38,16 @@ with tempfile.TemporaryDirectory() as tmp:
     profile = Path(tmp)
     desktop = profile / "files"
     desktop.mkdir()
+    (desktop / "临时文件夹").mkdir()
     fences = [{"id": str(i), "title": str(i), "rect": {"x": 30 + i * 310, "y": 75, "width": 280, "height": 230},
                "tabs": [{"tab_id": "files", "target_path": str(desktop), "is_mapped_folder": True}]} for i in (0, 1)]
+    fences[1]["icon_size_override"] = 24
     fences[1]["opacity"] = .6
     fences[1]["theme_override"] = {"mode": "dark"}
     layout = profile / "layout.json"
     layout.write_text(json.dumps({"version": 2, "theme": {"global_opacity": 1, "future": 7, "mode": "light"}, "displays": [
         {"device_id": "fixture", "resolution": {"width": 1920, "height": 1080}, "fences": fences}]}), encoding="utf8")
-    def change(proc, tray, value, button, mode=None):
+    def change(proc, tray, value, button, mode=None, size=None):
         assert rules.post(tray, 0x111, 12, 0)
         dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(rules.SETTINGS))
         select_page(dialog, APPEARANCE)
@@ -50,6 +55,8 @@ with tempfile.TemporaryDirectory() as tmp:
         send(child(dialog, 241), 0xc, 0, c.addressof(text))
         if mode is not None:
             send(child(dialog, 242), 0x14e, mode, 0)
+        if size is not None:
+            send(child(dialog, 243), 0x14e, size, 0)
         rules.close(proc, dialog, button)
     def handles(proc):
         return [rules.wait_for(lambda i=i: rules.windows(proc.pid).get(("DeskKit.DesktopFence", "↗ " + str(i)))) for i in (0, 1)]
@@ -76,4 +83,29 @@ with tempfile.TemporaryDirectory() as tmp:
         assert json.loads(layout.read_text(encoding="utf8"))["theme"] == {"future": 7, "mode": "system"}
     rules.run(profile, desktop, edit)
     rules.run(profile, desktop, restore)
+    def sizes(proc, tray):
+        global final_icons
+        hwnds = handles(proc)
+        import time
+        time.sleep(.5)  # Allow asynchronous Shell icons to arrive before comparing regions.
+        def icons():
+            return [body(h, item=True) for h in hwnds]
+        baseline = icons()
+        change(proc, tray, "", 2, size=3)
+        assert baseline == icons()
+        seen = []
+        for i, size in enumerate((24, 32, 48, 64)):
+            change(proc, tray, "", 1, size=i)
+            current = icons()
+            assert current[1] == baseline[1] and handles(proc) == hwnds
+            seen.append(current[0])
+            assert json.loads(layout.read_text(encoding="utf8"))["theme"]["icon_size"] == size
+        assert len(set(seen)) == 4
+        final_icons = icons()
+    def recovered_sizes(proc, tray):
+        hwnds = handles(proc)
+        rules.wait_for(lambda: [body(h, item=True) for h in hwnds] == final_icons)
+    rules.run(profile, desktop, sizes)
+    rules.run(profile, desktop, recovered_sizes)
+    print("Four distinct native icon presentations; local override, cancel and restart passed")
 print("Global opacity changed inherited pixels on same HWND, override preserved; cancel, restart and theme default passed")

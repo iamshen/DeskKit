@@ -40,6 +40,12 @@ public sealed partial class LayoutStore
         else theme["global_opacity"] = value.Value;
     }
 
+    public void SetGlobalIconSize(int size)
+    {
+        if (size is not (24 or 32 or 48 or 64)) throw new ArgumentOutOfRangeException(nameof(size));
+        EditableTheme()["icon_size"] = size;
+    }
+
     public void SetThemeMode(string mode)
     {
         if (mode is not ("system" or "light" or "dark")) throw new ArgumentOutOfRangeException(nameof(mode));

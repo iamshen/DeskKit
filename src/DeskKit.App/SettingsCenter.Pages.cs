@@ -14,7 +14,7 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 32 : canRebuild ? 39 : 37));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 33 : canRebuild ? 40 : 38));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -24,7 +24,8 @@ internal sealed partial class SettingsCenter
         template.Item(122, 35, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
         template.Item(122, 34, 62, 14, AppearanceThemeId, 0x82, "格子主题", child);
         template.Item(186, 31, 125, 68, ThemeModeId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 55, 218, 14, AppearanceIconSizeId, 0x82, "", child);
+        template.Item(122, 55, 62, 14, AppearanceIconSizeId, 0x82, "全局图标大小", child);
+        template.Item(186, 52, 125, 85, IconSizeId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 77, 218, 12, 240, 0x82, "全局不透明度（0–100%，留空使用主题默认值）", child);
         template.Item(122, 93, 65, 15, 241, 0x81, "", child | tab | 0x80, 0x200);
         template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
@@ -101,7 +102,7 @@ internal sealed partial class SettingsCenter
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
         0 => [104],
-        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, 240, 241],
+        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
@@ -111,6 +112,9 @@ internal sealed partial class SettingsCenter
 
     private const int ThemeModeId = 242;
     private static readonly string[] ThemeModes = ["system", "light", "dark"];
+    private const int IconSizeId = 243;
+    private static readonly int[] IconSizes = [24, 32, 48, 64];
+    private int originalIconSize;
     private int originalMode;
     private string? originalOpacityText;
 
@@ -124,7 +128,10 @@ internal sealed partial class SettingsCenter
             text = new string(chars, 0, GetWindowTextW(field, chars, buffer.Length)).Trim();
         int mode = (int)SendMessageW(GetDlgItem(hwnd, ThemeModeId), 0x147, 0, 0); // CB_GETCURSEL
         if ((uint)mode >= ThemeModes.Length) throw new InvalidDataException("请选择格子主题。");
-        if (text == originalOpacityText && mode == originalMode) return;
+        int iconIndex = (int)SendMessageW(GetDlgItem(hwnd, IconSizeId), 0x147, 0, 0);
+        if ((uint)iconIndex >= IconSizes.Length) throw new InvalidDataException("请选择图标大小。");
+        int iconSize = IconSizes[iconIndex];
+        if (text == originalOpacityText && mode == originalMode && iconSize == originalIconSize) return;
         double? value = null;
         if (text.Length != 0)
         {
@@ -136,16 +143,17 @@ internal sealed partial class SettingsCenter
         var next = LayoutStore.Load(directory);
         if (text != originalOpacityText) next.SetGlobalOpacity(value);
         if (mode != originalMode) next.SetThemeMode(ThemeModes[mode]);
+        if (iconSize != originalIconSize) next.SetGlobalIconSize(iconSize);
         next.Save();
         applyAppearance?.Invoke(next);
         originalOpacityText = text;
         originalMode = mode;
+        originalIconSize = iconSize;
     }
 
     private void ShowAppearanceStatus(nint hwnd)
     {
         nint themeStatus = GetDlgItem(hwnd, AppearanceThemeId);
-        nint iconStatus = GetDlgItem(hwnd, AppearanceIconSizeId);
         try
         {
             LayoutTheme theme = LayoutStore.Load(directory).Theme;
@@ -156,15 +164,18 @@ internal sealed partial class SettingsCenter
                     SendListText(combo, 0x143, 0, name); // CB_ADDSTRING
                 originalMode = Math.Max(0, Array.FindIndex(ThemeModes, mode => string.Equals(mode, theme.Mode, StringComparison.OrdinalIgnoreCase)));
                 SendMessageW(combo, 0x14e, (nuint)originalMode, 0); // CB_SETCURSEL
+                nint sizes = GetDlgItem(hwnd, IconSizeId);
+                foreach (int size in IconSizes)
+                    SendListText(sizes, 0x143, 0, $"{size} DIP");
+                originalIconSize = theme.IconSize ?? 32;
+                SendMessageW(sizes, 0x14e, (nuint)Array.IndexOf(IconSizes, originalIconSize), 0);
                 originalOpacityText = theme.Opacity is double alpha ? (alpha * 100).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "";
                 SetWindowTextW(GetDlgItem(hwnd, 241), originalOpacityText);
             }
-            SetWindowTextW(iconStatus, theme.IconSize is int size ? $"全局图标大小 · {size} DIP" : "全局图标大小 · 默认");
         }
         catch (Exception error) when (IsSettingsError(error))
         {
             SetWindowTextW(themeStatus, "无法读取格子外观设置。");
-            SetWindowTextW(iconStatus, string.Empty);
         }
     }
 

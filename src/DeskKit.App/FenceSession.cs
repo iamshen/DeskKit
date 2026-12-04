@@ -153,7 +153,7 @@ internal sealed partial class FenceSession : IDisposable
                 () => FileContextMenu.Show(window.Hwnd, path, screenX, screenY));
             window.BackRequested += () => Back(view);
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,
-                view.CanGoBack, view.MappedRoot is not null, placement, Appearance(globalTheme, placement).IconSize);
+                view.CanGoBack, view.MappedRoot is not null, placement, Appearance(layout.Theme, placement).IconSize);
             window.HeaderCommandRequested += command => HandleFenceMenuCommand(view, command);
             view.SetDropAvailable(visible);
         }
