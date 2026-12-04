@@ -72,6 +72,7 @@
 
 - 启动图标读回用 `fence-startup-pairs.py` 同基线交替验证完整原生首帧、正文像素及托盘可用，另验空白、折叠、双格和读取器空闲退出。提前开进程或提前提交第一批路径的单格小幅变化无法跨到双格稳定复现。
 - 同步监听首帧离群用 `tests/smoke/mounted-first-frame-trace.py` 记录同一 QPC 的原生提交、可见观察、首帧图标数和同步锁。同步锁在可用探针结束后观察。超过两秒且首帧缺图标时，用图标协议超时分段核对。
+- 图标批协议用显式空值表示 Shell 确认无图标，响应中缺失的路径表示读取失败。格子仅对仍位于视口的失败项异步补读一次。用 `tests/smoke/fence-icon-recovery.py` 和案内注入脚本核对首请求故障、像素恢复及请求上限。
 
 - 待办自绘原生列表需保留 `LBS_HASSTRINGS`，用 `LB_ADDSTRING` 提供辅助技术读取的完成状态和正文。`LB_GETITEMRECT` 以 `LB_ERR` 代表失败。`tests/smoke/todo-panel.ps1` 使用 MSAA 读名称，并通过 `PrintWindow` 默认标志从普通对话框读取勾选与删除线像素。
 

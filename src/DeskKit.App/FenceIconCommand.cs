@@ -12,20 +12,20 @@ internal static class FenceIconCommand
     private static readonly SemaphoreSlim RequestGate = new(1);
     private static Process? worker;
 
-    internal static async Task<IReadOnlyDictionary<string, FenceIconPixels>> LoadAsync(string[] paths)
+    internal static async Task<IReadOnlyDictionary<string, FenceIconPixels?>> LoadAsync(string[] paths)
     {
         await RequestGate.WaitAsync().ConfigureAwait(false);
         return await LoadWhileHoldingGateAsync(paths).ConfigureAwait(false);
     }
 
-    internal static Task<IReadOnlyDictionary<string, FenceIconPixels>>? TryPrefetch(string path) => RequestGate.Wait(0)
+    internal static Task<IReadOnlyDictionary<string, FenceIconPixels?>>? TryPrefetch(string path) => RequestGate.Wait(0)
         ? Task.Run(() => LoadWhileHoldingGateAsync([path])) : null;
 
-    private static async Task<IReadOnlyDictionary<string, FenceIconPixels>> LoadWhileHoldingGateAsync(string[] paths)
+    private static async Task<IReadOnlyDictionary<string, FenceIconPixels?>> LoadWhileHoldingGateAsync(string[] paths)
     {
         try
         {
-            var icons = new Dictionary<string, FenceIconPixels>(StringComparer.OrdinalIgnoreCase);
+            var icons = new Dictionary<string, FenceIconPixels?>(StringComparer.OrdinalIgnoreCase);
             foreach (string[] batch in paths.Chunk(MaximumBatch))
             {
                 try
@@ -33,9 +33,9 @@ internal static class FenceIconCommand
                     foreach (var entry in await RequestAsync(batch).ConfigureAwait(false))
                         icons[entry.Key] = entry.Value;
                 }
-                catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception or TimeoutException)
+                catch (Exception error) when (error is IOException or InvalidDataException or System.ComponentModel.Win32Exception or TimeoutException)
                 {
-                    // File labels can still be rendered if a system icon handler fails.
+                    // Leave the failed paths absent. A successfully reported missing icon has an explicit null value.
                 }
             }
             return icons;
@@ -43,7 +43,7 @@ internal static class FenceIconCommand
         finally { RequestGate.Release(); }
     }
 
-    private static async Task<Dictionary<string, FenceIconPixels>> RequestAsync(string[] paths)
+    private static async Task<Dictionary<string, FenceIconPixels?>> RequestAsync(string[] paths)
     {
         // The child can reach its idle deadline between checking HasExited and writing.
         bool reused = worker is { HasExited: false };
@@ -77,7 +77,7 @@ internal static class FenceIconCommand
         return worker = Process.Start(start) ?? throw new IOException("无法启动文件图标读取器。");
     }
 
-    private static async Task<Dictionary<string, FenceIconPixels>> ExchangeAsync(Process child, string[] paths)
+    private static async Task<Dictionary<string, FenceIconPixels?>> ExchangeAsync(Process child, string[] paths)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         try
@@ -98,7 +98,7 @@ internal static class FenceIconCommand
             StopWorker();
             throw new TimeoutException("读取文件图标超时。");
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or InvalidDataException)
         {
             StopWorker();
             throw;
@@ -119,16 +119,19 @@ internal static class FenceIconCommand
         finally { child.Dispose(); }
     }
 
-    private static Dictionary<string, FenceIconPixels> ReadResponse(Stream source, string[] paths)
+    private static Dictionary<string, FenceIconPixels?> ReadResponse(Stream source, string[] paths)
     {
-        var result = new Dictionary<string, FenceIconPixels>(StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, FenceIconPixels?>(StringComparer.OrdinalIgnoreCase);
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         foreach (string path in paths)
         {
             uint width = reader.ReadUInt32();
             uint height = reader.ReadUInt32();
             if (width == 0 && height == 0)
+            {
+                result[path] = null;
                 continue;
+            }
             int size = FenceIconPixels.ByteCount(width, height);
             if (size == 0)
                 throw new InvalidDataException("文件图标尺寸无效。");

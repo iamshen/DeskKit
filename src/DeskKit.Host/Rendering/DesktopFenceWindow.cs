@@ -13,6 +13,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private const uint Popup = 0x80000000;
     private const uint ItemsChanged = 0x8040;
     private const uint IconsReady = 0x8041;
+    private const uint RetryIcons = 0x8046;
     private const uint BackdropMoved = 0x8043;
     private const uint DirectoryBatchStarting = 0x8042;
     private const nuint RenderIdleTimer = 0xF191;
@@ -84,7 +85,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     public event Action<uint>? HeaderCommandRequested;
 
     public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
-        string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels>>> loadIcons,
+        string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels?>>> loadIcons,
         bool list = false, bool collapsed = false, bool initiallyVisible = true, string? previewWallpaper = null,
         Action<long, int, int>? framePresented = null, bool headerActions = false)
     {
@@ -347,7 +348,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private void Draw(bool waitForIcons)
     {
         drawing!.Prepare(dc, width, height, dpi);
-        icons.Complete(waitForIcons);
+        if (icons.Complete(waitForIcons))
+            PostMessageW(Hwnd, RetryIcons, 0, 0);
         int headerFocus = HeaderFocusIndex();
         drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed,
             scroll, hover, selection, entered || collapsed || rollup.IsClipped || headerFocus >= 0, TabStrip(), rollup.EdgeStrip,
@@ -566,6 +568,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             case IconsReady:
                 if (window.icons.HasCompleted)
                     window.Redraw();
+                return 0;
+            case RetryIcons:
+                window.Redraw();
                 return 0;
             case 0x0113 when wParam == RenderIdleTimer:
                 if (Environment.TickCount64 - window.lastDrawingActivity >= RenderIdleMilliseconds)

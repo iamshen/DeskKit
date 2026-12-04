@@ -2,23 +2,24 @@ namespace DeskKit.Host.Rendering;
 
 internal sealed class FenceIconCache
 {
-    private sealed record Loading(FenceItem[] Items, Task<IReadOnlyDictionary<string, FenceIconPixels>> Pixels);
-    private sealed record Prefetch(FenceItem Item, Task<IReadOnlyDictionary<string, FenceIconPixels>> Pixels);
+    private sealed record Loading(FenceItem[] Items, Task<IReadOnlyDictionary<string, FenceIconPixels?>> Pixels);
+    private sealed record Prefetch(FenceItem Item, Task<IReadOnlyDictionary<string, FenceIconPixels?>> Pixels);
 
-    private readonly Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels>>> load;
+    private readonly Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels?>>> load;
     private readonly Dictionary<FenceItem, FenceIconPixels?> visible = new();
     private readonly HashSet<FenceItem> current = new();
+    private HashSet<FenceItem>? retrying;
     private Loading? pending;
     private Prefetch? prefetched;
     private bool acceptPrefetch;
 
-    internal FenceIconCache(Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels>>> load) => this.load = load;
+    internal FenceIconCache(Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels?>>> load) => this.load = load;
     internal IReadOnlyDictionary<FenceItem, FenceIconPixels?> Visible => visible;
     internal bool HasCompleted => pending?.Pixels.IsCompleted == true || acceptPrefetch && prefetched?.Pixels.IsCompleted == true;
 
-    internal Task? TryPrefetch(FenceItem item, Func<string, Task<IReadOnlyDictionary<string, FenceIconPixels>>?> loadAhead)
+    internal Task? TryPrefetch(FenceItem item, Func<string, Task<IReadOnlyDictionary<string, FenceIconPixels?>>?> loadAhead)
     {
-        if (prefetched is not null || pending is not null || visible.ContainsKey(item) || loadAhead(item.FullPath) is not { } task)
+        if (prefetched is not null || pending is not null || current.Contains(item) || loadAhead(item.FullPath) is not { } task)
             return null;
         prefetched = new(item, task);
         return task;
@@ -53,6 +54,13 @@ internal sealed class FenceIconCache
         foreach (FenceItem stale in visible.Keys.Where(item => !current.Contains(item)).ToArray())
             visible.Remove(stale);
 
+        if (retrying is { } attempts)
+        {
+            attempts.RemoveWhere(item => !current.Contains(item));
+            if (attempts.Count == 0)
+                retrying = null;
+        }
+
         Complete(wait: false);
         if (acceptPrefetch && prefetched is { } hint)
         {
@@ -60,8 +68,7 @@ internal sealed class FenceIconCache
             {
                 if (!hint.Pixels.IsCompleted)
                     return null;
-                if (hint.Pixels.GetAwaiter().GetResult().TryGetValue(hint.Item.FullPath, out var icon))
-                    visible[hint.Item] = icon;
+                CompleteItem(hint.Item, hint.Pixels.GetAwaiter().GetResult());
             }
             DiscardPrefetch();
         }
@@ -76,17 +83,32 @@ internal sealed class FenceIconCache
         return request;
     }
 
-    internal void Complete(bool wait)
+    internal bool Complete(bool wait)
     {
         if (pending is not { } result || (!wait && !result.Pixels.IsCompleted))
-            return;
+            return false;
 
         pending = null;
         var pixels = result.Pixels.GetAwaiter().GetResult();
+        bool needsRetry = false;
         foreach (FenceItem item in result.Items)
         {
             if (current.Contains(item))
-                visible[item] = pixels.TryGetValue(item.FullPath, out var icon) ? icon : null;
+                needsRetry |= CompleteItem(item, pixels);
         }
+        return needsRetry;
+    }
+
+    private bool CompleteItem(FenceItem item, IReadOnlyDictionary<string, FenceIconPixels?> pixels)
+    {
+        // The first incomplete response leaves this item eligible for one more request.
+        if (!pixels.TryGetValue(item.FullPath, out var icon) && (retrying ??= []).Add(item))
+            return true;
+
+        visible[item] = icon;
+        retrying?.Remove(item);
+        if (retrying?.Count == 0)
+            retrying = null;
+        return false;
     }
 }

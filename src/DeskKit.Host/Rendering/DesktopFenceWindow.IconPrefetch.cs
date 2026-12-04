@@ -6,9 +6,9 @@ public sealed unsafe partial class DesktopFenceWindow
     private sealed record IconHint(FenceItem Item, string? OldPath);
     private IconHint? pendingIconHint;
     private string? iconHintDirectory;
-    private Func<string, Task<IReadOnlyDictionary<string, FenceIconPixels>>?>? loadIconAhead;
+    private Func<string, Task<IReadOnlyDictionary<string, FenceIconPixels?>>?>? loadIconAhead;
 
-    public void ConfigureIconPrefetch(string? directory, Func<string, Task<IReadOnlyDictionary<string, FenceIconPixels>>?> loadAhead)
+    public void ConfigureIconPrefetch(string? directory, Func<string, Task<IReadOnlyDictionary<string, FenceIconPixels?>>?> loadAhead)
     {
         iconHintDirectory = directory;
         loadIconAhead = loadAhead;
