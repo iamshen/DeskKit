@@ -55,6 +55,7 @@ internal sealed partial class FenceSession : IDisposable
 
     private bool visible = true;
 
+    public string SearchHotkey => layout.SearchHotkey;
     public bool DoubleClickEnabled => layout.DoubleClickHideIcons;
 
     public void ToggleVisibility()

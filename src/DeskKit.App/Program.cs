@@ -3,6 +3,7 @@ using System.Diagnostics;
 using DeskKit.Host.Desktop;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Storage;
+using DeskKit.Core.Layouts;
 using DeskKit.Core.Settings;
 using DeskKit.Shell.ContextMenu;
 using DeskKit.Widgets;
@@ -66,7 +67,7 @@ internal static class Program
                 };
                 using var live = new WidgetLiveSync(directory, tray, notes, todos, calendar, search);
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, tray, configureSync: live.Configure);
-                tray.ConfigureSearch(search.Show, directory, registerHotkey: false);
+                tray.ConfigureSearch(search.Show, shortcutName: null);
                 notes.Restore(tray.Handle);
                 live.Start();
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
@@ -129,7 +130,7 @@ internal static class Program
                 using var search = new QuickSearchSession(previewData, Path.Combine(previewData, "cache"), todos, notes,
                     preview: true, everythingInstance: args.Length == 3 ? args[2] : null);
                 using var tray = new TrayIcon(0, restart: null);
-                tray.ConfigureSearch(search.Show, previewData);
+                tray.ConfigureSearch(search.Show, LayoutStore.Load(previewData).SearchHotkey);
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, previewData, _ => { }, tray, search: search,
                     previewSearch: true, applyTodoDisplay: todos.ApplyDisplay);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
@@ -273,7 +274,7 @@ internal sealed class MountedDesktop : IDisposable
                     applyDesktopDoubleClick: measure ? null : ApplyDesktopDoubleClick);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
-                tray.ConfigureSearch(search.Show, dataDirectory);
+                tray.ConfigureSearch(search.Show, fences.SearchHotkey);
                 tray.NewNote = notes.Create;
                 tray.ConfigureActionHotkeys(dataDirectory);
                 tray.TimeChanged = calendar.ClockChanged;
