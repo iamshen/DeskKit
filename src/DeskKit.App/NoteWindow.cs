@@ -378,7 +378,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             return DefWindowProcW(hwnd, message, wp, lp);
         switch (message)
         {
-            case 0x112 when (wp & 0xfff0) is BoldCommand or ItalicCommand or StrikeCommand:
+            case 0x112 when (wp & 0xfff0) is BoldCommand or ItalicCommand or StrikeCommand or
+                BulletCommand or NumberCommand or ChecklistCommand or ToggleCheckCommand:
                 Try(hwnd, () => note.ApplyFormat((uint)wp & 0xfff0));
                 return 0;
             case 0x112 when (wp & 0xfff0) == 0x1100:
