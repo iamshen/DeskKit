@@ -175,6 +175,40 @@ def verify(preview, folder, cold_rounds, warm_rounds):
         raise AssertionError(f"file name or deletion exceeded the 200ms frame or pixel upper bound in rounds {over}")
 
 
+def verify_replaced_icon(preview, folder):
+    item = folder / "replacement.txt"
+    blank = preview.capture()
+    start = ticks()
+    item.write_text("file", encoding="utf-8")
+    additions(preview, blank)
+    preview.submitted(start, 1, 1)
+    original = preview.capture()[1]
+
+    # No intermediate empty snapshot: the file and folder use exactly the same path.
+    start = ticks()
+    item.unlink()
+    item.mkdir()
+    preview.submitted(start, 1, 1)
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        replaced = preview.capture()[1]
+        if replaced not in (original, blank[1]):
+            break
+    else:
+        raise AssertionError("The replacement kept its old file icon")
+
+    start = ticks()
+    item.rmdir()
+    preview.submitted(start, 0)
+    preview.changed(blank, lambda actual, empty: actual == empty)
+    start = ticks()
+    item.mkdir()
+    additions(preview, blank)
+    preview.submitted(start, 1, 1)
+    assert preview.capture()[1] == replaced, "Replacement differs from a freshly loaded folder icon"
+    print("Same-path replacement matches freshly loaded Shell folder pixels")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", nargs="?", type=Path, default=Path(__file__).resolve().parents[2] /
@@ -211,6 +245,7 @@ def main():
                 try:
                     time.sleep(0.25)  # Initial mapped snapshot and listener are ready before measuring.
                     verify(preview, folder, args.cold_rounds, args.warm_rounds)
+                    verify_replaced_icon(preview, folder)
                 finally:
                     preview.close()
                 assert post(hwnd, 0x0010, 0, 0) and process.wait(timeout=3) == 0

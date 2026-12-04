@@ -301,7 +301,7 @@ internal sealed partial class FenceSession : IDisposable
         }
         return DirectoryEntryOrder.Sort(items, placement?.SortBy ?? FenceSort.Name, placement?.Descending ?? false,
                 placement?.ActiveTab?.ManualOrder)
-            .Select(entry => new FenceItem(entry.Name, entry.FullPath)).ToArray();
+            .Select(entry => new FenceItem(entry.Name, entry.FullPath, entry.Attributes, entry.Length, entry.LastWriteTimeUtc)).ToArray();
     }
 
     internal static FenceAppearance Appearance(LayoutTheme global, FencePlacement? placement = null)

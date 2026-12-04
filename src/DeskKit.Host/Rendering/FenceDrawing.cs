@@ -9,14 +9,14 @@ using Windows.Win32.Graphics.Gdi;
 
 namespace DeskKit.Host.Rendering;
 
-public readonly record struct FenceItem(string Name, string FullPath);
+public readonly record struct FenceItem(string Name, string FullPath, FileAttributes Attributes, long Length, DateTime LastWriteTimeUtc);
 
 internal sealed unsafe partial class FenceDrawing : IDisposable
 {
     private static readonly Guid Direct2D = new("06152247-6f50-465a-9245-118bfd3b6007");
     private static readonly Guid DirectWrite = new("b859ee5a-d838-4b5b-a2e8-1adc7d93db48");
 
-    private readonly Dictionary<string, nint> icons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<FenceItem, nint> icons = new();
     private readonly string chineseFamily = string.Empty;
     private readonly string westernFamily = string.Empty;
     private nint d2dLibrary, writeLibrary;
@@ -215,7 +215,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 float icon = layout.Icon;
                 float iconX = list ? x : x + (layout.Width - icon) / 2;
                 float iconY = y + (list ? (layout.Height - icon) / 2 : FenceTokens.Padding);
-                ID2D1Bitmap* bitmap = Icon(item.FullPath, iconPixels.Visible);
+                ID2D1Bitmap* bitmap = Icon(item, iconPixels.Visible);
                 if (bitmap != null)
                 {
                     var bounds = Rect(iconX, iconY, iconX + icon, iconY + icon);
@@ -274,18 +274,18 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             target->PopAxisAlignedClip();
         }
 
-        foreach (string path in icons.Keys.Where(path => !iconPixels.Visible.ContainsKey(path)).ToArray())
+        foreach (FenceItem stale in icons.Keys.Where(item => !iconPixels.Visible.ContainsKey(item)).ToArray())
         {
-            ((ID2D1Bitmap*)icons[path])->Release();
-            icons.Remove(path);
+            ((ID2D1Bitmap*)icons[stale])->Release();
+            icons.Remove(stale);
         }
     }
 
-    private ID2D1Bitmap* Icon(string path, IReadOnlyDictionary<string, FenceIconPixels?> pixels)
+    private ID2D1Bitmap* Icon(FenceItem item, IReadOnlyDictionary<FenceItem, FenceIconPixels?> pixels)
     {
-        if (icons.TryGetValue(path, out nint kept))
+        if (icons.TryGetValue(item, out nint kept))
             return (ID2D1Bitmap*)kept;
-        if (!pixels.TryGetValue(path, out var icon) || icon is null)
+        if (!pixels.TryGetValue(item, out var icon) || icon is null)
             return null;
 
         var properties = new D2D1_BITMAP_PROPERTIES { pixelFormat = PixelFormat(), dpiX = 96, dpiY = 96 };
@@ -293,7 +293,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         ID2D1Bitmap* bitmap;
         fixed (byte* data = icon.Bgra)
             target->CreateBitmap(size, data, icon.Width * 4, &properties, &bitmap);
-        icons[path] = (nint)bitmap;
+        icons[item] = (nint)bitmap;
         return bitmap;
     }
 
