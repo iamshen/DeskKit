@@ -21,7 +21,9 @@ def measure(target, restore):
     started = time.perf_counter_ns()
     proc = subprocess.Popen([target / "DeskKit.exe"], cwd=target.parent)
     try:
+        process_ms = (time.perf_counter_ns() - started) / 1e6
         tray = owned(proc, "DeskKit.Tray")
+        window_ms = (time.perf_counter_ns() - started) / 1e6
         result = c.c_size_t()
         assert respond(tray, 0, 0, 0, 2, 5000, c.byref(result)), "Tray did not respond"
         tray_ms = (time.perf_counter_ns() - started) / 1e6
@@ -34,7 +36,7 @@ def measure(target, restore):
         assert reply["isWindow"] and reply["bottomLayer"], reply
         send(tray, 0x111, 2, 0)
         assert proc.wait(timeout=5) == 0
-        return {"tray_ms": round(tray_ms, 1), "restored_note_ms": None if note_ms is None else round(note_ms, 1),
+        return {"process_ms": round(process_ms, 1), "tray_found_ms": round(window_ms, 1), "tray_ms": round(tray_ms, 1), "restored_note_ms": None if note_ms is None else round(note_ms, 1),
                 "parent": reply["parentClass"]}
     finally:
         if proc.poll() is None:
