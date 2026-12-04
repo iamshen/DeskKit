@@ -7,8 +7,9 @@ using DeskKit.Widgets;
 
 namespace DeskKit.App;
 
-internal sealed unsafe partial class CalendarPanel(string directory) : IDisposable
+internal sealed unsafe partial class CalendarPanel(string directory, bool desktopHosted = false) : IDisposable
 {
+    private WidgetPanelWindow? placement;
     private GCHandle self;
     private nint window;
     private CalendarCellRenderer? renderer;
@@ -39,7 +40,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
             try
             {
                 fixed (byte* template = BuildTemplate())
-                    window = CreateDialogIndirectParamW(GetModuleHandleW(null), template, owner, &DialogProc, GCHandle.ToIntPtr(self));
+                    window = CreateDialogIndirectParamW(GetModuleHandleW(null), template, 0, &DialogProc, GCHandle.ToIntPtr(self));
                 if (window == 0) throw new Win32Exception();
                 for (int i = 100; i < 142; i++)
                     if (!SetWindowSubclass(GetDlgItem(window, i), &DateKeyProc, 1, GCHandle.ToIntPtr(self)))
@@ -50,6 +51,8 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                 display = CalendarDisplay.Read(directory);
                 renderer = new();
                 SelectDate(DateTime.Today);
+                placement = new(window, directory, "calendar_window", "月历", desktopHosted);
+                placement.Initialize();
             }
             catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
             {
@@ -59,12 +62,17 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
             }
         }
         ShowWindow(window, 5);
+        placement?.AfterShow();
         SetForegroundWindow(window);
         SetFocus(GetDlgItem(window, 100 + (selected - firstCell).Days));
     }
 
+    public void RefreshPosition() => placement?.DisplayChanged();
+
     public void Dispose()
     {
+        placement?.Dispose();
+        placement = null;
         var hwnd = window;
         window = 0;
         if (hwnd != 0) DestroyWindow(hwnd);
@@ -110,6 +118,8 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint DateKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
     {
+        if (HandleLayerKey(reference, message, key, lParam))
+            return 0;
         if (message == 0x102 && key == 9)
             return 0;
         if ((message == 0x203 || (message == 0x100 && key == 13)) &&
@@ -150,6 +160,10 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
         return DefSubclassProc(hwnd, message, key, lParam);
     }
 
+    private static bool HandleLayerKey(nuint reference, uint message, nuint key, nint parameter) =>
+        message == 0x104 && GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel panel &&
+        panel.placement?.Handle(message, key, parameter) == true;
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint DialogProc(nint hwnd, uint message, nuint wParam, nint lParam)
     {
@@ -157,6 +171,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
         if (message == 0x110) { SetWindowLongPtrW(hwnd, offset, lParam); return 1; }
         var state = GetWindowLongPtrW(hwnd, offset);
         if (state == 0 || GCHandle.FromIntPtr(state).Target is not CalendarPanel { window: not 0 } panel) return 0;
+        if (panel.placement?.Handle(message, wParam, lParam) == true) return 1;
         try
         {
             switch (message)

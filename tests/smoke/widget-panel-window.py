@@ -1,4 +1,5 @@
 """Exercise a native widget window's desktop placement in a portable normal host."""
+import argparse
 import ctypes as c
 from ctypes import wintypes as w
 from pathlib import Path
@@ -8,8 +9,16 @@ import subprocess
 import tempfile
 import time
 
-from calendar_window import api, child, is_window, owned, publish, root, send
+from calendar_window import api, child, is_window, owned, publish, root, send, text
 from portable_fixture import prepare_empty_layout
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--calendar", action="store_true")
+calendar = parser.parse_args().calendar
+component = "月历" if calendar else "待办"
+panel_title = "桌面月历" if calendar else "待办"
+section = "calendar_window" if calendar else "todo_window"
+other_section = "todo_window" if calendar else "calendar_window"
 
 source = root / "DeskKit.App" / publish
 get_ancestor = api("GetAncestor", w.HWND, w.HWND, w.UINT)
@@ -63,7 +72,7 @@ def frame(hwnd):
 
 def open_picker(proc, panel):
     assert post(panel, 0x112, 0x1150, 0)
-    dialog = owned(proc, "#32770", "固定待办显示器")
+    dialog = owned(proc, "#32770", f"固定{component}显示器")
     return dialog, child(dialog, 341)
 
 def select_primary(listing):
@@ -78,32 +87,40 @@ def select_primary(listing):
 def read_settings(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
-with tempfile.TemporaryDirectory(prefix="DeskKit-todo-placement-") as temporary:
+with tempfile.TemporaryDirectory(prefix="DeskKit-widget-placement-") as temporary:
     target = Path(temporary)
     prepare_empty_layout(target)
     (target / "portable.flag").touch()
     for name in ("DeskKit.exe", "DeskKit.Guard.exe", "e_sqlite3.dll"):
         shutil.copy2(source / name, target / name)
     settings = target / "data" / "settings.json"
-    settings.write_text('{"widgets":{"future":"keep"}}', encoding="utf-8")
+    settings.write_text(json.dumps({"widgets": {"future": "keep", other_section: {"future": 17}}}), encoding="utf-8")
     for phase in range(3):
         proc = subprocess.Popen([target / "DeskKit.exe"], cwd=target)
         try:
             tray = owned(proc, "DeskKit.Tray")
             host = owned(proc, "DeskKit.DesktopHost", "DeskKit", descendants=True)
             desktop = get_ancestor(host, 1)
-            send(tray, 0x111, 7, 0)
-            panel = owned(proc, "#32770", "待办", descendants=True)
+            send(tray, 0x111, 10 if calendar else 7, 0)
+            panel = owned(proc, "#32770", panel_title, descendants=True)
             assert visible(panel)
-            control = child(panel, 102)
-            listing = child(panel, 104)
+            control_id, listing_id = (7, 6) if calendar else (102, 104)
+            control = child(panel, control_id)
+            listing = child(panel, listing_id)
             assert control and listing
             assert_layer(panel, desktop, topmost=phase != 0)
             if phase == 0:
-                topic = c.create_unicode_buffer("层级切换后仍可编辑")
-                send(control, 0xC, 0, c.addressof(topic))
-                send(control, 0x102, 13, 0)
-                assert send(listing, 0x18B, 0, 0) == 1
+                if calendar:
+                    selected = text(child(panel, 4))
+                    assert post(control, 0xF5, 0, 0)
+                    editor = owned(proc, "#32770", "新建日程")
+                    assert post(child(editor, 2), 0xF5, 0, 0)
+                    wait(lambda: not is_window(editor))
+                else:
+                    topic = c.create_unicode_buffer("层级切换后仍可编辑")
+                    send(control, 0xC, 0, c.addressof(topic))
+                    send(control, 0x102, 13, 0)
+                    assert send(listing, 0x18B, 0, 0) == 1
                 picker, displays = open_picker(proc, panel)
                 select_primary(displays)
                 assert post(child(picker, 2), 0xF5, 0, 0)
@@ -113,13 +130,17 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-todo-placement-") as temporary:
                 for topmost in (True, False, True):
                     send(panel, 0x112, 0x1140, 0)
                     assert_layer(panel, desktop, topmost)
-                    assert child(panel, 102) == control and child(panel, 104) == listing and frame(panel) == start
+                    assert child(panel, control_id) == control and child(panel, listing_id) == listing and frame(panel) == start
+                    if calendar:
+                        assert text(child(panel, 4)) == selected
                 picker, displays = open_picker(proc, panel)
                 select_primary(displays)
                 assert post(child(picker, 1), 0xF5, 0, 0)
                 wait(lambda: check(panel, 0x1150))
             elif phase == 1:
-                assert check(panel, 0x1150) and send(listing, 0x18B, 0, 0) == 1
+                assert check(panel, 0x1150)
+                if not calendar:
+                    assert send(listing, 0x18B, 0, 0) == 1
             else:
                 assert check(panel, 0x1150)
                 dimensions = MonitorInfo(size=c.sizeof(MonitorInfo))
@@ -142,10 +163,11 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-todo-placement-") as temporary:
 
         document = read_settings(settings)
         assert document["widgets"]["future"] == "keep"
-        saved = document["widgets"]["todo_window"]
+        assert document["widgets"][other_section] == {"future": 17}
+        saved = document["widgets"][section]
         assert saved["topmost"] and saved["display"].startswith("monitor:") == (phase < 2)
         if phase == 1:
             saved.update(display="monitor:DeskKit.disconnected.test", x=65535, y=65535)
             settings.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
 
-print("PASS: desktop child, topmost, normal todo actions, monitor choice, disconnect fallback and restart")
+print(f"PASS: {component} desktop child, topmost, native actions, monitor choice, disconnect fallback and restart")

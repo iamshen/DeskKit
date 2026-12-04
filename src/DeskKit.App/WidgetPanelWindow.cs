@@ -40,7 +40,7 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
     public void AfterShow()
     {
         if (placement.Topmost)
-            PositionAtZOrder(-1);
+            Try(() => PositionAtZOrder(-1));
     }
 
     private void UpdateMenu()

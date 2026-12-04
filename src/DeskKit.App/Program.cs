@@ -211,7 +211,7 @@ internal sealed class MountedDesktop : IDisposable
     {
         fences = new FenceSession(hwnd, dataDirectory);
         todos = new TodoPanelSession(dataDirectory, desktopHosted: true);
-        calendar = new CalendarPanel(dataDirectory);
+        calendar = new CalendarPanel(dataDirectory, desktopHosted: true);
         notes = new NoteSession(dataDirectory, desktopHosted: true);
         widgetMonitor = new WidgetSyncMonitor(dataDirectory);
         search = new QuickSearchSession(dataDirectory, cacheDirectory, todos, notes);
@@ -235,6 +235,7 @@ internal sealed class MountedDesktop : IDisposable
                 {
                     notes.RefreshPinnedMonitors();
                     todos.RefreshPosition();
+                    calendar.RefreshPosition();
                 };
                 tray.OpenNoteBin = notes.ShowBin;
                 tray.AttachDesktopMenu(menu);

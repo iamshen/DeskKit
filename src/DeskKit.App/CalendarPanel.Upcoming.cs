@@ -49,6 +49,8 @@ internal sealed unsafe partial class CalendarPanel
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint FooterKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
     {
+        if (HandleLayerKey(reference, message, key, lParam))
+            return 0;
         if (message == 0x102 && key == 9)
             return 0;
         if (message == 0x100 && key == 9 && GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel panel)

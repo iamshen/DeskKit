@@ -41,7 +41,7 @@ def measure(target, preview):
             (10, "#32770", "桌面月历"), (9, "DeskKit.Note", None)]
         for command, kind, title in windows:
             assert post(tray, 0x111, command, 0)
-            panel = owned(proc, kind, title, descendants=kind == "DeskKit.Note" or title == "待办")
+            panel = owned(proc, kind, title, descendants=kind == "DeskKit.Note" or title in ("待办", "桌面月历"))
             time.sleep(1)
             opened = sample(proc)
             assert post(panel, 0x10, 0, 0)
