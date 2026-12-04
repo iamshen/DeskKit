@@ -9,6 +9,8 @@ public sealed record TodoItem(string Id, string ListName, string Content, bool C
     public int Priority { get; init; } = 1;
 }
 
+public enum TodoView { All, Today, Completed, List }
+
 public sealed class TodoStore(string dataDirectory)
 {
     public const string DefaultList = "default";
@@ -19,6 +21,7 @@ public sealed class TodoStore(string dataDirectory)
                     is_completed INTEGER DEFAULT 0, priority INTEGER DEFAULT 1, due_date INTEGER,
                     repeat_rule TEXT, created_at INTEGER NOT NULL, completed_at INTEGER
                 );
+                CREATE TABLE IF NOT EXISTS todo_lists (name TEXT PRIMARY KEY NOT NULL);
                 """);
 
     public string Add(string list, string content)
@@ -49,15 +52,79 @@ public sealed class TodoStore(string dataDirectory)
         return command.ExecuteNonQuery() == 1;
     }
 
-    public IReadOnlyList<TodoItem> List(string list)
+    public IReadOnlyList<string> ListNames()
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id,list_name,content,coalesce(is_completed,0),coalesce(priority,1) FROM todos WHERE list_name=$list
+            SELECT name FROM todo_lists
+            UNION SELECT list_name FROM todos WHERE list_name IS NOT NULL AND list_name <> ''
+            UNION SELECT $default
+            ORDER BY 1;
+            """;
+        command.Parameters.AddWithValue("$default", DefaultList);
+        using var rows = command.ExecuteReader();
+        List<string> names = [];
+        while (rows.Read())
+            names.Add(rows.GetString(0));
+        return names;
+    }
+
+    public void CreateList(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "INSERT OR IGNORE INTO todo_lists(name) VALUES ($name)";
+        command.Parameters.AddWithValue("$name", name);
+        command.ExecuteNonQuery();
+    }
+
+    public bool Move(string id, string list)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(list);
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var remember = connection.CreateCommand();
+        remember.Transaction = transaction;
+        remember.CommandText = """
+            INSERT OR IGNORE INTO todo_lists(name)
+            SELECT list_name FROM todos WHERE id=$id AND list_name IS NOT NULL AND list_name <> '';
+            """;
+        remember.Parameters.AddWithValue("$id", id);
+        remember.ExecuteNonQuery();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE todos SET list_name=$list WHERE id=$id";
+        command.Parameters.AddWithValue("$id", id);
+        command.Parameters.AddWithValue("$list", list);
+        bool moved = command.ExecuteNonQuery() == 1;
+        transaction.Commit();
+        return moved;
+    }
+
+    public IReadOnlyList<TodoItem> List(string list) => Read(TodoView.List, list);
+
+    public IReadOnlyList<TodoItem> Read(TodoView view, string? list = null)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT id,coalesce(nullif(list_name,''),$default),content,coalesce(is_completed,0),coalesce(priority,1) FROM todos
+            WHERE CASE $view
+                WHEN 0 THEN 1
+                WHEN 1 THEN due_date >= $day AND due_date < $next
+                WHEN 2 THEN coalesce(is_completed,0)=1
+                WHEN 3 THEN coalesce(nullif(list_name,''),$default)=$list
+            END
             ORDER BY coalesce(is_completed,0),coalesce(priority,1) DESC,created_at,rowid;
             """;
-        command.Parameters.AddWithValue("$list", list);
+        DateTime today = DateTime.Today;
+        command.Parameters.AddWithValue("$view", (int)view);
+        command.Parameters.AddWithValue("$default", DefaultList);
+        command.Parameters.AddWithValue("$list", (object?)list ?? DBNull.Value);
+        command.Parameters.AddWithValue("$day", new DateTimeOffset(today).ToUnixTimeSeconds());
+        command.Parameters.AddWithValue("$next", new DateTimeOffset(today.AddDays(1)).ToUnixTimeSeconds());
         using var rows = command.ExecuteReader();
         List<TodoItem> result = [];
         while (rows.Read())

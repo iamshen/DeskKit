@@ -5,6 +5,7 @@ Add-Type -ReferencedAssemblies Accessibility, System.Drawing @'
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Text;
 
 public static class TodoWindow
 {
@@ -15,6 +16,7 @@ public static class TodoWindow
     [DllImport("user32")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
     [DllImport("user32", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
     [DllImport("user32", EntryPoint="SendMessageW", CharSet=CharSet.Unicode)] public static extern IntPtr Text(IntPtr window, uint message, IntPtr wp, string text);
+    [DllImport("user32", EntryPoint="SendMessageW", CharSet=CharSet.Unicode)] private static extern IntPtr ReadText(IntPtr window, uint message, IntPtr wp, StringBuilder text);
     [DllImport("user32", SetLastError=true)] private static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
     [DllImport("user32")] private static extern bool GetWindowRect(IntPtr hwnd, out Rect bounds);
     [DllImport("user32")] private static extern bool ClientToScreen(IntPtr hwnd, ref Point point);
@@ -39,6 +41,13 @@ public static class TodoWindow
         Marshal.ThrowExceptionForHR(AccessibleObjectFromWindow(window, unchecked((uint)-4), ref iid, out accessible));
         try { return accessible.get_accName(child); }
         finally { Marshal.ReleaseComObject(accessible); }
+    }
+
+    public static string ComboChoice(IntPtr window, int index)
+    {
+        var text = new StringBuilder(4096);
+        ReadText(window, 0x148, (IntPtr)index, text);
+        return text.ToString();
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int L, T, R, B; }
@@ -101,6 +110,32 @@ function Stop-Preview {
 function Assert-Row($list, $child, $expected) {
     $name = [TodoWindow]::Name($list, $child)
     if ($name -cne $expected) { throw "Row $child was '$name', expected '$expected'" }
+}
+
+function Select-Filter($caption) {
+    $combo = [TodoWindow]::GetDlgItem($window, 106)
+    $count = [TodoWindow]::SendMessage($combo, 0x146, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32()
+    for ($index = 0; $index -lt $count; $index++) {
+        if ([TodoWindow]::ComboChoice($combo, $index) -cne $caption) { continue }
+        [void][TodoWindow]::SendMessage($combo, 0x14E, [IntPtr]$index, [IntPtr]::Zero)
+        [void][TodoWindow]::SendMessage($window, 0x111, [IntPtr](0x10000 + 106), $combo)
+        return
+    }
+    throw "Filter not found: $caption"
+}
+
+function New-List($name) {
+    [void][TodoWindow]::PostMessage($window, 0x111, [IntPtr]107, [TodoWindow]::GetDlgItem($window, 107))
+    $dialog = Find-OwnedWindow '#32770' '新建清单'
+    $field = [TodoWindow]::GetDlgItem($dialog, 102)
+    Assert-Row $field 0 '清单名称'
+    [void][TodoWindow]::Text($field, 0xC, [IntPtr]::Zero, $name)
+    [void][TodoWindow]::SendMessage($dialog, 0x111, [IntPtr]1, [IntPtr]::Zero)
+}
+
+function Assert-Count($expected) {
+    $count = [TodoWindow]::SendMessage($list, 0x18B, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32()
+    if ($count -ne $expected) { throw "Expected $expected visible tasks, got $count" }
 }
 
 try {
@@ -174,8 +209,62 @@ try {
         }
         "Rendered green pixels=$pendingGreen/$completedGreen, completed foreground contrast ratio=$ratio, strike pixels in glyph gaps=$strikeExtension"
     } finally { $bitmap.Dispose() }
+    $input = [TodoWindow]::GetDlgItem($window, 102)
+    Assert-Row ([TodoWindow]::GetDlgItem($window, 106)) 0 '筛选待办'
+    New-List '规划'
+    Assert-Count 0
+    [void][TodoWindow]::Text($input, 0xC, [IntPtr]::Zero, '分类任务')
+    [void][TodoWindow]::SendMessage($input, 0x102, [IntPtr]13, [IntPtr]::Zero)
+    Assert-Row $list 1 ($pending + '分类任务')
+    New-List '空清单'
+    Assert-Count 0
+    Select-Filter '规划'
+    $bodyHit = [IntPtr]((8 -shl 16) -bor 70)
+    [void][TodoWindow]::SendMessage($list, 0x201, [IntPtr]1, $bodyHit)
+    [void][TodoWindow]::SendMessage($list, 0x202, [IntPtr]::Zero, $bodyHit)
+    Assert-Row $list 1 ($pending + '分类任务')
+    [void][TodoWindow]::PostMessage($window, 0x111, [IntPtr]108, [TodoWindow]::GetDlgItem($window, 108))
+    $dialog = Find-OwnedWindow '#32770' '移到清单'
+    Assert-Row ([TodoWindow]::GetDlgItem($dialog, 102)) 0 '目标清单'
+    [void][TodoWindow]::SendMessage($dialog, 0x111, [IntPtr]1, [IntPtr]::Zero)
+    Assert-Count 0
+    Select-Filter '默认清单'
+    Assert-Count 3
+    Assert-Row $list 2 ($pending + '分类任务')
+    Select-Filter '已完成'
+    Assert-Count 1
+    Assert-Row $list 1 ($completed + 'Same title')
+    Select-Filter '今日'
+    Assert-Count 0
     Stop-Preview
-    'tray, accessible input/list/rows, Enter, click, Space, completion ordering, close/reopen and process restart passed'
+
+    @'
+import datetime as dt
+import sqlite3
+import sys
+from pathlib import Path
+today = dt.date.today()
+with sqlite3.connect(Path(sys.argv[1]) / 'deskkit.db') as conn:
+    for content, day in [('due today', today), ('due tomorrow', today + dt.timedelta(days=1))]:
+        start = dt.datetime.combine(day, dt.time()).timestamp()
+        conn.execute("insert into todos(id,list_name,content,due_date,created_at) values (?,?,?,?,unixepoch())",
+                     (content, 'Legacy list', content, int(start)))
+'@ | python - $tempPath
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare legacy tasks' }
+    $process = Start-Process -FilePath $executablePath -ArgumentList '--preview-todos', ('"' + $tempPath + '"') -PassThru
+    $tray = Find-OwnedWindow 'DeskKit.Tray' $null
+    $window = Open-Panel
+    $list = [TodoWindow]::GetDlgItem($window, 104)
+    Assert-Count 5
+    Select-Filter '空清单'
+    Assert-Count 0
+    Select-Filter 'Legacy list'
+    Assert-Count 2
+    Select-Filter '今日'
+    Assert-Count 1
+    Assert-Row $list 1 ($pending + 'due today')
+    Stop-Preview
+    'tray, MSAA names, quick add, click/Space, list creation/move, built-in filters, legacy and empty lists after restart passed'
 } finally {
     if ($null -ne $process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force }
     if (Test-Path -LiteralPath $tempPath) {

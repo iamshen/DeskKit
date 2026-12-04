@@ -23,6 +23,15 @@ internal sealed unsafe partial class TodoPanel
     private static extern nint CreateDialogIndirectParamW(nint module, byte* template, nint owner,
         delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> procedure, nint data);
 
+    [DllImport("user32", ExactSpelling = true, SetLastError = true)]
+    private static extern nint DialogBoxIndirectParamW(nint module, byte* template, nint owner,
+        delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> procedure, nint data);
+
+    [DllImport("user32")] private static extern bool EndDialog(nint window, nint result);
+    [DllImport("user32")] private static extern bool EnableWindow(nint window, bool enabled);
+    [DllImport("user32")] private static extern nint GetNextDlgTabItem(nint dialog, nint control, bool previous);
+    [DllImport("user32")] private static extern short GetKeyState(int key);
+
     [DllImport("user32", ExactSpelling = true)] private static extern nint SetWindowLongPtrW(nint window, int index, nint value);
     [DllImport("user32", ExactSpelling = true)] private static extern nint GetWindowLongPtrW(nint window, int index);
     [DllImport("user32")] private static extern nint GetDlgItem(nint window, int id);

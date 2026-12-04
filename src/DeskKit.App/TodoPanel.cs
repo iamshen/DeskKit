@@ -32,16 +32,20 @@ internal sealed class TodoPanelSession(string dataDirectory) : IDisposable
 internal sealed unsafe partial class TodoPanel : IDisposable
 {
     private const int InputLabelId = 101, InputId = 102, ListLabelId = 103, ListId = 104;
+    private const int FilterLabelId = 105, FilterId = 106, NewListId = 107, MoveId = 108;
     private const uint WmClose = 0x10, WmSize = 0x05, WmDrawItem = 0x2B, WmInitDialog = 0x110;
     private const uint WmSetRedraw = 0x0B, WmKeyDown = 0x100, WmChar = 0x102, WmLeftButtonUp = 0x202;
     private const uint LbAddString = 0x180, LbResetContent = 0x184, LbSetCurSel = 0x186, LbGetCurSel = 0x188;
     private const uint LbGetItemRect = 0x198, LbSetItemHeight = 0x1A0, LbItemFromPoint = 0x1A9;
+    private const uint CbAddString = 0x143, CbGetCurSel = 0x147, CbResetContent = 0x14B, CbSetCurSel = 0x14E;
+    private static readonly string[] StandardFilters = ["全部", "今日", "已完成"];
     private readonly TodoStore store;
     private readonly Action closed;
     private readonly TodoRowRenderer renderer = new();
     private GCHandle self;
-    private nint window, input, list;
+    private nint window, input, list, filter, move;
     private IReadOnlyList<TodoItem> items = [];
+    private string[] names = [];
 
     public TodoPanel(nint owner, TodoStore store, Action closed)
     {
@@ -56,11 +60,17 @@ internal sealed unsafe partial class TodoPanel : IDisposable
                 throw new Win32Exception();
             input = GetDlgItem(window, InputId);
             list = GetDlgItem(window, ListId);
+            filter = GetDlgItem(window, FilterId);
+            move = GetDlgItem(window, MoveId);
             nint state = GCHandle.ToIntPtr(self);
-            if (!SetWindowSubclass(input, &ControlProc, 1, state) || !SetWindowSubclass(list, &ControlProc, 1, state))
-                throw new Win32Exception();
+            foreach (nint control in new[] { input, list, filter, move, GetDlgItem(window, NewListId) })
+            {
+                if (!SetWindowSubclass(control, &ControlProc, 1, state))
+                    throw new Win32Exception();
+            }
             SendText(input, 0x1501, 0, "输入后按 Enter"); // EM_SETCUEBANNER
             Layout();
+            LoadFilters();
             Reload();
         }
         catch
@@ -73,7 +83,10 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     public void Show(string? selectedId)
     {
         if (selectedId is not null)
+        {
+            SendMessageW(filter, CbSetCurSel, 0, 0);
             Reload(selectedId);
+        }
         ShowWindow(window, 5);
         SetForegroundWindow(window);
         SetFocus(selectedId is null ? input : list);
@@ -92,7 +105,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         closed();
     }
 
-    private static byte[] BuildDialogTemplate()
+    private static byte[] BuildDialogTemplate(string? prompt = null, bool chooseList = false)
     {
         const uint visibleChild = 0x50000000, tabStop = 0x10000;
         using var stream = new MemoryStream();
@@ -120,20 +133,33 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             writer.Write((ushort)0);
         }
 
-        writer.Write(0x80CC0840u); // Popup, caption, system menu, resizable frame, centered, dialog font.
+        writer.Write(prompt is null ? 0x80CC0840u : 0x80C80840u);
         writer.Write(0x80u); // WS_EX_TOOLWINDOW
-        writer.Write((ushort)4);
+        writer.Write((ushort)(prompt is null ? 8 : 4));
         writer.Write(0); // x/y
         writer.Write((short)216);
-        writer.Write((short)190);
+        writer.Write((short)(prompt is null ? 224 : 70));
         writer.Write(0); // No menu or custom class.
-        Text("待办");
+        Text(prompt ?? "待办");
         writer.Write((ushort)9);
         Text("Segoe UI");
-        Item(6, 6, 200, 10, InputLabelId, 0x82, "新建待办", visibleChild);
-        Item(6, 17, 200, 15, InputId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
-        Item(6, 39, 200, 10, ListLabelId, 0x82, "待办清单", visibleChild);
-        Item(6, 50, 200, 132, ListId, 0x83, "", visibleChild | tabStop | 0x200000 | 0x0151, 0x200);
+        if (prompt is not null)
+        {
+            Item(6, 6, 200, 10, InputLabelId, 0x82, chooseList ? "目标清单" : "清单名称", visibleChild);
+            Item(6, 17, 200, (short)(chooseList ? 90 : 15), InputId, (ushort)(chooseList ? 0x85 : 0x81), "",
+                visibleChild | tabStop | (chooseList ? 0x200003u : 0x80u), chooseList ? 0u : 0x200u);
+            Item(104, 45, 48, 15, 1, 0x80, chooseList ? "移动" : "创建", visibleChild | tabStop | 1);
+            Item(158, 45, 48, 15, 2, 0x80, "取消", visibleChild | tabStop);
+            return stream.ToArray();
+        }
+        Item(6, 6, 200, 10, FilterLabelId, 0x82, "筛选待办", visibleChild);
+        Item(6, 17, 138, 110, FilterId, 0x85, "", visibleChild | tabStop | 0x200003);
+        Item(152, 17, 54, 15, NewListId, 0x80, "新建清单…", visibleChild | tabStop);
+        Item(6, 39, 200, 10, InputLabelId, 0x82, "新建待办", visibleChild);
+        Item(6, 50, 200, 15, InputId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
+        Item(6, 72, 132, 10, ListLabelId, 0x82, "待办清单", visibleChild);
+        Item(6, 85, 200, 130, ListId, 0x83, "", visibleChild | tabStop | 0x200000 | 0x0151, 0x200);
+        Item(144, 68, 62, 15, MoveId, 0x80, "移到清单…", visibleChild | tabStop);
         return stream.ToArray();
     }
 
@@ -143,16 +169,49 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         int Dip(int value) => (int)((value * dpi + 48) / 96);
         GetClientRect(window, out var rect);
         int width = Math.Max(1, rect.Right - Dip(24));
-        MoveWindow(GetDlgItem(window, InputLabelId), Dip(12), Dip(10), width, Dip(18), true);
-        MoveWindow(input, Dip(12), Dip(30), width, Dip(24), true);
-        MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(64), width, Dip(18), true);
-        MoveWindow(list, Dip(12), Dip(84), width, Math.Max(1, rect.Bottom - Dip(96)), true);
+        int buttonWidth = Dip(100), buttonX = Math.Max(Dip(12), rect.Right - Dip(12) - buttonWidth);
+        MoveWindow(GetDlgItem(window, FilterLabelId), Dip(12), Dip(10), width, Dip(18), true);
+        MoveWindow(filter, Dip(12), Dip(30), Math.Max(1, width - buttonWidth - Dip(8)), Dip(180), true);
+        MoveWindow(GetDlgItem(window, NewListId), buttonX, Dip(30), buttonWidth, Dip(24), true);
+        MoveWindow(GetDlgItem(window, InputLabelId), Dip(12), Dip(64), width, Dip(18), true);
+        MoveWindow(input, Dip(12), Dip(84), width, Dip(24), true);
+        MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(122), Math.Max(1, width - buttonWidth), Dip(18), true);
+        MoveWindow(move, buttonX, Dip(116), buttonWidth, Dip(24), true);
+        MoveWindow(list, Dip(12), Dip(146), width, Math.Max(1, rect.Bottom - Dip(158)), true);
         SendMessageW(list, LbSetItemHeight, 0, Dip(32));
+    }
+
+    private void LoadFilters(string? select = null)
+    {
+        names = [TodoStore.DefaultList, .. store.ListNames().Where(name => name != TodoStore.DefaultList)];
+        SendMessageW(filter, CbResetContent, 0, 0);
+        foreach (string preset in StandardFilters)
+            SendText(filter, CbAddString, 0, preset);
+        foreach (string name in names)
+            SendText(filter, CbAddString, 0, ListTitle(name));
+        int index = Array.IndexOf(names, select);
+        SendMessageW(filter, CbSetCurSel, (nuint)(index < 0 ? 0 : StandardFilters.Length + index), 0);
+    }
+
+    private static string ListTitle(string name) => name == TodoStore.DefaultList ? "默认清单" :
+        name == "默认清单" || StandardFilters.Contains(name) ? $"清单：{name}" : name;
+
+    private (TodoView View, string? Name) Selection()
+    {
+        int selected = (int)SendMessageW(filter, CbGetCurSel, 0, 0);
+        return selected switch
+        {
+            1 => (TodoView.Today, null),
+            2 => (TodoView.Completed, null),
+            >= 3 when selected - StandardFilters.Length < names.Length => (TodoView.List, names[selected - StandardFilters.Length]),
+            _ => (TodoView.All, null)
+        };
     }
 
     private void Reload(string? selection = null)
     {
-        var refreshed = store.List(TodoStore.DefaultList);
+        var (view, name) = Selection();
+        var refreshed = store.Read(view, name);
         SendMessageW(list, WmSetRedraw, 0, 0);
         try
         {
@@ -176,7 +235,12 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             SendMessageW(list, WmSetRedraw, 1, 0);
             InvalidateRect(list, 0, true);
         }
+        UpdateMove();
     }
+
+    private int SelectedTask() => (int)SendMessageW(list, LbGetCurSel, 0, 0);
+
+    private void UpdateMove() => EnableWindow(move, names.Length > 1 && SelectedTask() >= 0);
 
     internal static bool IsOperationError(Exception error) => error is SqliteException or IOException or
         UnauthorizedAccessException or Win32Exception or COMException or InvalidOperationException;
@@ -196,9 +260,12 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             return;
         try
         {
-            store.Add(TodoStore.DefaultList, content);
+            var (view, name) = Selection();
+            string id = store.Add(name ?? TodoStore.DefaultList, content);
+            if (view is TodoView.Today or TodoView.Completed)
+                SendMessageW(filter, CbSetCurSel, (nuint)StandardFilters.Length, 0);
             SetWindowTextW(input, "");
-            Reload();
+            Reload(id);
         }
         catch (Exception error) when (IsOperationError(error)) { ShowError(window, error); }
     }
@@ -260,6 +327,9 @@ internal sealed unsafe partial class TodoPanel : IDisposable
                 break;
             case WmDrawItem:
                 return panel.Draw(in *(DrawItem*)lParam) ? 1 : 0;
+            case 0x111:
+                panel.HandleCommand((int)wParam & 0xffff, (int)(wParam >> 16));
+                return 1;
         }
         return 0;
     }
@@ -268,33 +338,38 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private static nint ControlProc(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint reference)
     {
         var panel = (TodoPanel)GCHandle.FromIntPtr((nint)reference).Target!;
-        bool isInput = hwnd == panel.input;
+        bool isList = hwnd == panel.list;
         if (message == WmKeyDown && wParam == 9)
         {
-            SetFocus(isInput ? panel.list : panel.input);
+            nint next = GetNextDlgTabItem(panel.window, hwnd, GetKeyState(0x10) < 0);
+            if (next != 0)
+                SetFocus(next);
             return 0;
         }
-        if (message == WmChar && (wParam == 9 || (!isInput && wParam == 32)))
+        if (message == WmChar && (wParam == 9 || (isList && wParam == 32)))
             return 0;
-        if (isInput && message == WmChar && wParam == 13)
+        if (hwnd == panel.input && message == WmChar && wParam == 13)
         {
             panel.Add();
             return 0;
         }
-        if (!isInput && message == WmKeyDown && wParam == 32)
+        if (isList && message == WmKeyDown && wParam == 32)
         {
             if ((lParam & (1 << 30)) == 0)
                 panel.Toggle((int)SendMessageW(hwnd, LbGetCurSel, 0, 0));
             return 0;
         }
-        if (!isInput && message == WmLeftButtonUp)
+        if (isList && message == WmLeftButtonUp)
         {
             nint result = DefSubclassProc(hwnd, message, wParam, lParam);
+            panel.UpdateMove();
             int hit = (int)SendMessageW(hwnd, LbItemFromPoint, 0, lParam);
             int index = hit & 0xffff;
             int y = (short)((long)lParam >> 16);
+            int x = (short)(long)lParam;
             Rect bounds;
-            if ((hit >> 16) == 0 && SendMessageW(hwnd, LbGetItemRect, (nuint)index, (nint)(&bounds)) != -1 &&
+            if (x >= 0 && x < (28 * GetDpiForWindow(panel.window) + 48) / 96 &&
+                (hit >> 16) == 0 && SendMessageW(hwnd, LbGetItemRect, (nuint)index, (nint)(&bounds)) != -1 &&
                 y >= bounds.Top && y < bounds.Bottom)
                 panel.Toggle(index);
             return result;
