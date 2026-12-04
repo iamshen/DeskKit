@@ -78,6 +78,11 @@ internal sealed partial class FenceSession : IDisposable
                 false, true, false, null, "icon_grid", []))];
         }
 
+        if (placements.Any(fence => LayoutStore.CategoryOf(fence.Fence.ActiveTab) is not null))
+        {
+            classifier = LoadClassifier();
+            organizedPaths = layout.ReadOrganizedPaths();
+        }
         LayoutTheme globalTheme = layout.Theme;
         foreach (ResolvedFence fence in placements)
         {
@@ -104,7 +109,7 @@ internal sealed partial class FenceSession : IDisposable
             var (x, y) = screen.ToScreen(placement.Bounds);
             string title = GetTitle(placement.Title, mappedRoot, currentDirectory);
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
-                ReadItems(roots, placement: placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
+                ReadViewItems(roots, placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
                 placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);
@@ -157,7 +162,7 @@ internal sealed partial class FenceSession : IDisposable
             monitor = new DirectoryChangeMonitor(roots);
             stopping = new CancellationTokenSource();
             foreach (View view in views)
-                view.Window.QueueItems(ReadItems(view.Sources, placement: view.Placement));
+                view.Window.QueueItems(ReadViewItems(view.Sources, view.Placement));
             listener = ListenAsync(monitor, stopping.Token);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -188,7 +193,7 @@ internal sealed partial class FenceSession : IDisposable
                 {
                     if (view.Sources.Any(source => batch.Any(change => change.Kind == source.Kind &&
                         StringComparer.OrdinalIgnoreCase.Equals(change.Path, Path.TrimEndingDirectorySeparator(source.Path)))))
-                        view.Window.QueueItems(ReadItems(view.Sources, placement: view.Placement));
+                        view.Window.QueueItems(ReadViewItems(view.Sources, view.Placement));
                 }
             }
         }
@@ -196,7 +201,7 @@ internal sealed partial class FenceSession : IDisposable
         catch (IOException) { /* Keep the last visible contents if the backing folder is removed. */ }
     }
 
-    internal static FenceItem[] ReadItems(IEnumerable<DirectorySource> sources, bool tolerateUnavailable = true, FencePlacement? placement = null)
+    internal static FenceItem[] ReadItems(IEnumerable<DirectorySource> sources, bool tolerateUnavailable = true, FencePlacement? placement = null, Func<DirectoryEntry, bool>? include = null)
     {
         var items = new List<DirectoryEntry>();
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -206,7 +211,7 @@ internal sealed partial class FenceSession : IDisposable
             {
                 foreach (var entry in DirectoryCatalog.Read(source))
                 {
-                    if ((entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0 && paths.Add(entry.FullPath))
+                    if ((entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0 && paths.Add(entry.FullPath) && (include is null || include(entry)))
                         items.Add(entry);
                 }
             }

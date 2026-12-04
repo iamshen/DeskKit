@@ -29,6 +29,7 @@ public sealed class DesktopClassifier
 
     private readonly Rule[] rules;
     private readonly string[] excluded;
+    public IEnumerable<string> TargetIds => rules.Select(rule => rule.TargetFenceId!).Distinct(StringComparer.Ordinal);
     public bool AutoOrganizeNewFiles { get; }
     public static DesktopClassifier Default { get; } = new([], [], true);
 

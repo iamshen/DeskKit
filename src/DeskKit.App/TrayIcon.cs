@@ -8,7 +8,7 @@ internal sealed unsafe class TrayIcon : IDisposable
 {
     private const string Name = "DeskKit.Tray";
     private const uint Callback = 0x8001;
-    private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5;
+    private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5, OrganizeCommand = 6;
     private const uint MenuSeparator = 0x0800;
     private static TrayIcon? current;
     private readonly nint module = GetModuleHandleW(null);
@@ -19,6 +19,7 @@ internal sealed unsafe class TrayIcon : IDisposable
     private readonly uint taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
     private nint window;
     private IconData icon;
+    public Action<nint>? Organize { private get; set; }
     public Action? ToggleFences { private get; set; }
     private DesktopClickInput? desktopClicks;
 
@@ -103,6 +104,8 @@ internal sealed unsafe class TrayIcon : IDisposable
             return;
         try
         {
+            if (Organize is not null)
+                AppendMenuW(menu, 0, OrganizeCommand, "一键整理桌面");
             if (newFence is not null)
                 AppendMenuW(menu, 0, NewFenceCommand, "新建格子");
             if (mapFolder is not null)
@@ -127,6 +130,9 @@ internal sealed unsafe class TrayIcon : IDisposable
     {
         switch (command)
         {
+            case OrganizeCommand:
+                Organize?.Invoke(window);
+                break;
             case ToggleFencesCommand:
                 ToggleFences?.Invoke();
                 break;

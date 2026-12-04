@@ -5,6 +5,10 @@ namespace DeskKit.Core.Layouts;
 public sealed partial class LayoutStore
 {
     public FencePlacement AddFence(LayoutDisplay display, LayoutRect bounds, string title, string? mappedDirectory = null)
+        => AddFence(display, bounds, title, mappedDirectory, Guid.NewGuid().ToString("N"), null);
+
+    private FencePlacement AddFence(LayoutDisplay display, LayoutRect bounds, string title, string? mappedDirectory,
+        string id, string? virtualSource)
     {
         ValidateDisplay(display);
         ValidateBounds(bounds);
@@ -12,12 +16,11 @@ public sealed partial class LayoutStore
         if (mappedDirectory is not null && !Path.IsPathFullyQualified(mappedDirectory))
             throw new ArgumentException("映射文件夹需要绝对路径。", nameof(mappedDirectory));
 
-        var id = Guid.NewGuid().ToString("N");
         var tab = new JsonObject
         {
             ["tab_id"] = Guid.NewGuid().ToString("N"),
             ["name"] = title,
-            ["target_path"] = mappedDirectory ?? $"desktop://{id}",
+            ["target_path"] = mappedDirectory ?? virtualSource ?? $"desktop://{id}",
             ["is_mapped_folder"] = mappedDirectory is not null
         };
         var rect = new JsonObject();

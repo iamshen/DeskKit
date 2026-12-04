@@ -22,7 +22,7 @@ internal static class Program
             if (args.Length != 0 && args[0] == "--preview-folder")
                 return FencePreview.Run(args);
             if (args.Length != 0 && args[0] == "--preview-fences")
-                return args.Length == 2 ? FenceMappingPreview.Run(args[1]) : 2;
+                return args.Length is 2 or 3 ? FenceMappingPreview.Run(args[1], args.Length == 3 ? args[2] : null) : 2;
             using var instance = SingleInstance.TryAcquire();
             var pipe = new HostPipe();
             if (instance is null)
@@ -92,6 +92,7 @@ internal sealed class MountedDesktop : IDisposable
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
             try
             {
+                tray.Organize = fences.Organize;
                 tray.ToggleFences = fences.ToggleVisibility;
                 if (fences.HasWindows)
                 {
