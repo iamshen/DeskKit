@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Msi)
+param([Parameter(Mandatory)][string]$Msi, [string]$Portable)
 $ErrorActionPreference = 'Stop'
 $package = (Resolve-Path -LiteralPath $Msi).Path
 $installer = New-Object -ComObject WindowsInstaller.Installer
@@ -23,6 +23,25 @@ try {
     $actual = @(Get-ChildItem -LiteralPath $cli[0].DirectoryName -File | Sort-Object Name | ForEach-Object Name)
     $expected = @('DeskKit.exe','DeskKit.Guard.exe','deskkit-cli.exe','e_sqlite3.dll') | Sort-Object
     if (Compare-Object $actual $expected) { throw 'Unexpected installed payload' }
+    if ($Portable) {
+        $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Portable).Path)
+        try {
+            $archiveNames = @($archive.Entries | ForEach-Object FullName | Sort-Object)
+            if (Compare-Object ($expected + 'portable.flag' | Sort-Object) $archiveNames) {
+                throw 'Unexpected portable ZIP contents'
+            }
+            foreach ($name in $expected) {
+                $stream = $archive.GetEntry($name).Open()
+                try { $zipHash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+                finally { $stream.Dispose() }
+                $installed = Join-Path $cli[0].DirectoryName $name
+                if ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -ne $zipHash) {
+                    throw "Payload mismatch between MSI and portable ZIP: $name"
+                }
+            }
+            'PASS: all four MSI payload hashes match the portable ZIP'
+        } finally { $archive.Dispose() }
+    }
     $data = New-Item -ItemType Directory -Path (Join-Path $stage 'temporary-data')
     & $cli[0].FullName --todo $data.FullName add default '安装包验证' | Out-Null
     if ($LASTEXITCODE) { throw 'Native CLI failed' }
