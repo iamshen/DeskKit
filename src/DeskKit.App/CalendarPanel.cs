@@ -18,7 +18,9 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     private WidgetDrawingIdle drawingIdle;
     private DateTime selected;
     private DateTime firstCell;
+    private DateTime displayedToday;
     private CalendarDisplay display;
+    private CalendarDisplay displayedOptions;
     public void ApplyDisplay(CalendarDisplay settings)
     {
         display = settings;
@@ -91,6 +93,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         window = 0;
         if (hwnd != 0) DestroyWindow(hwnd);
         drawingIdle = default;
+        firstCell = default;
         if (self.IsAllocated) self.Free();
         ReleaseDrawing();
         upcomingExpanded = false;
@@ -112,24 +115,10 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         SetTimer(window, DayTimer, delay, 0);
     }
 
-    private void SelectDate(DateTime date)
+    private void SelectDate(DateTime date, bool refreshGrid = false)
     {
         if (date.Year is < 2 or > 9998) return;
-        selected = date;
-        firstCell = MonthCalendar.FirstCell(date);
-        SetWindowTextW(GetDlgItem(window, 4), date.ToString("yyyy年M月"));
-        for (int i = 0; i < 42; i++)
-        {
-            var day = firstCell.AddDays(i);
-            var button = GetDlgItem(window, 100 + i);
-            string suffix = day == DateTime.Today ? " 今天" : "";
-            if (day == selected) suffix += " 已选择";
-            suffix += Holiday(day) switch { "休" => " 放假休息", "班" => " 调休上班", _ => "" };
-            string term = display.Lunar ? SolarTerms.Name(day) : "";
-            if (term.Length != 0) suffix += " " + term;
-            SetWindowTextW(button, $"{day:yyyy-MM-dd} {Lunar(day)}{suffix}");
-            InvalidateRect(button, 0, false);
-        }
+        UpdateDateGrid(date, DateTime.Today, refreshGrid);
         SetWindowTextW(GetDlgItem(window, 5), $"{date:M月d日}日程");
         var list = GetDlgItem(window, 6);
         SendMessageW(list, 0x184, 0, 0);
@@ -143,6 +132,53 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         }
         if (upcomingExpanded)
             RefreshUpcoming();
+    }
+
+    private void UpdateDateGrid(DateTime date, DateTime today, bool refreshGrid)
+    {
+        DateTime previous = selected;
+        DateTime first = MonthCalendar.FirstCell(date);
+        bool rebuild = refreshGrid || firstCell != first || displayedOptions != display;
+        selected = date;
+        firstCell = first;
+
+        if (rebuild)
+        {
+            SetWindowTextW(GetDlgItem(window, 4), date.ToString("yyyy年M月"));
+            for (int i = 0; i < 42; i++)
+                UpdateDateCell(first.AddDays(i), today);
+        }
+        else
+        {
+            if (previous != date)
+            {
+                UpdateDateCell(previous, today);
+                UpdateDateCell(date, today);
+            }
+            if (displayedToday != today)
+            {
+                UpdateDateCell(displayedToday, today);
+                UpdateDateCell(today, today);
+            }
+        }
+        displayedToday = today;
+        displayedOptions = display;
+    }
+
+    private void UpdateDateCell(DateTime day, DateTime today)
+    {
+        int index = (day - firstCell).Days;
+        if ((uint)index >= 42)
+            return;
+
+        string suffix = day == today ? " 今天" : "";
+        if (day == selected) suffix += " 已选择";
+        suffix += Holiday(day) switch { "休" => " 放假休息", "班" => " 调休上班", _ => "" };
+        string term = display.Lunar ? SolarTerms.Name(day) : "";
+        if (term.Length != 0) suffix += " " + term;
+        nint button = GetDlgItem(window, 100 + index);
+        SetWindowTextW(button, $"{day:yyyy-MM-dd} {Lunar(day)}{suffix}");
+        InvalidateRect(button, 0, false);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -224,7 +260,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 case 0x001E when !panel.hosted: // The normal host forwards the system broadcast via its tray.
                 case 0x113 when wParam == DayTimer:
                     panel.ScheduleDayRefresh();
-                    panel.SelectDate(panel.selected);
+                    panel.SelectDate(panel.selected, refreshGrid: true);
                     return 1;
                 case 0x2B:
                     var item = (DrawItem*)lParam;
