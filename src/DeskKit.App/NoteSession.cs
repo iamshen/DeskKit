@@ -31,8 +31,11 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
             return;
         NoteWindow.Try(owner, () =>
         {
-            foreach (var note in store.List())
-                NoteWindow.Try(owner, () => Show(note, false));
+            var restored = store.List();
+            if (restored.Count == 0) return;
+            var monitors = FenceMonitors.Read();
+            foreach (var note in restored)
+                NoteWindow.Try(owner, () => Show(note, false, monitors));
         });
     }
 
@@ -59,9 +62,9 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
             Show(note, true);
     });
 
-    private void Show(DesktopNote note, bool activate)
+    private void Show(DesktopNote note, bool activate, FenceMonitor[]? monitors = null)
     {
-        var monitor = WidgetMonitor.Resolve(FenceMonitors.Read(), note.Bounds.Display);
+        var monitor = WidgetMonitor.Resolve(monitors ?? FenceMonitors.Read(), note.Bounds.Display);
         double x = note.Bounds.X, y = note.Bounds.Y;
         if (note.Bounds.Display is null && windows.Count != 0)
         {
