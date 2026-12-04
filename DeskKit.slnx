@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="src/DeskKit.Core/DeskKit.Core.csproj" />
+  <Project Path="src/DeskKit.Host/DeskKit.Host.csproj" />
+  <Project Path="src/DeskKit.Shell/DeskKit.Shell.csproj" />
+  <Project Path="src/DeskKit.Widgets/DeskKit.Widgets.csproj" />
+  <Project Path="src/DeskKit.Search/DeskKit.Search.csproj" />
+  <Project Path="src/DeskKit.App/DeskKit.App.csproj" />
+  <Project Path="src/DeskKit.Cli/DeskKit.Cli.csproj" />
+  <Project Path="tests/DeskKit.Core.Tests/DeskKit.Core.Tests.csproj" />
+  <Project Path="tests/DeskKit.Engine.Tests/DeskKit.Engine.Tests.csproj" />
+</Solution>

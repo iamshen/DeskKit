@@ -1,0 +1,11 @@
+[Bb]in/
+[Oo]bj/
+publish/
+.vs/
+.vscode/
+*.user
+*.suo
+TestResults/
+/data/
+/cache/
+portable.flag

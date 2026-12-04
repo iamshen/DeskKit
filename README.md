@@ -1,0 +1,17 @@
+# DeskKit（桌匣）
+
+极致轻量的 Windows 桌面整理与轻办公工具箱——分区格子、磁盘映射、图片便签、待办日历与极速搜索。
+
+Ultra-lightweight Windows desktop organizer & productivity toolkit (fences, folder mapping, image sticky notes, to-do, calendar, instant search).
+
+Core 管理模型、规则与存储，Host 管理桌面窗口与渲染，Shell 管理系统菜单、拖放、目录监听与缩略图，Widgets 管理轻办公组件，Search 管理索引与搜索。App 装配模块，Cli 提供本地诊断。Stage 0 仅包含空项目与工程验证入口。
+
+在 Windows x64 安装 .NET 11 SDK、Visual Studio 的“使用 C++ 的桌面开发”工作负载（MSVC x64/x86 工具及 Windows SDK）。在仓库根目录运行：
+
+~~~powershell
+dotnet build
+dotnet test
+dotnet publish src/DeskKit.App -c Release -r win-x64
+~~~
+
+发布目录为 src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/。便携标记放在 DeskKit.exe 旁，约定见 portable.flag.example。规格原稿存档见 docs/specs/DeskKit-PRD-v1.md，当前任务见 openspec/changes/m1-desktop-host-foundation/tasks.md。

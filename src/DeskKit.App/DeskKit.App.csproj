@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>DeskKit</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DeskKit.Core/DeskKit.Core.csproj" />
+    <ProjectReference Include="../DeskKit.Host/DeskKit.Host.csproj" />
+    <ProjectReference Include="../DeskKit.Shell/DeskKit.Shell.csproj" />
+    <ProjectReference Include="../DeskKit.Widgets/DeskKit.Widgets.csproj" />
+    <ProjectReference Include="../DeskKit.Search/DeskKit.Search.csproj" />
+  </ItemGroup>
+</Project>

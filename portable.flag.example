@@ -1,0 +1,1 @@
+复制为 DeskKit.exe 同目录的 portable.flag。M1 实现后，数据保存到程序目录下的 data/，日志与缓存保存到 cache/。仅检测标记文件是否存在。
