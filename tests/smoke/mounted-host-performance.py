@@ -60,7 +60,7 @@ def wait_for(check, failure, seconds=5):
     raise AssertionError(failure)
 
 
-def guard_ids(parent):
+def child_ids(parent, executable):
     handle = snapshot(2, 0)  # TH32CS_SNAPPROCESS
     if handle == w.HANDLE(-1).value:
         raise c.WinError(c.get_last_error())
@@ -69,12 +69,16 @@ def guard_ids(parent):
         pids = []
         exists = first(handle, c.byref(entry))
         while exists:
-            if entry.parent == parent and entry.executable.casefold() == "deskkit.guard.exe":
+            if entry.parent == parent and entry.executable.casefold() == executable:
                 pids.append(entry.pid)
             exists = next_proc(handle, c.byref(entry))
         return pids
     finally:
         close_handle(handle)
+
+
+def guard_ids(parent):
+    return child_ids(parent, "deskkit.guard.exe")
 
 
 def working_set(handle):

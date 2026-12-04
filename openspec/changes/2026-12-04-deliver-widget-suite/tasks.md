@@ -42,3 +42,4 @@
 - [x] 4.18 [轻办公窗口驻留诊断](../archive/2026-12-04-measure-widget-residency/tasks.md)在 `4ed91f0` 的空格布局便携宿主中观察到关闭窗口后 18,644,992–21,823,488 B，独立快捷搜索预览关闭后 18,444,288 B。
 - [ ] 4.19 在最终发布基线复验 25 MB 静置上限和 500 ms 冷启动，并验证真实恢复。[挂载组合隔离实测](../archive/2026-12-04-measure-m5-mounted-host/tasks.md)在含搜索绘图优化的基线三轮可用 298～303 ms，关闭五窗后静置 36.76～36.88 MB，非空四窗可见且搜设已关闭时静置 48.59～49.43 MB。样本含真实 Explorer 挂载、可见文件格及长期驻留守护，保护原生图标偏好。
   - 复测 a19045c（Win11 22631，隔离目录，真实 Explorer 挂载，win-x64 Native AOT）。运行 mounted-host-performance.py --check-thresholds --rounds 3 --settle 3，三轮按顺序观察到宿主可用 315.42 / 312.44 / 309.06 ms，文件及目录增删的像素更新上界各轮最大 189.30 / 176.63 / 187.60 ms。四窗可见时宿主与守护合计 35,659,776 / 35,397,632 / 35,319,808 B，三轮均超 25 MB，命令退出 1。退出方式依次为正常、正常、强杀。
+  - [正式 MSI 安装态 f5b3f6e](../archive/2026-12-04-measure-installed-desktop-host/delivery.md#f5b3f6e-同口径复测)在 Windows Sandbox 22621 独立验收启动、非空四窗工作集、动态刷新和两种真实恢复。四窗 25 MB 项保持开放。

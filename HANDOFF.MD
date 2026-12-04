@@ -1,6 +1,6 @@
 # 工程交接
 
-- 单个十二文件格加守护的静置测量用 `tests/smoke/minimal-fence-residency.py`。先读进程原始工作集再跑 IPC 和像素，避免把诊断调用触碰的页算入静置。真实 MSI 零便签用隔离来宾，Windows 22621 来宾与 22631 主机安全挂载分别报告。
+- 单个十二文件格加守护的静置测量用 `tests/smoke/minimal-fence-residency.py`。先读进程原始工作集再跑 IPC 和像素，避免把诊断调用触碰的页算入静置。真实 MSI 零便签用隔离来宾，Windows 22621 来宾与 22631 主机安全挂载分别报告。四窗实际 MSI 的刷新从静态采样后开始，用同一路径的实际稳定 Shell 位图校准，比较合成 RGB 并忽略未用的 alpha。刷新错误在三轮工作集和恢复均写出后汇总。
 
 - Windows 11 22631 的 Desktop Acrylic DWM 属性在普通和分层子 HWND 均返回 `0x80070006`。格子使用只读 `IDesktopWallpaper` + WIC 取样，在现有 D2D 路径合成真实壁纸模糊；`python -X utf8 -B tests/smoke/fence-material.py --verify-system-wallpaper --evidence <新目录>` 用合成硬边保存原生对照，不导出用户壁纸。
 

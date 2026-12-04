@@ -77,7 +77,115 @@ def icon_list_ready(expected):
     return probe.wait_for(lambda: icon_state() == expected, f"Explorer icon state never reached {expected}", 8)
 
 
-def measure(app, cli, cache, terminate):
+def icon_difference(left, right):
+    # Rows are BGRA; compare the composited color, ignoring the unused alpha byte.
+    changed = sum(any(abs(left[pixel + channel] - right[pixel + channel]) > 12 for channel in range(3))
+                  for pixel in range(0, len(left), 4))
+    return changed / (len(left) // 4)
+
+
+def refresh_pixels(view, desktop, baseline):
+    results = []
+    file_icon = None
+
+    def worker_present():
+        # Search and settings are closed. The host's remaining DeskKit.exe child is the icon worker.
+        return bool(probe.child_ids(view.process.pid, "deskkit.exe"))
+
+    for item, path in (("file", desktop / "a-file.txt"), ("folder", desktop / "a-folder")):
+        if item == "file":
+            def add():
+                path.write_text("DeskKit refresh fixture", encoding="utf-8")
+            remove = path.unlink
+        else:
+            add, remove = path.mkdir, path.rmdir
+
+        calibration = {}
+        state = "calibration"
+        try:
+            add()
+            view.changed(baseline, lambda current, expected: current[0] != expected[0])
+            # Let the worker finish and retire before taking the final painted Shell bitmap.
+            time.sleep(.9)
+            probe.wait_for(lambda: not worker_present(), f"{item} calibration worker did not retire")
+            reference = view.capture()
+            colors = {reference[1][offset:offset + 3] for offset in range(0, len(reference[1]), 4)}
+            calibration = dict(reference_colors=len(colors),
+                               reference_vs_seed=round(icon_difference(reference[1], baseline[1]), 4))
+            assert reference[0] != baseline[0] and len(colors) > 8, f"{item} calibration is blank"
+            time.sleep(.15)
+            assert view.capture() == reference, f"{item} calibration pixels did not stabilize"
+            if item == "file":
+                file_icon = reference[1]
+            else:
+                if file_icon is not None:
+                    calibration["reference_vs_file"] = round(icon_difference(reference[1], file_icon), 4)
+                assert min(calibration[key] for key in calibration if key.startswith("reference_vs_")) > .1, (
+                    "The final folder bitmap was not distinct from the TXT icon")
+
+            name_seen = None
+            closest_icon = 1.0
+
+            def complete_pixels():
+                nonlocal name_seen, closest_icon
+                label, icon = view.capture()
+                observed = probe.ticks()
+                if label != reference[0]:
+                    return None
+                if name_seen is None:
+                    name_seen = observed
+                difference = icon_difference(icon, reference[1])
+                closest_icon = min(closest_icon, difference)
+                return observed if difference < .035 else None
+
+            remove()
+            view.changed(baseline, lambda current, expected: current == expected)
+
+            for state, delay in (("cold", 1.3), ("warm", .12)):
+                name_seen, closest_icon = None, 1.0
+                if state == "warm":
+                    # Prime a fresh icon request and clear its entry before timing the warm worker.
+                    add()
+                    probe.wait_for(complete_pixels, f"{item} warm-up pixels did not match")
+                    remove()
+                    view.changed(baseline, lambda current, expected: current == expected)
+                time.sleep(delay)
+                add_worker_present = worker_present()
+                started = probe.ticks()
+                name_seen, closest_icon = None, 1.0
+                add()
+                complete = probe.wait_for(complete_pixels, f"The {item} did not regain its calibrated Shell pixels")
+                time.sleep(delay)
+                remove_worker_present = worker_present()
+                removed = probe.ticks()
+                remove()
+                cleared = view.changed(baseline, lambda current, expected: current == expected)
+                name_ms = round(probe.milliseconds(started, name_seen), 2)
+                delete_ms = round(probe.milliseconds(removed, cleared), 2)
+                icon_ms = round(probe.milliseconds(started, complete), 2)
+                expected_worker = state == "warm"
+                results.append(dict(item=item, state=state, add_worker_present=add_worker_present,
+                                    remove_worker_present=remove_worker_present,
+                                    worker_state_verified=add_worker_present == remove_worker_present == expected_worker,
+                                    add_pixel_upper_ms=name_ms, delete_pixel_upper_ms=delete_ms,
+                                    icon_pixel_upper_ms=icon_ms,
+                                    pixel_budget_met=max(name_ms, delete_ms, icon_ms) <= 200,
+                                    icon_match_difference=round(closest_icon, 4), **calibration))
+        except (AssertionError, OSError) as error:
+            failure = dict(item=item, state=state, error=str(error), **calibration)
+            if state != "calibration":
+                failure.update(name_matched=name_seen is not None, icon_match_difference=round(closest_icon, 4))
+            results.append(failure)
+            if path.exists():
+                remove()
+            try:
+                view.changed(baseline, lambda current, expected: current == expected)
+            except (AssertionError, OSError) as cleanup:
+                failure["cleanup_error"] = str(cleanup)
+    return results
+
+
+def measure(app, cli, cache, desktop, terminate):
     original = dict(preference_hidden=False, list_visible=True)
     hidden = dict(preference_hidden=True, list_visible=False)
     icon_list_ready(original)
@@ -122,6 +230,7 @@ def measure(app, cli, cache, terminate):
             label, icon = view.capture()
             assert len(set(label)) > 4 and len(set(icon)) > 4, "Mapped fence did not render a filename and icon"
             dpi = probe.probe["window_dpi"](fence)
+            refresh = refresh_pixels(view, desktop, (label, icon))
 
             stopping = probe.ticks()
             if terminate:
@@ -138,7 +247,7 @@ def measure(app, cli, cache, terminate):
                         guard_exit=status.value, parent=info["parentClass"], guard_pid=pids[0],
                         usable_observed_ms=round(probe.milliseconds(start, ready), 2),
                         recovery_observed_ms=round(probe.milliseconds(stopping, probe.ticks()), 2),
-                        first_idle=first_idle, combined_visible=combined, bounds=geometry,
+                        first_idle=first_idle, combined_visible=combined, bounds=geometry, refresh=refresh,
                         work_area=(area.left, area.top, area.right, area.bottom), dpi=dpi,
                         icons_before=original, icons_during=hidden, icons_after=icon_state(),
                         filename_pixels_sha256=sha256(label).hexdigest(), icon_pixels_sha256=sha256(icon).hexdigest())
@@ -176,17 +285,23 @@ def main():
         (desktop / f"z{index:02d}.txt").write_text("DeskKit Windows Sandbox fixture", encoding="utf-8")
     previous_dpi = probe.probe["set_dpi"](w.HANDLE(-4))
     assert previous_dpi
+    refresh_passed = True
     try:
         with args.output.open("x", encoding="utf-8") as evidence:
             for round_number in range(1, args.rounds + 1):
                 seed(cli, data, desktop)
-                record = measure(app, cli, cache, terminate=round_number % 2 == 0)
+                record = measure(app, cli, cache, desktop, terminate=round_number % 2 == 0)
                 record.update(round=round_number, desktop_files=12, windows_build=sys.getwindowsversion().build)
                 print(json.dumps(record, ensure_ascii=False), file=evidence, flush=True)
+                refresh = record["refresh"]
+                refresh_passed &= len(refresh) == 4 and all(
+                    result.get("worker_state_verified") and result.get("pixel_budget_met") for result in refresh)
                 data.rename(workspace / f"round-{round_number}-data")
                 cache.rename(workspace / f"round-{round_number}-cache")
     finally:
         probe.probe["set_dpi"](previous_dpi)
+    if not refresh_passed:
+        raise SystemExit("Installed startup/working set/recovery recorded; refresh assertions did not all pass")
 
 
 if __name__ == "__main__":
