@@ -40,6 +40,16 @@ public sealed partial class LayoutStore
         else theme["global_opacity"] = value.Value;
     }
 
+    public int EdgeDistance => document["theme"] is JsonObject theme &&
+        theme["edge_distance_dip"] is JsonValue value && value.TryGetValue<int>(out int distance) && distance is 4 or 8
+        ? distance : 1;
+
+    public void SetEdgeDistance(int distance)
+    {
+        if (distance is not (1 or 4 or 8)) throw new ArgumentOutOfRangeException(nameof(distance));
+        EditableTheme()["edge_distance_dip"] = distance;
+    }
+
     public int GlobalCollapseDelay => document["theme"] is JsonObject theme &&
         theme["auto_collapse_delay_ms"] is JsonValue value && value.TryGetValue<int>(out int delay) && delay is 250 or 500 or 1000
         ? delay : FencePlacement.DefaultCollapseDelayMs;

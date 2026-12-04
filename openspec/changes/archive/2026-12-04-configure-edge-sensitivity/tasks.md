@@ -1,0 +1,1 @@
+- [x] win-x64 Native AOT 发布通过。python -B tests/smoke/edge-distance.py 在距工作区左缘 6 DIP 的真实格子验证：默认保持展开，设置页保存 8 DIP 后立即裁剪为 4 px，重启后复现。当前窗口为 96 DPI。

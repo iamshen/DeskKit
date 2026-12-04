@@ -126,12 +126,14 @@ public sealed class FenceRollup
         return region.Contains(screenX - frame.Left, screenY - frame.Top);
     }
 
-    private static Side EdgeAt(nint hwnd)
+    internal int EdgeDistance { get; set; } = 1;
+
+    private Side EdgeAt(nint hwnd)
     {
         if (!GetWindowRect(hwnd, out Rect frame)) return Side.None;
         var monitor = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
         if (!GetMonitorInfoW(MonitorFromWindow(hwnd, 2), ref monitor)) return Side.None;
-        int tolerance = Math.Max(1, (int)Math.Round(GetDpiForWindow(hwnd) / 96d));
+        int tolerance = Math.Max(1, (int)Math.Round(EdgeDistance * GetDpiForWindow(hwnd) / 96d));
         if (Math.Abs(frame.Top - monitor.Work.Top) <= tolerance) return Side.Top;
         if (Math.Abs(frame.Left - monitor.Work.Left) <= tolerance) return Side.Left;
         if (Math.Abs(frame.Right - monitor.Work.Right) <= tolerance) return Side.Right;

@@ -9,10 +9,11 @@ public sealed unsafe partial class DesktopFenceWindow
     public bool CanAcceptFileDrop => shown && !collapsed && !rollup.IsClipped &&
         rollup.EdgeStrip == FenceRollup.Side.None;
 
-    public void ConfigureRollup(bool autoCollapse, bool edgeAutoHide, int collapseDelayMs)
+    public void ConfigureRollup(bool autoCollapse, bool edgeAutoHide, int collapseDelayMs, int edgeDistance)
     {
         rollup.AutoCollapse = !collapsed && autoCollapse;
         rollup.EdgeAutoHide = edgeAutoHide;
+        rollup.EdgeDistance = edgeDistance;
         rollup.CollapseDelay = collapseDelayMs;
         ResumeRollup();
     }

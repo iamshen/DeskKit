@@ -143,7 +143,7 @@ internal sealed partial class FenceSession : IDisposable
             if (traceFrames)
                 window.FramePresented += (tick, items, icons) => Console.WriteLine($"frame tick={tick} items={items} icons={icons}");
             window.IsLocked = placement.IsLocked;
-            window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, CollapseDelay(placement));
+            window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, CollapseDelay(placement), layout.EdgeDistance);
             window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse);
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(window, fence.Display, placement);
@@ -174,13 +174,14 @@ internal sealed partial class FenceSession : IDisposable
 
     public void ApplyAppearance(LayoutStore next)
     {
+        bool edgeChanged = layout.EdgeDistance != next.EdgeDistance;
         bool delayChanged = layout.GlobalCollapseDelay != next.GlobalCollapseDelay;
         layout = next;
         foreach (View view in views)
         {
             view.Window.SetAppearance(Appearance(next.Theme, view.Placement));
-            if (delayChanged && !view.Placement.HasCollapseDelayOverride)
-                view.Window.ConfigureRollup(view.Placement.AutoCollapse, view.Placement.EdgeAutoHide, CollapseDelay(view.Placement));
+            if ((edgeChanged && view.Placement.EdgeAutoHide) || (delayChanged && !view.Placement.HasCollapseDelayOverride))
+                view.Window.ConfigureRollup(view.Placement.AutoCollapse, view.Placement.EdgeAutoHide, CollapseDelay(view.Placement), next.EdgeDistance);
         }
     }
 

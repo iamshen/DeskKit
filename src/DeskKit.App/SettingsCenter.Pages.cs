@@ -16,7 +16,7 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         bool canRebuild = tray is not null && search is not null;
-        int count = tray is null ? 52 : canRebuild ? 59 : 57;
+        int count = tray is null ? 54 : canRebuild ? 61 : 59;
         if (tray?.HasDesktopMenu == true)
             count++;
         if (tray?.HasDesktopHost == true)
@@ -52,7 +52,9 @@ internal sealed partial class SettingsCenter
         template.Item(122, 119, 62, 14, 244, 0x82, "默认格子配色", child);
         template.Item(186, 116, 125, 100, PaletteId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 142, 65, 14, 247, 0x82, "外框圆角（DIP）", child);
-        template.Item(192, 139, 65, 15, CornerRadiusId, 0x81, "", child | tab | 0x2080, 0x200);
+        template.Item(192, 139, 34, 15, CornerRadiusId, 0x81, "", child | tab | 0x2080, 0x200);
+        template.Item(232, 142, 62, 14, 251, 0x82, "贴边触发距离", child);
+        template.Item(294, 139, 46, 64, EdgeDistanceId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 162, 68, 12, 249, 0x82, "自动折叠延迟", child);
         template.Item(192, 158, 100, 65, DelayId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
@@ -139,7 +141,7 @@ internal sealed partial class SettingsCenter
     {
         0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId,
             DesktopMenuSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
-        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId],
+        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
@@ -161,6 +163,9 @@ internal sealed partial class SettingsCenter
     private const int CornerRadiusId = 248;
     private const int DelayId = 250;
     private static readonly int[] CollapseDelays = [250, 500, 1000];
+    private const int EdgeDistanceId = 252;
+    private static readonly int[] EdgeDistances = [1, 4, 8];
+    private int originalEdgeDistance;
     private int originalDelay;
     private int originalRadius;
     private int originalPalette;
@@ -192,7 +197,10 @@ internal sealed partial class SettingsCenter
         int delayIndex = (int)SendMessageW(GetDlgItem(hwnd, DelayId), 0x147, 0, 0);
         if ((uint)delayIndex >= CollapseDelays.Length) throw new InvalidDataException("请选择自动折叠延迟。");
         int delay = CollapseDelays[delayIndex];
-        if (delay == originalDelay && radius == originalRadius && text == originalOpacityText && mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
+        int edgeIndex = (int)SendMessageW(GetDlgItem(hwnd, EdgeDistanceId), 0x147, 0, 0);
+        if ((uint)edgeIndex >= EdgeDistances.Length) throw new InvalidDataException("请选择贴边触发距离。");
+        int edge = EdgeDistances[edgeIndex];
+        if (edge == originalEdgeDistance && delay == originalDelay && radius == originalRadius && text == originalOpacityText && mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
         double? value = null;
         if (text.Length != 0)
         {
@@ -207,6 +215,7 @@ internal sealed partial class SettingsCenter
         if (iconSize != originalIconSize) next.SetGlobalIconSize(iconSize);
         if (palette != originalPalette) next.SetGlobalPalette(Palettes[palette].Key);
         if (radius != originalRadius) next.SetCornerRadius(radius);
+        if (edge != originalEdgeDistance) next.SetEdgeDistance(edge);
         if (delay != originalDelay) next.SetGlobalCollapseDelay(delay);
         next.Save();
         applyAppearance?.Invoke(next);
@@ -215,6 +224,7 @@ internal sealed partial class SettingsCenter
         originalIconSize = iconSize;
         originalPalette = palette;
         originalRadius = radius;
+        originalEdgeDistance = edge;
         originalDelay = delay;
     }
 
@@ -241,6 +251,10 @@ internal sealed partial class SettingsCenter
                 foreach (var preset in Palettes) SendListText(presets, 0x143, 0, preset.Name);
                 originalPalette = Math.Max(0, Array.FindIndex(Palettes, preset => string.Equals(preset.Key, theme.Preset, StringComparison.OrdinalIgnoreCase)));
                 SendMessageW(presets, 0x14e, (nuint)originalPalette, 0);
+                nint distances = GetDlgItem(hwnd, EdgeDistanceId);
+                foreach (int distance in EdgeDistances) SendListText(distances, 0x143, 0, $"{distance} DIP");
+                originalEdgeDistance = layout.EdgeDistance;
+                SendMessageW(distances, 0x14e, (nuint)Array.IndexOf(EdgeDistances, originalEdgeDistance), 0);
                 nint delays = GetDlgItem(hwnd, DelayId);
                 foreach (int delay in CollapseDelays) SendListText(delays, 0x143, 0, $"{delay} ms");
                 originalDelay = layout.GlobalCollapseDelay;
