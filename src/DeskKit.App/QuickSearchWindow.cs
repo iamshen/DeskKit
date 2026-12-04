@@ -2,14 +2,16 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using DeskKit.Host.Rendering;
 using DeskKit.Search;
+using DeskKit.Shell.Desktop;
 using DeskKit.Widgets;
 using Microsoft.Data.Sqlite;
 
 namespace DeskKit.App;
 
-internal sealed class QuickSearchSession(string dataDirectory, TodoPanelSession todos, NoteSession notes) : IDisposable
+internal sealed class QuickSearchSession(string dataDirectory, string cacheDirectory, TodoPanelSession todos, NoteSession notes) : IDisposable
 {
     private QuickSearchWindow? window;
 
@@ -17,7 +19,7 @@ internal sealed class QuickSearchSession(string dataDirectory, TodoPanelSession 
     {
         try
         {
-            window ??= new QuickSearchWindow(owner, dataDirectory, Open, () => window = null);
+            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, Open, () => window = null);
             window.Show();
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
@@ -54,12 +56,15 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private SearchCategory category;
     private Task<QuickSearchIndex>? building;
     private QuickSearchIndex? search;
+    private Task<LocalFileIndex>? scanning;
+    private LocalFileIndex? files;
+    private bool widgetSearchFailed, fileSearchFailed;
     private GCHandle self;
     private nint hwnd, input, list, label, grouping, status, background, inputBackground, font;
     private bool active;
     private bool composing;
 
-    public QuickSearchWindow(nint owner, string dataDirectory, Action<nint, SearchResult> open, Action closed)
+    public QuickSearchWindow(nint owner, string dataDirectory, string cacheDirectory, Action<nint, SearchResult> open, Action closed)
     {
         this.owner = owner;
         this.open = open;
@@ -89,6 +94,11 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             CancellationToken token = stopping.Token;
             building = Task.Run(() => new QuickSearchIndex(WidgetSearchSource.Read(dataDirectory).Select(document =>
                 new SearchDocument(document.IsNote ? SearchCategory.Notes : SearchCategory.Todos, document.Id, document.Title, document.Content)), token), token);
+            scanning = Task.Factory.StartNew(() =>
+            {
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                return new LocalFileIndex(cacheDirectory, FileSearchRoots.Read(dataDirectory), token);
+            }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
         catch
         {
@@ -114,7 +124,21 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             DestroyWindow(window);
         stopping.Cancel();
         stopping.Dispose();
-        if (building is { } pending)
+        ReleaseWhenReady(building);
+        ReleaseWhenReady(scanning);
+        search?.Dispose();
+        files?.Dispose();
+        renderer.Dispose();
+        foreach (nint resource in new[] { font, background, inputBackground })
+            if (resource != 0)
+                DeleteObject(resource);
+        self.Free();
+        closed();
+    }
+
+    private static void ReleaseWhenReady<T>(Task<T>? pending) where T : IDisposable
+    {
+        if (pending is not null)
         {
             _ = pending.ContinueWith(static task =>
             {
@@ -124,13 +148,6 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                     _ = task.Exception;
             }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
-        search?.Dispose();
-        renderer.Dispose();
-        foreach (nint resource in new[] { font, background, inputBackground })
-            if (resource != 0)
-                DeleteObject(resource);
-        self.Free();
-        closed();
     }
 
     private static byte[] DialogTemplate()
@@ -166,10 +183,10 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         WriteText("桌匣快捷搜索");
         writer.Write((ushort)9);
         WriteText("Segoe UI");
-        Item(LabelId, 0x82, "搜索便签或待办", visibleChild | ownerDrawStatic);
+        Item(LabelId, 0x82, "搜索桌匣与文件", visibleChild | ownerDrawStatic);
         Item(InputId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
         Item(CategoryId, 0x82, "全部", visibleChild | ownerDrawStatic);
-        Item(StatusId, 0x82, "正在读取便签和待办…", visibleChild | ownerDrawStatic);
+        Item(StatusId, 0x82, "正在加载…", visibleChild | ownerDrawStatic);
         Item(ResultsId, 0x83, "", 0x40000000 | tabStop | 0x200000 | 0x0151); // Initially hidden.
         return stream.ToArray();
     }
@@ -227,45 +244,82 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
 
     private void FinishLoading()
     {
-        if (building is not { IsCompleted: true } task)
-            return;
-        KillTimer(hwnd, 1);
-        building = null;
-        try
-        {
-            search = task.GetAwaiter().GetResult();
-            Refresh();
-        }
-        catch (Exception error) when (TodoPanel.IsOperationError(error))
-        {
-            SetWindowTextW(status, "无法读取搜索数据");
-        }
+        bool updatedWidgets = Complete(ref building, ref search, ref widgetSearchFailed);
+        bool updatedFiles = Complete(ref scanning, ref files, ref fileSearchFailed);
+        if (building is null && scanning is null)
+            KillTimer(hwnd, 1);
+        if (updatedWidgets || updatedFiles)
+            Refresh(keepSelection: true);
     }
 
-    private void Refresh()
+    private static bool Complete<T>(ref Task<T>? pending, ref T? ready, ref bool failed) where T : class
     {
-        if (search is null)
-            return;
+        if (pending is not { IsCompleted: true } task)
+            return false;
+        pending = null;
+        try { ready = task.GetAwaiter().GetResult(); }
+        catch (Exception error) when (TodoPanel.IsOperationError(error) || error is JsonException or ArgumentException) { failed = true; }
+        return true;
+    }
+
+    private void Refresh(bool keepSelection = false)
+    {
         char* buffer = stackalloc char[QueryLimit + 1];
         int length = GetWindowTextW(input, buffer, QueryLimit + 1);
-        try { results = search.Find(new string(buffer, 0, length), category); }
+        string query = new(buffer, 0, length);
+        bool includeWidgets = category != SearchCategory.Files;
+        bool includeFiles = category is SearchCategory.All or SearchCategory.Files;
+        IReadOnlyList<SearchResult> widgets = [], paths = [];
+        try
+        {
+            if (includeWidgets && search is not null)
+                widgets = search.Find(query, category);
+            if (includeFiles && files is not null)
+                paths = files.Find(query);
+        }
         catch (SqliteException)
         {
             UpdateResults([], "暂时无法搜索");
             return;
         }
-        UpdateResults(results, length == 0 ? string.Empty : "没有匹配结果");
+        bool pending = includeWidgets && building is not null || includeFiles && scanning is not null;
+        bool failed = includeWidgets && widgetSearchFailed || includeFiles && fileSearchFailed;
+        string emptyMessage = pending ? "正在加载…" : failed ? "无法读取部分搜索数据" : length == 0 ? string.Empty : "没有匹配结果";
+        UpdateResults(Merge(widgets, paths), emptyMessage, keepSelection);
     }
 
-    private void UpdateResults(IReadOnlyList<SearchResult> matches, string emptyMessage)
+    private static IReadOnlyList<SearchResult> Merge(IReadOnlyList<SearchResult> widgets, IReadOnlyList<SearchResult> files)
     {
+        if (widgets.Count == 0)
+            return files;
+        if (files.Count == 0)
+            return widgets;
+        List<SearchResult> mixed = [];
+        for (int index = 0; index < Math.Max(widgets.Count, files.Count) && mixed.Count < QuickSearchIndex.ResultLimit; index++)
+        {
+            if (index < widgets.Count)
+                mixed.Add(widgets[index]);
+            if (index < files.Count && mixed.Count < QuickSearchIndex.ResultLimit)
+                mixed.Add(files[index]);
+        }
+        return mixed;
+    }
+
+    private void UpdateResults(IReadOnlyList<SearchResult> matches, string emptyMessage, bool keepSelection = false)
+    {
+        SearchResult? previous = keepSelection ? Selected() : null;
         results = matches;
         SendMessageW(list, 0x0b, 0, 0); // WM_SETREDRAW
         SendMessageW(list, LbResetContent, 0, 0);
-        foreach (var match in matches)
-            SendText(list, LbAddString, 0, RowText(match));
+        int selected = 0;
+        for (int index = 0; index < matches.Count; index++)
+        {
+            SendText(list, LbAddString, 0, RowText(matches[index]));
+            if (previous == matches[index])
+                selected = index;
+        }
         if (matches.Count != 0)
-            SendMessageW(list, LbSetCurSel, 0, 0);
+            SendMessageW(list, LbSetCurSel, (nuint)selected, 0);
         SendMessageW(list, 0x0b, 1, 0);
         ShowWindow(list, matches.Count == 0 ? 0 : 5);
         ShowWindow(status, matches.Count == 0 && emptyMessage.Length != 0 ? 5 : 0);
@@ -275,8 +329,12 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
 
     private void ChangeCategory(bool reverse)
     {
-        category = (SearchCategory)(((int)category + (reverse ? 2 : 1)) % 3);
-        SetWindowTextW(grouping, category switch { SearchCategory.Notes => "便签", SearchCategory.Todos => "待办", _ => "全部" });
+        const int categoryCount = 4;
+        category = (SearchCategory)(((int)category + (reverse ? categoryCount - 1 : 1)) % categoryCount);
+        SetWindowTextW(grouping, category switch
+        {
+            SearchCategory.Notes => "便签", SearchCategory.Todos => "待办", SearchCategory.Files => "文件", _ => "全部"
+        });
         Refresh();
         SetFocus(input);
     }
@@ -289,17 +347,56 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         SendMessageW(list, LbSetCurSel, (nuint)Math.Clamp(selected + step, 0, results.Count - 1), 0);
     }
 
-    private void Accept()
+    private SearchResult? Selected()
     {
         int selected = (int)SendMessageW(list, LbGetCurSel, 0, 0);
-        if ((uint)selected >= results.Count)
-            return;
-        SearchResult result = results[selected];
-        Dispose();
-        open(owner, result);
+        return (uint)selected < results.Count ? results[selected] : null;
     }
 
-    private static string RowText(SearchResult result) => $"{(result.Category == SearchCategory.Notes ? "便签" : "待办")} · {result.Label}";
+    private void Accept(bool reveal)
+    {
+        if (Selected() is not { } result || reveal && result.Category != SearchCategory.Files)
+            return;
+        Dispose();
+        try
+        {
+            if (reveal)
+                SearchPathActions.Reveal(result.Id);
+            else if (result.Category == SearchCategory.Files)
+                SearchPathActions.Open(result.Id);
+            else
+                open(owner, result);
+        }
+        catch (Exception error) when (TodoPanel.IsOperationError(error) || error is ArgumentException)
+        {
+            StartupDialog.ShowSearchError(owner, error.Message);
+        }
+    }
+
+    private bool CopyPath(nint control)
+    {
+        if (control == input)
+        {
+            nuint selection = (nuint)SendMessageW(input, 0x00b0, 0, 0); // EM_GETSEL
+            if ((selection & 0xffff) != (selection >> 16))
+                return false;
+        }
+        if (Selected() is not { Category: SearchCategory.Files } result)
+            return false;
+        try { SearchPathActions.CopyPath(hwnd, result.Id); }
+        catch (Exception error) when (TodoPanel.IsOperationError(error) || error is ArgumentException)
+        {
+            StartupDialog.ShowSearchError(hwnd, error.Message);
+        }
+        return true;
+    }
+
+    private static string RowText(SearchResult result) => result.Category switch
+    {
+        SearchCategory.Notes => $"便签 · {result.Label}",
+        SearchCategory.Todos => $"待办 · {result.Label}",
+        _ => $"{result.Label} · {Path.GetDirectoryName(result.Id)}"
+    };
 
     private bool Draw(in DrawItem item)
     {
@@ -380,8 +477,10 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                 panel.Refresh();
                 return 1;
             case WmCommand when (wParam & 0xffff) == ResultsId && (wParam >> 16) == 2:
+                panel.Accept(false);
+                return 1;
             case WmAccept:
-                panel.Accept();
+                panel.Accept(wParam != 0);
                 return 1;
         }
         return 0;
@@ -400,12 +499,14 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             switch (key)
             {
                 case 9: panel.ChangeCategory(GetKeyState(0x10) < 0); return 0;
-                case 13: PostMessageW(panel.hwnd, WmAccept, 0, 0); return 0;
+                case 13: PostMessageW(panel.hwnd, WmAccept, GetKeyState(0x11) < 0 ? 1u : 0u, 0); return 0;
                 case 27: PostMessageW(panel.hwnd, WmClose, 0, 0); return 0;
                 case 38: panel.MoveSelection(-1); return 0;
                 case 40: panel.MoveSelection(1); return 0;
             }
         }
+        if (!panel.composing && message == 0x102 && key == 3 && panel.CopyPath(window))
+            return 0;
         if (!panel.composing && message == 0x102 && key is 9 or 13 or 27)
             return 0;
         return DefSubclassProc(window, message, key, parameter);

@@ -1,5 +1,7 @@
 # 工程交接
 
+- 文件索引冒烟用 `python tests/smoke/quick-search.py --mounted --files`，验证范围隔离、缓存增量和实际 Explorer 打开与选中。普通快捷搜索冒烟显式配置 `search.index_roots: []`，避免读用户默认文件夹。
+
 - 快捷搜索使用内存 FTS5 trigram，少于三个 Unicode 字符走同表字面匹配。AOT 发布 App/CLI 后运行 `python tests/smoke/quick-search.py` 和 `--mounted`，验证热键注册与释放、键盘打开临时便签/待办及源库只读。在 RDP 22631，`SendInput` 可能返回 5，脚本默认从 `WM_HOTKEY` 复验面板消息路径。
 
 - 桌面空白级联使用 `DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSubCommandsKey\Shell`。隔离验证时 `RegLoadAppKeyW` 可用不存在的临时文件创建私有应用蜂巢。先 AOT 发布 `tests/smoke/desktop-menu`，再把发布版 `DeskKit.exe` 路径传给冒烟程序。测试短暂持有正常实例锁并检验同会话管道转交，可在主程序退出后运行。

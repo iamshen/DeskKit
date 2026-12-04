@@ -3,6 +3,8 @@ import argparse
 from contextlib import closing
 import ctypes as c
 from ctypes import wintypes as w
+import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -14,6 +16,7 @@ import time
 parser = argparse.ArgumentParser()
 parser.add_argument("--desktop-input", action="store_true", help="Send the real system-wide Alt+X chord")
 parser.add_argument("--mounted", action="store_true", help="Use the real portable desktop host with an empty fence layout")
+parser.add_argument("--files", action="store_true", help="Also verify file search and Shell operations on a disposable directory")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 publish = "bin/Release/net11.0-windows/win-x64/publish"
@@ -149,6 +152,85 @@ def verify_rendered_list(panel, listing, dpi):
             release_dc(panel, screen)
 
 
+def shell_script(code, **values):
+    settings = dict(os.environ, **{name: str(value) for name, value in values.items()})
+    return subprocess.check_output(["powershell.exe", "-NoProfile", "-Command", code], env=settings,
+                                   text=True, errors="replace", timeout=5).strip()
+
+
+def explorer_item(folder, selected=None):
+    return shell_script(r"""
+        $s=New-Object -ComObject Shell.Application
+        foreach($w in @($s.Windows())) {
+          try {
+            if ($w.Document.Folder.Self.Path -ne $env:DeskKitFolder) { continue }
+            if ($env:DeskKitSelected -and $w.Document.SelectedItems().Item(0).Path -ne $env:DeskKitSelected) { continue }
+            $w.HWND
+            break
+          } catch {}
+        }
+        """, DeskKitFolder=folder, DeskKitSelected=selected or "")
+
+
+def explorer_windows():
+    windows = set()
+    following = None
+    while following := find_window(None, following, "CabinetWClass", None):
+        windows.add(following)
+    return windows
+
+
+def verify_file_actions(search_dialog, tray, cache, source_file, shortcut, target):
+    def open_query(query):
+        assert post(tray, 0x111, 11, 0)
+        panel = wait_for(search_dialog, "Could not reopen file search")
+        edit, listing = get_item(panel, 202), get_item(panel, 205)
+        set_text(edit, query)
+        for _ in range(3):
+            key(edit, 9)
+        wait_for(lambda: text(get_item(panel, 203), 0x0D) == "文件", "Files category missing")
+        return panel, edit, listing
+
+    panel, edit, listing = open_query("隔离路径")
+    wait_for(lambda: len(rows(listing)) == 2, "File source or configured boundary is incorrect")
+    assert any(row.startswith(source_file.name) for row in rows(listing))
+    assert any(row.startswith(shortcut.name) for row in rows(listing))
+    with closing(sqlite3.connect((cache / "search-files.db").as_uri() + "?mode=ro", uri=True)) as db:
+        before, = db.execute("SELECT rowid FROM indexed_files WHERE file_path=?", (str(shortcut),)).fetchone()
+    key(edit, 27)
+    wait_for(lambda: not alive(panel), "File panel did not close")
+    renamed = source_file.with_name("隔离路径更新.txt")
+    source_file.rename(renamed)
+    panel, edit, listing = open_query("路径更新")
+    wait_for(lambda: len(rows(listing)) == 1 and rows(listing)[0].startswith(renamed.name), "Incremental rename was not found")
+    with closing(sqlite3.connect((cache / "search-files.db").as_uri() + "?mode=ro", uri=True)) as db:
+        after, = db.execute("SELECT rowid FROM indexed_files WHERE file_path=?", (str(shortcut),)).fetchone()
+        assert before == after, "The unchanged shortcut was rebuilt"
+        assert not db.execute("SELECT 1 FROM indexed_files WHERE file_path=?", (str(source_file),)).fetchone()
+
+    existing = explorer_windows()
+    opened = set()
+    try:
+        assert post(panel, 0x8064, 1, 0)  # Ctrl+Enter's accept message. No synthetic global keys.
+        wait_for(lambda: not alive(panel), "Reveal did not close search")
+        opened.add(int(wait_for(lambda: explorer_item(renamed.parent, renamed), "Explorer did not select the searched file")))
+        panel, edit, listing = open_query("路径入口")
+        wait_for(lambda: len(rows(listing)) == 1 and rows(listing)[0].startswith(shortcut.name), "Shortcut file was not found")
+        key(edit, 13)
+        wait_for(lambda: not alive(panel), "Opening a file did not close search")
+        opened.add(int(wait_for(lambda: explorer_item(target), "Windows did not open the selected shortcut")))
+    finally:
+        for window in opened - existing:
+            post(window, 0x10, 0, 0)
+
+    renamed.unlink()
+    panel, edit, listing = open_query("路径更新")
+    wait_for(lambda: text(get_item(panel, 204), 0x0D) == "没有匹配结果", "Deleted file still appeared in the next scan")
+    key(edit, 27)
+    wait_for(lambda: not alive(panel), "Empty file search did not close")
+    print("Configured file roots, Unicode names, stable unchanged row, rename/delete, native Explorer selection and file open passed")
+
+
 with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
     data = Path(path) / "data"
 
@@ -161,6 +243,18 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
     run("--todo", "add", "default", "核对部署 北区")
     run("--todo", "add", "default", "核对部署 南区")
     run("--todo", "add", "other", "核对部署 排除项")
+    root_folder = Path(path) / "scoped files"
+    source_file = root_folder / "子目录" / "隔离路径原件.txt"
+    shortcut = root_folder / "隔离路径入口.lnk"
+    target = Path(path) / "Shell 打开目标"
+    if args.files:
+        source_file.parent.mkdir(parents=True)
+        source_file.write_text("DeskKit search fixture", encoding="utf-8")
+        target.mkdir()
+        (target / "隔离路径越界.txt").touch()
+        shell_script("$s=New-Object -ComObject WScript.Shell; $l=$s.CreateShortcut($env:DeskKitLink); $l.TargetPath=$env:DeskKitTarget; $l.Save()",
+                     DeskKitLink=shortcut, DeskKitTarget=target)
+    (data / "settings.json").write_text(json.dumps({"search": {"index_roots": [str(root_folder)] if args.files else []}}), encoding="utf-8")
     database = data / "deskkit.db"
 
     def search_source():
@@ -289,6 +383,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         key(get_item(panel, 202), 27)
         wait_for(lambda: not alive(panel), "Final panel did not close")
         assert search_source() == changed, "Searching changed the source database"
+        if args.files:
+            cache = (Path(path) if args.mounted else data) / "cache"
+            verify_file_actions(current_search, tray, cache, source_file, shortcut, target)
         assert post(tray, 0x111, 2, 0) and process.wait(timeout=5) == 0
         if verify_registration:
             assert register(None, 77, 0x4001, 0x58) and unregister(None, 77), "Alt+X was not released"

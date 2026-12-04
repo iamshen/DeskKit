@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace DeskKit.Search;
 
-public enum SearchCategory { All, Notes, Todos }
+public enum SearchCategory { All, Notes, Todos, Files }
 
 public readonly record struct SearchDocument(SearchCategory Category, string Id, string Title, string Body);
 
@@ -11,7 +11,7 @@ public readonly record struct SearchResult(SearchCategory Category, string Id, s
 
 public sealed class QuickSearchIndex : IDisposable
 {
-    private const int ResultLimit = 12;
+    public const int ResultLimit = 12;
     private readonly SqliteConnection database;
 
     public QuickSearchIndex(IEnumerable<SearchDocument> documents, CancellationToken cancellationToken = default)
@@ -34,8 +34,8 @@ public sealed class QuickSearchIndex : IDisposable
             foreach (var document in documents)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                title.Value = Normalize(document.Title);
-                body.Value = Normalize(document.Body);
+                title.Value = FtsTerm.Normalize(document.Title);
+                body.Value = FtsTerm.Normalize(document.Body);
                 label.Value = Label(document);
                 kind.Value = (int)document.Category;
                 id.Value = document.Id;
@@ -52,16 +52,14 @@ public sealed class QuickSearchIndex : IDisposable
 
     public IReadOnlyList<SearchResult> Find(string query, SearchCategory category)
     {
-        string literal = Normalize(query.Trim());
-        if (literal.Length == 0 || literal.Contains('\0'))
+        if (!FtsTerm.TryCreate(query, out var term))
             return [];
 
-        bool shortQuery = literal.EnumerateRunes().Take(3).Count() < 3;
         using var command = database.CreateCommand();
-        command.CommandText = shortQuery
+        command.CommandText = term.IsShort
             ? "SELECT kind,id,label FROM items WHERE (instr(title,$query)>0 OR instr(body,$query)>0) AND ($kind=0 OR kind=$kind) ORDER BY instr(title,$query)>0 DESC,rowid LIMIT $limit"
             : "SELECT kind,id,label FROM items WHERE items MATCH $query AND ($kind=0 OR kind=$kind) ORDER BY bm25(items,5,1),rowid LIMIT $limit";
-        command.Parameters.AddWithValue("$query", shortQuery ? literal : "\"" + literal.Replace("\"", "\"\"") + "\"");
+        command.Parameters.AddWithValue("$query", term.Value);
         command.Parameters.AddWithValue("$kind", (int)category);
         command.Parameters.AddWithValue("$limit", ResultLimit);
         using var rows = command.ExecuteReader();
@@ -73,8 +71,6 @@ public sealed class QuickSearchIndex : IDisposable
 
     public void Dispose() => database.Dispose();
 
-    private static string Normalize(string text) => text.ToUpperInvariant();
-
     private static string Label(SearchDocument document)
     {
         string content = string.IsNullOrWhiteSpace(document.Title) ? document.Body.Trim() : document.Title.Trim();
@@ -82,5 +78,21 @@ public sealed class QuickSearchIndex : IDisposable
         if (lineBreak >= 0)
             content = content[..lineBreak];
         return content.Length == 0 ? "无标题" : content;
+    }
+}
+
+internal readonly record struct FtsTerm(string Value, bool IsShort)
+{
+    internal static string Normalize(string text) => text.ToUpperInvariant();
+
+    internal static bool TryCreate(string query, out FtsTerm term)
+    {
+        string literal = Normalize(query.Trim());
+        term = default;
+        if (literal.Length == 0 || literal.Contains('\0'))
+            return false;
+        bool isShort = literal.EnumerateRunes().Take(3).Count() < 3;
+        term = new(isShort ? literal : "\"" + literal.Replace("\"", "\"\"") + "\"", isShort);
+        return true;
     }
 }

@@ -138,12 +138,27 @@ CREATE TABLE IF NOT EXISTS calendar_events (
     created_at INTEGER NOT NULL
 );
 
--- 全文检索降级表
+```
+
+### **4\. 本机可重建缓存：`search-files.db`（SQLite DDL）**
+
+本文件位于活动缓存目录。`indexed_files` 是目录快照的行号与本地路径索引，增量变更由数据库触发器同步到 FTS5 表。
+
+```sql
+CREATE TABLE IF NOT EXISTS indexed_files(
+    rowid INTEGER PRIMARY KEY,
+    file_path TEXT NOT NULL UNIQUE,
+    file_name TEXT NOT NULL,
+    extension TEXT NOT NULL,
+    is_directory INTEGER NOT NULL
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
     file_name,
     file_path UNINDEXED,
     extension,
-    is_directory UNINDEXED
+    is_directory UNINDEXED,
+    tokenize='trigram case_sensitive 1'
 );
 ```
 
@@ -152,11 +167,16 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
 
 活动数据目录中的 settings.json 保存独立用户偏好。月历默认显示农历和休班角标；缺少配置文件或对应键时沿用该默认值。修改单个设置组须保留其他组和未识别的字段。
 
+`search.index_roots` 可选，仅接受驱动器限定的本机绝对目录路径。缺少该键时，默认索引本机桌面、文档及 Windows 下载目录；空数组停用内置目录扫描。
+
 ```json
 {
   "calendar": {
     "show_lunar": true,
     "show_holidays": true
+  },
+  "search": {
+    "index_roots": ["D:\\工作文档"]
   }
 }
 ```
