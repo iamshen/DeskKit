@@ -30,6 +30,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public Action? DisplayChanged { private get; set; }
     public Action<nint>? NewNote { private get; set; }
     public nint Handle => window;
+    public bool HasDesktopHost => host != 0;
     private DesktopClickInput? desktopClicks;
 
     public void SetDesktopDoubleClick(Action? toggle)
@@ -210,12 +211,17 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 RestartDesktop();
                 break;
             case ExitCommand:
-                if (host == 0)
-                    PostQuitMessage(0);
-                else
-                    PostMessageW(host, 0x10, 0, 0);
+                ExitDesktop();
                 break;
         }
+    }
+
+    public void ExitDesktop()
+    {
+        if (host == 0)
+            PostQuitMessage(0);
+        else
+            PostMessageW(host, 0x10, 0, 0);
     }
 
     public void RestartDesktop()

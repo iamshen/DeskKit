@@ -114,6 +114,14 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         }
     }
 
+    private void RestoreNativeDesktop(nint hwnd)
+    {
+        if (tray?.HasDesktopHost != true)
+            return;
+        EndDialog(hwnd, 0);
+        tray.ExitDesktop();
+    }
+
     private void SaveFolder(string? folder)
     {
         if (folder != syncFolder)
@@ -213,6 +221,9 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             }
             switch (wp)
             {
+                case RestoreNativeDesktopId:
+                    center.RestoreNativeDesktop(hwnd);
+                    break;
                 case OpenDataDirectoryId:
                     center.OpenDataDirectory();
                     break;

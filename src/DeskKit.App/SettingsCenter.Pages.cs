@@ -5,6 +5,7 @@ namespace DeskKit.App;
 
 internal sealed partial class SettingsCenter
 {
+    private const ushort RestoreNativeDesktopId = 149;
     private const int NavigationId = 112, NavigationLabelId = 113, PageTitleId = 114, DividerId = 115;
     private const int AppearanceThemeId = 116, AppearanceIconSizeId = 117, RulesStateId = 118;
     private const nuint PageSelectionChanged = (1u << 16) | NavigationId; // LBN_SELCHANGE
@@ -17,6 +18,8 @@ internal sealed partial class SettingsCenter
         bool canRebuild = tray is not null && search is not null;
         int count = tray is null ? 48 : canRebuild ? 55 : 53;
         if (tray?.HasDesktopMenu == true)
+            count++;
+        if (tray?.HasDesktopHost == true)
             count++;
         var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)count);
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
@@ -36,7 +39,9 @@ internal sealed partial class SettingsCenter
             template.Item(122, 101, 115, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", child | tab | 3);
         template.Item(122, 126, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", child | tab);
         template.Item(236, 126, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", child | tab);
-        template.Item(122, 148, 218, 13, LayoutBackupStatusId, 0x82, "", child);
+        if (tray?.HasDesktopHost == true)
+            template.Item(122, 149, 104, 17, RestoreNativeDesktopId, 0x80, "退出并恢复原生桌面", child | tab);
+        template.Item(236, 152, 104, 13, LayoutBackupStatusId, 0x82, "", child);
         template.Item(122, 34, 62, 14, AppearanceThemeId, 0x82, "格子主题", child);
         template.Item(186, 31, 125, 68, ThemeModeId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 55, 62, 14, AppearanceIconSizeId, 0x82, "全局图标大小", child);
@@ -129,7 +134,7 @@ internal sealed partial class SettingsCenter
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
         0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId,
-            DesktopMenuSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId],
+            DesktopMenuSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
         1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
