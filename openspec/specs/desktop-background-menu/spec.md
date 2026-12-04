@@ -1,0 +1,23 @@
+# desktop-background-menu Specification
+
+## Purpose
+
+让用户从 Windows 桌面空白处调用桌匣已有动作，并保留按用户关闭这组菜单的能力。菜单动作沿用桌匣主实例的布局和退出生命周期。
+
+## Requirements
+
+### Requirement: 切换桌面空白菜单组
+
+桌匣 SHALL 提供桌面空白菜单开关，并在启用时以每用户注册表方式发布已有桌匣动作。
+
+#### Scenario: 用户启用或关闭菜单组
+- **WHEN** 用户从桌匣开关启用或关闭桌面右键菜单
+- **THEN** Explorer 的经典桌面菜单增加或移除 DeskKit 级联，保留其他菜单组
+
+#### Scenario: 从桌面菜单发起动作
+- **WHEN** 用户调用菜单组中的一条已注册命令
+- **THEN** 同账户同登录会话的桌匣主实例接收固定动词，并在宿主 UI 线程执行对应功能
+
+#### Scenario: 桌匣已经退出
+- **WHEN** 用户调用退出桌匣
+- **THEN** 命令结束，Windows 桌面图标状态继续保持

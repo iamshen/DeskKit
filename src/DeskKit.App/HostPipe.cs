@@ -6,11 +6,15 @@ internal sealed class HostPipe
 {
     private readonly HostPipeEndpoint endpoint = new();
 
-    public async Task<bool> TryActivateAsync()
+    public Task<bool> TryActivateAsync() => TryRequestAsync(HostProtocol.ActivateRequest);
+
+    public Task<bool> TryDesktopActionAsync(DesktopMenuAction action) => TryRequestAsync(DesktopMenuActions.Request(action));
+
+    private async Task<bool> TryRequestAsync(ReadOnlyMemory<byte> request)
     {
         try
         {
-            byte[]? reply = await endpoint.RequestAsync(HostProtocol.ActivateRequest).ConfigureAwait(false);
+            byte[]? reply = await endpoint.RequestAsync(request).ConfigureAwait(false);
             return reply is not null && reply.AsSpan().SequenceEqual(HostProtocol.ActivationReply.Span[..^1]);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or TimeoutException or UnauthorizedAccessException or OperationCanceledException)
@@ -19,7 +23,8 @@ internal sealed class HostPipe
         }
     }
 
-    public async Task RunAsync(Action onActivate, Func<HostWindowStatus> getStatus, CancellationToken stoppingToken)
+    public async Task RunAsync(Action onActivate, Func<HostWindowStatus> getStatus,
+        Func<DesktopMenuAction, bool> queueDesktopAction, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -44,6 +49,10 @@ internal sealed class HostPipe
                 else if (request.AsSpan().SequenceEqual(HostProtocol.PingRequest.Span[..^1]))
                 {
                     await server.WriteAsync(HostProtocol.EncodeStatus(getStatus()), deadline.Token).ConfigureAwait(false);
+                }
+                else if (DesktopMenuActions.TryParseRequest(request, out var action) && queueDesktopAction(action))
+                {
+                    await server.WriteAsync(HostProtocol.ActivationReply, deadline.Token).ConfigureAwait(false);
                 }
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or OperationCanceledException)

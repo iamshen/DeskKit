@@ -1,5 +1,7 @@
 # 工程交接
 
+- 桌面空白级联使用 `DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSubCommandsKey\Shell`。隔离验证时 `RegLoadAppKeyW` 可用不存在的临时文件创建私有应用蜂巢。先 AOT 发布 `tests/smoke/desktop-menu`，再把发布版 `DeskKit.exe` 路径传给冒烟程序。测试短暂持有正常实例锁并检验同会话管道转交，可在主程序退出后运行。
+
 - 格子文件菜单从 `IShellFolder.GetUIObjectOf` 获取 `IContextMenu`，保留父文件夹及 PIDL 直至命令结束。菜单跟踪期间只对子类化自有 HWND 转发 IContextMenu3/IContextMenu2 消息。 `tests/smoke/fence-context-menu.ps1 -InspectOnly` 可复验远程会话的原生菜单、扩展和取消，完整模式另需输入桌面接受选择。
 
 - 格子标签条的捕获处理先于普通移动缩放。合并成功须在保存普通位置前短路，标签释放或捕获取消后再重建窗口。用 `tests/smoke/fence-tabs.ps1` 在独立预览验证标题合并、标签切换重启、取消和拖出；PowerShell 判断 HWND 时显式比较 `[IntPtr]::Zero`。

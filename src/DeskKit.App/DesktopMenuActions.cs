@@ -1,0 +1,52 @@
+using System.Text;
+using DeskKit.Shell.ContextMenu;
+
+namespace DeskKit.App;
+
+internal enum DesktopMenuAction
+{
+    Organize,
+    NewFence,
+    MapFolder,
+    ToggleVisibility,
+    Exit
+}
+
+internal static class DesktopMenuActions
+{
+    private const string CommandPrefix = "DESKTOP 1 ";
+
+    private static readonly (DesktopMenuAction Action, DesktopMenuVerb Verb)[] Commands =
+    [
+        (DesktopMenuAction.Organize, new("organize", "一键整理桌面")),
+        (DesktopMenuAction.NewFence, new("new-fence", "新建格子")),
+        (DesktopMenuAction.MapFolder, new("map-folder", "映射文件夹到桌面")),
+        (DesktopMenuAction.ToggleVisibility, new("toggle-visibility", "隐藏或显示桌面图标")),
+        (DesktopMenuAction.Exit, new("exit", "退出并恢复原生桌面"))
+    ];
+
+    internal static IReadOnlyList<DesktopMenuVerb> Verbs { get; } = Commands.Select(command => command.Verb).ToArray();
+
+    internal static bool TryParse(string name, out DesktopMenuAction action)
+    {
+        foreach (var command in Commands)
+        {
+            if (command.Verb.Name != name)
+                continue;
+            action = command.Action;
+            return true;
+        }
+        action = default;
+        return false;
+    }
+
+    internal static ReadOnlyMemory<byte> Request(DesktopMenuAction action) =>
+        Encoding.ASCII.GetBytes(CommandPrefix + Commands.First(command => command.Action == action).Verb.Name + "\n");
+
+    internal static bool TryParseRequest(ReadOnlySpan<byte> request, out DesktopMenuAction action)
+    {
+        action = default;
+        return request.StartsWith("DESKTOP 1 "u8) &&
+            TryParse(Encoding.ASCII.GetString(request[CommandPrefix.Length..]), out action);
+    }
+}

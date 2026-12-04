@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace DeskKit.App;
 
-internal sealed unsafe class TrayIcon : IDisposable
+internal sealed unsafe partial class TrayIcon : IDisposable
 {
     private const string Name = "DeskKit.Tray";
     private const uint Callback = 0x8001;
@@ -69,6 +69,8 @@ internal sealed unsafe class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        desktopMenu?.Dispose();
+        desktopMenu = null;
         desktopClicks?.Dispose();
         desktopClicks = null;
         if (window != 0)
@@ -87,6 +89,11 @@ internal sealed unsafe class TrayIcon : IDisposable
         var self = current;
         if (self != null && hwnd == self.window)
         {
+            if (message == DesktopMenuWake)
+            {
+                self.RunDesktopMenuActions();
+                return 0;
+            }
             if (message == 0x00FF) // WM_INPUT; DefWindowProc releases the input packet.
                 self.desktopClicks?.Input(lParam);
             if (message == self.taskbarCreated)
@@ -116,6 +123,8 @@ internal sealed unsafe class TrayIcon : IDisposable
                 AppendMenuW(menu, 0, ToggleFencesCommand, "显示或隐藏格子");
             if (OpenTodos is not null)
                 AppendMenuW(menu, 0, TodoCommand, "待办");
+            if (desktopMenu is not null)
+                AppendMenuW(menu, DesktopMenuState(), DesktopMenuCommand, "桌面右键菜单");
             if (newFence is not null || mapFolder is not null)
                 AppendMenuW(menu, MenuSeparator, 0, null);
             if (restart is not null)
@@ -136,6 +145,9 @@ internal sealed unsafe class TrayIcon : IDisposable
         {
             case TodoCommand:
                 OpenTodos?.Invoke(window);
+                break;
+            case DesktopMenuCommand when desktopMenu is not null:
+                ToggleDesktopMenu();
                 break;
             case OrganizeCommand:
                 Organize?.Invoke(window);

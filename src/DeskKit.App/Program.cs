@@ -2,6 +2,7 @@ using System.ComponentModel;
 using DeskKit.Host.Desktop;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Storage;
+using DeskKit.Shell.ContextMenu;
 
 namespace DeskKit.App;
 
@@ -36,16 +37,27 @@ internal static class Program
                 bool traceFrames = args.Length == 3 && args[2] == "--trace-frames";
                 return FenceMappingPreview.Run(args[1], args.Length == 3 && !traceFrames ? args[2] : null, traceFrames);
             }
+            DesktopMenuAction? startupAction = null;
+            if (args.Length != 0 && args[0] == DesktopMenuRegistration.ActionSwitch)
+            {
+                if (args.Length != 2 || !DesktopMenuActions.TryParse(args[1], out var action))
+                    return 2;
+                startupAction = action;
+            }
+
             using var instance = SingleInstance.TryAcquire();
             var pipe = new HostPipe();
             if (instance is null)
             {
-                if (pipe.TryActivateAsync().GetAwaiter().GetResult())
+                var request = startupAction is { } action ? pipe.TryDesktopActionAsync(action) : pipe.TryActivateAsync();
+                if (request.GetAwaiter().GetResult())
                     return 0;
 
-                Console.Error.WriteLine("桌匣已有实例，当前会话无法唤醒。");
+                Console.Error.WriteLine("桌匣已有实例，当前会话无法发送请求。");
                 return 2;
             }
+            if (startupAction == DesktopMenuAction.Exit)
+                return 0;
 
             var paths = PathResolver.Initialize();
             IconRecovery.RepairPending(paths.CacheDirectory);
@@ -61,15 +73,20 @@ internal static class Program
 
                 bool restart = false;
                 using var stopping = new CancellationTokenSource();
+                using var menu = new DesktopMenuMailbox();
                 Task? listener = null;
                 try
                 {
                     int result = DesktopManager.Run(hwnd =>
                     {
-                        listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, stopping.Token);
+                        if (startupAction is { } action)
+                            menu.Post(action);
+                        listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, menu.Post, stopping.Token);
                         if (listener.IsFaulted)
                             listener.GetAwaiter().GetResult();
-                        return new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory, paths.DataDirectory);
+                        var desktop = new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory, paths.DataDirectory, menu);
+                        startupAction = null;
+                        return desktop;
                     });
                     if (result == DesktopManager.RemountAfterShellRestart)
                         continue;
@@ -98,7 +115,7 @@ internal sealed class MountedDesktop : IDisposable
     private readonly FenceSession fences;
     private readonly TodoPanelSession todos;
 
-    public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory)
+    public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory, DesktopMenuMailbox menu)
     {
         fences = new FenceSession(hwnd, dataDirectory);
         todos = new TodoPanelSession(dataDirectory);
@@ -110,6 +127,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.Organize = fences.Organize;
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
+                tray.AttachDesktopMenu(menu);
                 if (fences.HasWindows)
                 {
                     if (fences.DoubleClickEnabled)
@@ -151,6 +169,7 @@ internal sealed class MountedDesktop : IDisposable
 internal static partial class StartupDialog
 {
     public static void ShowError(string message) => MessageBox(0, message, "DeskKit 无法启动", 0x10);
+    public static void ShowDesktopMenuError(nint owner, string message) => MessageBox(owner, message, "桌面右键菜单", 0x10);
 
     public static void ShowConflicts(string[] products)
     {
