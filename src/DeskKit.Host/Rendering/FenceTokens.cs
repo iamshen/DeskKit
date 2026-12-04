@@ -10,7 +10,7 @@ public readonly record struct FenceAppearance(
     FenceTheme Theme = FenceTheme.System,
     FencePalette Palette = FencePalette.Default,
     double? Opacity = null,
-    int IconSize = FenceTokens.IconSize, float CornerRadius = FenceTokens.Radius)
+    int IconSize = FenceTokens.IconSize, float CornerRadius = FenceTokens.Radius, int TextSize = 12)
 {
     public double BodyOpacity => FenceTokens.Resolve(this, false).Body.a;
 }

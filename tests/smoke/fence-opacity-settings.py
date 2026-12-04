@@ -11,7 +11,7 @@ from settings_window import APPEARANCE, select_page
 rules = import_module("rules-policy")
 pixels = import_module("fence-refresh")
 
-def body(hwnd, item=False, corner=False):
+def body(hwnd, item=False, corner=False, title=False):
     rect = w.RECT()
     assert pixels.window_rect(hwnd, c.byref(rect))
     width, height = rect.right - rect.left, rect.bottom - rect.top
@@ -23,6 +23,9 @@ def body(hwnd, item=False, corner=False):
         assert pixels.print_window(hwnd, dc, 2)
         buf = c.create_string_buffer(width * height * 4)
         assert pixels.bitmap_bytes(bitmap, len(buf), buf) == len(buf)
+        if title:
+            data = buf.raw
+            return b"".join(data[(y * width + 8)*4:(y * width + 90)*4] for y in range(3, 28))
         if corner:
             return b"".join(buf.raw[y*width*4:(y*width+24)*4] for y in range(24))
         if item:
@@ -45,11 +48,11 @@ with tempfile.TemporaryDirectory() as tmp:
                "tabs": [{"tab_id": "files", "target_path": str(desktop), "is_mapped_folder": True}]} for i in (0, 1)]
     fences[1]["icon_size_override"] = 24
     fences[1]["opacity"] = .6
-    fences[1]["theme_override"] = {"mode": "dark", "preset": "indigo", "corner_radius": 8}
+    fences[1]["theme_override"] = {"mode": "dark", "preset": "indigo", "corner_radius": 8, "text_size": 12}
     layout = profile / "layout.json"
     layout.write_text(json.dumps({"version": 2, "theme": {"global_opacity": 1, "future": 7, "mode": "light"}, "displays": [
         {"device_id": "fixture", "resolution": {"width": 1920, "height": 1080}, "fences": fences}]}), encoding="utf8")
-    def change(proc, tray, value, button, mode=None, size=None, palette=None, radius=None):
+    def change(proc, tray, value, button, mode=None, size=None, palette=None, radius=None, text_size=None):
         assert rules.post(tray, 0x111, 12, 0)
         dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(rules.SETTINGS))
         select_page(dialog, APPEARANCE)
@@ -61,6 +64,8 @@ with tempfile.TemporaryDirectory() as tmp:
             send(child(dialog, 243), 0x14e, size, 0)
         if palette is not None:
             send(child(dialog, 245), 0x14e, palette, 0)
+        if text_size is not None:
+            send(child(dialog, 254), 0x14e, text_size, 0)
         if radius is not None:
             radius_text = c.create_unicode_buffer(str(radius))
             send(child(dialog, 248), 0xc, 0, c.addressof(radius_text))
@@ -171,6 +176,24 @@ with tempfile.TemporaryDirectory() as tmp:
     def restored_corners(proc, tray):
         assert [body(h, corner=True) for h in handles(proc)] == final_corners
     rules.run(profile, desktop, restored_corners)
+    def font_sizes(proc, tray):
+        global final_titles
+        hwnds = handles(proc)
+        original = [body(h, title=True) for h in hwnds]
+        change(proc, tray, "", 2, text_size=2)
+        assert original == [body(h, title=True) for h in hwnds]
+        seen = []
+        for index, size in enumerate((12, 14, 16)):
+            change(proc, tray, "", 1, text_size=index)
+            final_titles = [body(h, title=True) for h in hwnds]
+            assert final_titles[1] == original[1] and handles(proc) == hwnds
+            seen.append(final_titles[0])
+        assert len(set(seen)) == 3 and json.loads(layout.read_text(encoding="utf8"))["theme"]["text_size"] == 16
+    rules.run(profile, desktop, font_sizes)
+    def recovered_font(proc, tray):
+        assert [body(h, title=True) for h in handles(proc)] == final_titles
+    rules.run(profile, desktop, recovered_font)
+    print("Three distinct title renders, local override, cancel and restart passed")
     print("Square, 8 and 20 DIP corners, per-fence override and native restart passed")
     print("Six preset colors, overridden fence, restart, cancel and reset passed")
     print("Four distinct native icon presentations; local override, cancel and restart passed")

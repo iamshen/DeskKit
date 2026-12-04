@@ -308,7 +308,8 @@ internal sealed partial class FenceSession : IDisposable
             _ => FencePalette.Default
         };
         return new(theme, palette, placement?.Opacity ?? local?.Opacity ?? global.Opacity,
-            placement?.IconSizeOverride ?? local?.IconSize ?? global.IconSize ?? 32, local?.CornerRadius ?? global.CornerRadius ?? 8);
+            placement?.IconSizeOverride ?? local?.IconSize ?? global.IconSize ?? 32, local?.CornerRadius ?? global.CornerRadius ?? 8,
+            local?.TextSize ?? global.TextSize ?? 12);
     }
 
     public void Dispose()

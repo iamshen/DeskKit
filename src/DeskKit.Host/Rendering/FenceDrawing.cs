@@ -33,7 +33,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     internal bool HardwareTarget { get; private set; }
 
-    internal FenceDrawing(bool drawText = true, bool fenceFormats = true)
+    internal FenceDrawing(bool drawText = true, bool fenceFormats = true, int textSize = 12)
     {
         try
         {
@@ -58,11 +58,11 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             chineseFamily = FindFamily("Microsoft YaHei UI", "Microsoft YaHei");
             if (!fenceFormats)
                 return;
-            titleText = CreateFormat(westernFamily, 13, 600, false, false);
-            tabText = CreateFormat(westernFamily, 12, 500, false, true);
-            gridText = CreateFormat(westernFamily, 12, 400, true, true);
-            listText = CreateFormat(westernFamily, 12, 400, false, false);
-            expandedText = CreateFormat(westernFamily, 12, 400, true, false, trim: false);
+            titleText = CreateFormat(westernFamily, textSize + 1, 600, false, false);
+            tabText = CreateFormat(westernFamily, textSize, 500, false, true);
+            gridText = CreateFormat(westernFamily, textSize, 400, true, true);
+            listText = CreateFormat(westernFamily, textSize, 400, false, false);
+            expandedText = CreateFormat(westernFamily, textSize, 400, true, false, trim: false);
         }
         catch
         {
@@ -176,7 +176,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     private void DrawItems(IReadOnlyList<FenceItem> items, float width, float height, FenceAppearance appearance,
         FenceIconCache iconPixels, bool list, int firstRow, int hover, int selection, FenceTokens.Colors colors, bool tabbed)
     {
-        var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed);
+        var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed, appearance.TextSize);
         var clip = Rect(FenceTokens.Padding, layout.Top, width - FenceTokens.Padding, height - FenceTokens.Padding);
         target->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
         try
@@ -218,7 +218,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 else
                 {
                     float labelY = iconY + icon + FenceTokens.Padding / 2;
-                    Text(item.Name, gridText, x, labelY, layout.Width, 30, colors.Text, true);
+                    Text(item.Name, gridText, x, labelY, layout.Width, appearance.TextSize * 2.5f, colors.Text, true);
                 }
             }
 
@@ -310,7 +310,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             format->SetTextAlignment(center ? DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER : 0);
             format->SetParagraphAlignment(center ? 0 : DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             if (wrap && uniformLineSpacing)
-                format->SetLineSpacing(DWRITE_LINE_SPACING_METHOD.DWRITE_LINE_SPACING_METHOD_UNIFORM, 15, 12);
+                format->SetLineSpacing(DWRITE_LINE_SPACING_METHOD.DWRITE_LINE_SPACING_METHOD_UNIFORM, size * 1.25f, size);
             if (trim)
             {
                 write->CreateEllipsisTrimmingSign(format, &ellipsis);

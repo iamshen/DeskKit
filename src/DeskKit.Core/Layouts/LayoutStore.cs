@@ -60,6 +60,12 @@ public sealed partial class LayoutStore
         EditableTheme()["auto_collapse_delay_ms"] = delay;
     }
 
+    public void SetTextSize(int size)
+    {
+        if (size is not (12 or 14 or 16)) throw new ArgumentOutOfRangeException(nameof(size));
+        EditableTheme()["text_size"] = size;
+    }
+
     public void SetCornerRadius(int radius)
     {
         if (radius < 0) throw new ArgumentOutOfRangeException(nameof(radius));
@@ -418,7 +424,8 @@ public sealed partial class LayoutStore
         double? opacity = theme["global_opacity"] is JsonValue alpha && alpha.TryGetValue<double>(out double value) &&
             double.IsFinite(value) && value is >= 0 and <= 1 ? value : null;
         return new(ThemeText(theme["mode"]), ThemeText(theme["preset"]), opacity, ReadIconSize(theme["icon_size"]),
-            theme["corner_radius"] is JsonValue number && number.TryGetValue<int>(out int radius) && radius >= 0 ? radius : null);
+            theme["corner_radius"] is JsonValue number && number.TryGetValue<int>(out int radius) && radius >= 0 ? radius : null,
+            theme["text_size"] is JsonValue font && font.TryGetValue<int>(out int size) && size is 12 or 14 or 16 ? size : null);
     }
 
     private static string? ThemeText(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
