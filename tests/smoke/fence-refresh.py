@@ -181,6 +181,54 @@ def verify(preview, folder, cold_rounds, warm_rounds, require_icon_budget):
         raise AssertionError(f"full Shell icon exceeded the 200ms pixel upper bound in rounds {over_icons}")
 
 
+
+def verify_continuous_changes(preview, folder):
+    blank = preview.capture()
+    background = folder / "z-background.txt"
+    foreground = folder / "a-target.txt"
+    start = ticks()
+    background.touch()
+    preview.submitted(start, 1, 1)
+    background_frame = preview.capture()
+    start = ticks()
+    foreground.touch()
+    preview.submitted(start, 2, 2)
+    target_frame = preview.capture()
+    assert target_frame[0] != background_frame[0]
+    foreground.unlink()
+    preview.changed(background_frame, lambda actual, expected: actual == expected)
+
+    writes = []
+    stop = threading.Event()
+
+    def write_continuously():
+        with background.open("ab", buffering=0) as stream:
+            while not stop.is_set():
+                stream.write(b"x")
+                writes.append(ticks())
+                stop.wait(.02)
+
+    worker = threading.Thread(target=write_continuously)
+    worker.start()
+    try:
+        time.sleep(.15)
+        for trial in range(1, 4):
+            for action, change, expected in (("add", foreground.touch, target_frame),
+                                             ("delete", foreground.unlink, background_frame)):
+                start = ticks()
+                change()
+                observed = preview.changed(expected, lambda current, reference: current[0] == reference[0])
+                upper = milliseconds(start, observed)
+                overlapping = sum(start <= timestamp <= observed for timestamp in writes)
+                print(f"continuous {trial} {action} label_upper={upper:.2f}ms concurrent_writes={overlapping}", flush=True)
+                assert upper <= 200 and overlapping > 0
+    finally:
+        stop.set()
+        worker.join()
+    background.unlink()
+    preview.changed(blank, lambda current, reference: current == reference)
+
+
 def verify_replaced_icon(preview, folder):
     item = folder / "replacement.txt"
     blank = preview.capture()
@@ -294,6 +342,7 @@ def main():
     parser.add_argument("--cold-rounds", type=int, default=2)
     parser.add_argument("--warm-rounds", type=int, default=3)
     parser.add_argument("--require-icon-budget", action="store_true")
+    parser.add_argument("--continuous", action="store_true", help="Also test while another file receives sustained writes")
     args = parser.parse_args()
 
     previous_dpi = set_dpi(w.HANDLE(-4))
@@ -324,6 +373,8 @@ def main():
                 try:
                     time.sleep(0.25)  # Initial mapped snapshot and listener are ready before measuring.
                     verify(preview, folder, args.cold_rounds, args.warm_rounds, args.require_icon_budget)
+                    if args.continuous:
+                        verify_continuous_changes(preview, folder)
                     verify_retained_selection(preview, folder)
                     verify_replaced_icon(preview, folder)
                     verify_renamed_icon(preview, folder)
