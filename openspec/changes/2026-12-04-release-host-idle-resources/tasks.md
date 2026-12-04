@@ -1,0 +1,30 @@
+## 1. 验收
+
+- [x] 1.1 测定宿主与守护的可重复工作集及常驻模块。
+- [x] 1.2 对照 COM、原生窗口合成及入口线程，记录可释放资源与回归结果。
+- [ ] 1.3 保留 OLE 与可见格子的交互，使同口径合计低于 20,000,000 字节。
+
+## 2. 可见组合复验
+
+App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。
+
+| 轮次 | 宿主 | 守护 | 合计 |
+| --- | ---: | ---: | ---: |
+| 1 | 18,558,976 B | 3,584,000 B | 22,142,976 B |
+| 2 | 18,399,232 B | 3,579,904 B | 21,979,136 B |
+| 3 | 18,481,152 B | 3,584,000 B | 22,065,152 B |
+
+正式 AOT 的 `fence-mapping.ps1` 重跑验证映射 HWND 注册、隐藏撤销、显示重新注册、导航、返回、解除映射、原文件和正常退出。`fence-render.ps1 -RequireHardware` 的四种样式保留硬件目标、真实图标和文字像素。当前三轮超出 20,000,000 B 约 1.98–2.14 MB。完整接管 Explorer 与真实桌面文件的状态未改动。
+
+后续主线 `a67c944` 再发布并沿用同口径，三轮宿主/守护/合计为 18,595,840/3,584,000/22,179,840 B，18,444,288/3,584,000/22,028,288 B，18,616,320/3,584,000/22,200,320 B。映射窗口的 OLE 注册、隐藏解绑、恢复显示及目录导航全部通过。
+
+## 3. 资源归因
+
+- 入站前可见→隐藏两轮为 19,877,888→17,113,088 B、19,943,424→17,178,624 B。入站后可见→隐藏且已验证撤销 OLE 两轮为 22,196,224→19,517,440 B、22,142,976→19,460,096 B。两边隐藏均回收约 2.7 MB，差额在注册生命周期结束后未消失。
+- 可见持有 OLE 的映像抽查中，约 1.30 MB 的 `combase.dll`、0.36 MB 的 `twinapi.appcore.dll`、0.21 MB 的 `clbcatq.dll` 和 0.13 MB 的 `dataexchange.dll` 保持驻留。非发布对照仅省略系统 `RegisterDragDrop` 后为 20,316,160 B，同阶段功能产物为 21,979,136 B，差 1,662,976 B，参照 [入站子案](../archive/2026-12-04-drop-files-into-mapped-fences/tasks.md)。
+- 守护保持 3.58 MB 左右，主要由 Windows 映像占用。一次进程页归因含 `ntdll.dll` 2,187,264 B、`KERNELBASE.dll` 442,368 B、`apphelp.dll` 278,528 B，本程序映像约 16–24 KB。
+- 原生窗口两个私有区域分别约 1,499,136 和 1,265,664 B。现有逐像素层使用 `UpdateLayeredWindow`；临时对照加入 `WS_EX_NOREDIRECTIONBITMAP` 后合计 22,024,192 B，这两个区域的常驻量一致，窗口刷新仍可见。[Windows 分层窗口](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features#layered-windows)
+- 保持已注册 OLE，诊断版使用 `CoFreeUnusedLibrariesEx` 以 1,000 ms 延迟标记候选，在 1,250 ms 后再次调用。合计 22,069,248 B，上述 OLE 模块仍驻留。[COM 库候选释放规则](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-cofreeunusedlibrariesex)
+- 诊断版把消息循环移回直接以 STA 初始化的入口线程，合计 22,175,744 B；目录选择和 OLE 注册仍通过，未降低占用。上述对照已还原，正式产物无改动。
+
+分开测量的无格子轻办公驻留仍可用于 M5 定位。该样本与守护、映射格组合使用不同入口，保留各自的原始读数。[轻办公生命周期实测](../archive/2026-12-04-measure-widget-residency/tasks.md)
