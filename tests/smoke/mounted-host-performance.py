@@ -105,7 +105,7 @@ def desktop_icon_preference():
 
 
 @contextmanager
-def fixture(app, cli):
+def fixture(app, cli, sync_watcher=False):
     temporary = tempfile.TemporaryDirectory(prefix="DeskKit-m5-mounted-")
     try:
         home = Path(temporary.name)
@@ -122,8 +122,12 @@ def fixture(app, cli):
         layout = dict(version=2, theme=dict(mode="light", global_opacity=1),
                       displays=[dict(device_id="measure", resolution=dict(width=1920, height=1080), fences=[fence])])
         (data / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
-        (data / "settings.json").write_text(json.dumps(
-            {"search": {"index_roots": [str(files)], "prefer_everything": False}}), encoding="utf-8")
+        settings = {"search": {"index_roots": [str(files)], "prefer_everything": False}}
+        if sync_watcher:
+            share = home / "sync-folder"
+            (share / "DeskKit-Widgets").mkdir(parents=True)
+            settings["widgets"] = {"sync_directory": str(share)}
+        (data / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
         for command in (
             ("--note", data, "add", "测量启动便签", "恢复与搜索测量"),
             ("--todo", data, "add", "default", "测量列表待办"),
@@ -293,7 +297,10 @@ def refresh_latency(view, files):
     return results
 
 
-def measure(home, files, cli, settle, terminate):
+def measure(home, files, cli, settle, terminate, sync_watcher=False):
+    sync_lock = home / "data" / ".widget-sync.lock"
+    if sync_watcher:
+        assert not sync_lock.exists(), "Sync lock already existed before launch"
     original_icon_preference = desktop_icon_preference()
     start = ticks()
     with subprocess.Popen([home / "DeskKit.exe", "--measure-mounted-host"], cwd=home,
@@ -322,6 +329,8 @@ def measure(home, files, cli, settle, terminate):
             assert not list((home / "cache").glob("icon-recovery-*.bin"))
             assert desktop_icon_preference() == original_icon_preference
 
+            if sync_watcher:
+                wait_for(sync_lock.exists, "Initial widget sync observation did not run")
             time.sleep(settle)
             first_idle = memory(process, guard)
             close_panel(note)
@@ -385,6 +394,7 @@ def main():
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--settle", type=float, default=5)
     parser.add_argument("--check-thresholds", action="store_true")
+    parser.add_argument("--sync-watcher", action="store_true", help="Enable isolated widget folder sync during measurement")
     args = parser.parse_args()
     assert args.rounds > 0 and args.settle >= 3
     prior_dpi = probe["set_dpi"](w.HANDLE(-4))
@@ -392,8 +402,11 @@ def main():
     try:
         measurements = []
         for trial in range(1, args.rounds + 1):
-            with fixture(args.app, args.cli) as (home, files):
-                report = measure(home, files, args.cli, args.settle, terminate=trial == args.rounds)
+            with fixture(args.app, args.cli, args.sync_watcher) as (home, files):
+                report = measure(home, files, args.cli, args.settle, terminate=trial == args.rounds,
+                                 sync_watcher=args.sync_watcher)
+                if args.sync_watcher:
+                    report["sync_observed"] = True
                 report["trial"] = trial
                 print(json.dumps(report, ensure_ascii=False), flush=True)
                 measurements.append(report)
