@@ -7,6 +7,8 @@ namespace DeskKit.App;
 
 internal sealed partial class FenceSession : IDisposable
 {
+    private const string InitialDesktopId = "desktop";
+
     private sealed class View(DesktopFenceWindow window, LayoutDisplay display, FencePlacement placement,
         DirectorySource[] sources, string? mappedRoot)
     {
@@ -61,7 +63,7 @@ internal sealed partial class FenceSession : IDisposable
         if (layout.SnapshotCount == 0 && !preview)
         {
             FenceMonitor primary = monitors.FirstOrDefault(monitor => monitor.Display.IsPrimary, monitors[0]);
-            placements = [new(primary.Display, new FencePlacement("desktop", "桌面", DefaultBounds(primary.Display.WorkArea),
+            placements = [new(primary.Display, new FencePlacement(InitialDesktopId, "桌面", DefaultBounds(primary.Display.WorkArea),
                 false, true, false, null, "icon_grid", []))];
         }
 
@@ -77,11 +79,15 @@ internal sealed partial class FenceSession : IDisposable
                 ? [new(DirectorySourceKind.Mapped, mappedRoot)]
                 : tab is { IsMappedFolder: true } ? [] : desktop;
             string? currentDirectory = null;
-            if (mappedRoot is not null && previous is not null && previous.TryGetValue((fence.Display.DeviceId, placement.Id), out var current) &&
-                IsBelow(mappedRoot, current.Path) && Directory.Exists(current.Path))
+            if (mappedRoot is not null && previous is not null)
             {
-                roots = [current];
-                currentDirectory = current.Path;
+                var current = previous.GetValueOrDefault((fence.Display.DeviceId, placement.Id)) ??
+                    previous.FirstOrDefault(item => item.Key.Fence == placement.Id).Value;
+                if (current is not null && IsBelow(mappedRoot, current.Path) && Directory.Exists(current.Path))
+                {
+                    roots = [current];
+                    currentDirectory = current.Path;
+                }
             }
 
             var (x, y) = screen.ToScreen(placement.Bounds);
@@ -91,6 +97,8 @@ internal sealed partial class FenceSession : IDisposable
                 placement.ViewMode == "list", placement.IsCollapsed);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);
+            window.IsLocked = placement.IsLocked;
+            window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             window.ItemInvoked += path => OpenItem(view, path);
             window.BackRequested += () => Back(view);
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,

@@ -5,7 +5,7 @@ using DeskKit.Host.Desktop;
 
 namespace DeskKit.Host.Rendering;
 
-public sealed unsafe class DesktopFenceWindow : IDisposable
+public sealed unsafe partial class DesktopFenceWindow : IDisposable
 {
     public const string NativeClass = "DeskKit.DesktopFence";
     private const uint ExLayeredToolWindow = 0x00080080;
@@ -20,8 +20,8 @@ public sealed unsafe class DesktopFenceWindow : IDisposable
     private readonly bool standalone;
     private readonly bool list;
     private readonly bool collapsed;
-    private readonly double requestedWidth;
-    private readonly double requestedHeight;
+    private double requestedWidth;
+    private double requestedHeight;
     private readonly FenceAppearance appearance;
     private IReadOnlyList<FenceItem> items;
     private IReadOnlyList<FenceItem>? pendingItems;
@@ -307,6 +307,9 @@ public sealed unsafe class DesktopFenceWindow : IDisposable
     {
         if (!Windows.TryGetValue(hwnd, out var window))
             return DefWindowProcW(hwnd, message, wParam, lParam);
+
+        if (window.HandlePositionMessage(message, wParam, lParam))
+            return 0;
 
         switch (message)
         {

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Drawing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Layouts;
@@ -7,12 +8,41 @@ namespace DeskKit.Host.Rendering;
 
 public readonly record struct FenceMonitor(LayoutDisplay Display, int ScreenX, int ScreenY)
 {
+    internal Rectangle ScreenBounds => new(ScreenX, ScreenY, Display.Width, Display.Height);
+
+    internal Rectangle WorkBounds
+    {
+        get
+        {
+            var (x, y) = ToScreen(Display.WorkArea);
+            return new(x, y, (int)Math.Round(Display.WorkArea.Width * Display.DpiScale),
+                (int)Math.Round(Display.WorkArea.Height * Display.DpiScale));
+        }
+    }
+
     public (int X, int Y) ToScreen(LayoutRect bounds) =>
         (ScreenX + (int)Math.Round(bounds.X * Display.DpiScale), ScreenY + (int)Math.Round(bounds.Y * Display.DpiScale));
+
+    public LayoutRect ToLogical(Rectangle bounds) => new((bounds.X - ScreenX) / Display.DpiScale,
+        (bounds.Y - ScreenY) / Display.DpiScale, bounds.Width / Display.DpiScale, bounds.Height / Display.DpiScale);
 }
 
 public static unsafe class FenceMonitors
 {
+    public static FenceMonitor FindForBounds(FenceMonitor[] monitors, Rectangle bounds) => monitors.MaxBy(monitor =>
+    {
+        var intersection = Rectangle.Intersect(monitor.ScreenBounds, bounds);
+        return (long)intersection.Width * intersection.Height;
+    });
+
+    internal static FenceMonitor FindAtPoint(FenceMonitor[] monitors, Point point) => monitors.MinBy(monitor =>
+    {
+        var screen = monitor.ScreenBounds;
+        double x = Math.Clamp(point.X, screen.Left, screen.Right - 1) - point.X;
+        double y = Math.Clamp(point.Y, screen.Top, screen.Bottom - 1) - point.Y;
+        return x * x + y * y;
+    });
+
     public static FenceMonitor[] Read()
     {
         var displays = new List<FenceMonitor>();

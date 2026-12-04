@@ -7,14 +7,14 @@ internal enum FenceMenuCommand : uint
 {
     None,
     Back,
-    Unmap
+    Unmap,
+    LockPosition
 }
 
 internal static partial class FenceMenu
 {
     public static void Show(nint owner, int screenX, int screenY, bool canGoBack, bool mapped, FencePlacement placement, int iconSize)
     {
-
         nint menu = CreatePopupMenu();
         if (menu == 0)
             return;
@@ -30,6 +30,7 @@ internal static partial class FenceMenu
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Back, "返回上一级");
             if (mapped)
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Unmap, "取消映射");
+            AppendMenu(menu, placement.IsLocked ? 0x0008u : 0, (nuint)FenceMenuCommand.LockPosition, "锁定位置与大小");
             SetForegroundWindow(owner);
             TrackPopupMenu(menu, 0x0002, screenX, screenY, 0, owner, 0);
         }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Desktop;
 using DeskKit.Core.Layouts;
@@ -99,7 +100,34 @@ internal sealed partial class FenceSession
                 if (FenceMenu.ConfirmUnmap(view.Window.Hwnd))
                     EditLayout(next => next.RemoveMappedFence(view.Placement.Id));
             });
+        else if ((FenceMenuCommand)command == FenceMenuCommand.LockPosition)
+            RunCommand(view.Window.Hwnd, () => EditLayout(next =>
+                next.SetFenceLocked(view.Display, EnsureStoredFence(next, view), !view.Window.IsLocked)));
     }
+
+    private bool SaveBounds(View view, Rectangle physicalBounds)
+    {
+        bool saved = false;
+        RunCommand(view.Window.Hwnd, () =>
+        {
+            var monitors = FenceMonitors.Read();
+            if (monitors.Length == 0)
+                throw new InvalidOperationException("未找到格子所在的屏幕。");
+
+            var target = FenceMonitors.FindForBounds(monitors, physicalBounds);
+            LayoutRect bounds = target.ToLogical(physicalBounds);
+            if (view.Placement.IsCollapsed)
+                bounds = bounds with { Height = view.Placement.Bounds.Height };
+
+            saved = EditLayout(next => next.PlaceFence(view.Display, target.Display, EnsureStoredFence(next, view), bounds));
+        });
+        return saved;
+    }
+
+    private string EnsureStoredFence(LayoutStore next, View view) =>
+        next.SnapshotCount == 0 && !preview && view.Placement.Id == InitialDesktopId
+            ? next.AddFence(view.Display, view.Placement.Bounds, view.Placement.Title).Id
+            : view.Placement.Id;
 
     private bool EditLayout(Func<LayoutStore, bool> edit)
     {
