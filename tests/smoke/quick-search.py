@@ -27,6 +27,8 @@ parser.add_argument("--recent", action="store_true", help="Verify isolated Recen
 parser.add_argument("--everything", action="store_true", help="Query the running Everything database for a unique disposable fixture")
 parser.add_argument("--fallback", action="store_true", help="Enable Everything but use an isolated nonexistent instance; requires --files")
 parser.add_argument("--timeout", action="store_true", help="Verify fallback from an isolated provider that accepts queries and never replies")
+parser.add_argument("--measure-rendering", action="store_true", help="Measure a populated search panel and its host after close")
+parser.add_argument("--published-app", type=Path, help="Use the given published DeskKit.exe for a comparison run")
 args = parser.parse_args()
 args.fallback |= args.timeout
 if (args.apps or args.recent or args.everything or args.fallback) and args.mounted:
@@ -37,7 +39,7 @@ if args.everything and (args.fallback or args.files):
     parser.error("Test real Everything with an empty local file scope.")
 root = Path(__file__).resolve().parents[2]
 publish = "bin/Release/net11.0-windows/win-x64/publish"
-exe = root / "src/DeskKit.App" / publish / "DeskKit.exe"
+exe = args.published_app or root / "src/DeskKit.App" / publish / "DeskKit.exe"
 cli = root / "src/DeskKit.Cli" / publish / "deskkit-cli.exe"
 user = c.WinDLL("user32", use_last_error=True)
 gdi = c.WinDLL("gdi32", use_last_error=True)
@@ -479,7 +481,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
             wait_for(app_owns_hotkey, "DeskKit did not reserve Alt+X")
             print("Windows confirmed DeskKit owns Alt+X")
         assert not owned(process.pid, "#32770", "桌匣快捷搜索"), "Search opened eagerly"
-        if args.desktop_input:
+        if args.measure_rendering:
+            assert post(tray, 0x111, 11, 0)
+        elif args.desktop_input:
             alt_x()
         else:
             assert post(tray, 0x0312, 1, 0x00580001)  # WM_HOTKEY, Alt+X
@@ -512,6 +516,18 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         set_text(edit, "核对部署")
         wait_for(lambda: len(rows(listing)) == 3, "FTS did not include both stores or retained a hidden record")
         verify_rendered_list(panel, listing, dpi)
+        if args.measure_rendering:
+            def working_set():
+                result = subprocess.check_output(["pwsh", "-NoProfile", "-Command", f"(Get-Process -Id {process.pid}).WorkingSet64"])
+                return int(result.strip())
+            time.sleep(1)
+            opened = working_set()
+            assert post(panel, 0x10, 0, 0)
+            wait_for(lambda: not alive(panel), "Search window remained open")
+            time.sleep(5)
+            print(f"Populated search open={opened} closed={working_set()} bytes")
+            assert post(tray, 0x111, 2, 0) and process.wait(timeout=5) == 0
+            sys.exit(0)
         set_text(edit, "核对")
         wait_for(lambda: len(rows(listing)) == 3, "Two-character Chinese query failed")
         set_text(edit, '"yes"')

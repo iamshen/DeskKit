@@ -9,7 +9,7 @@ namespace DeskKit.Host.Rendering;
 public sealed class QuickSearchRenderer : IDisposable
 {
     public const int Width = 640, Height = 460, Radius = 12, InputSize = 16;
-    private readonly FenceDrawing drawing = new();
+    private readonly FenceDrawing drawing = new(fenceFormats: false);
     private readonly FenceTokens.Colors colors = FenceTokens.Resolve(new FenceAppearance(), false);
 
     public uint Background => ColorRef(colors.Body);
@@ -33,7 +33,8 @@ internal sealed unsafe partial class FenceDrawing
         int width = right - left, height = bottom - top;
         if (width <= 0 || height <= 0)
             return;
-        Prepare(dc, width, height, dpi);
+        if (listText == null) listText = CreateFormat(westernFamily, 12, 400, false, false);
+        Prepare(dc, width, height, dpi, preferHardware: false);
         RECT bounds = new() { left = left, top = top, right = right, bottom = bottom };
         target->BindDC(new HDC(dc), &bounds);
         float logicalWidth = width * 96f / dpi, logicalHeight = height * 96f / dpi;
