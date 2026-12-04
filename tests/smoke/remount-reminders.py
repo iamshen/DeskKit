@@ -59,7 +59,12 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-remount-reminders-") as directo
                 dialog = owned(proc, "#32770", "桌匣 · 待办提醒")
                 assert post(find(dialog, None, "Button", None), 0xF5, 0, 0)
                 def receipt():
-                    return db.execute("SELECT task_id,due_at FROM todo_reminder_receipts").fetchall() == [(todo, deadline)]
+                    try:
+                        return db.execute("SELECT task_id,due_at FROM todo_reminder_receipts").fetchall() == [(todo, deadline)]
+                    except sqlite3.OperationalError as error:
+                        if "no such table" not in str(error):
+                            raise
+                        return False
                 wait(receipt, 5, "New host did not record the reminder")
                 assert post(new, 0x113, 0xCE01, 0)
                 time.sleep(.4)

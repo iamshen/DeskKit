@@ -13,9 +13,13 @@ public sealed partial class CalendarStore
 
     public IReadOnlyList<CalendarEvent> DueReminders(long from, long until)
     {
-        if (!File.Exists(Path.Combine(dataDirectory, "deskkit.db"))) return [];
-        using var connection = WidgetDatabase.Open(dataDirectory, Schema + ReceiptSchema);
+        string path = WidgetDatabase.PathAt(dataDirectory);
+        if (!File.Exists(path)) return [];
+        using var connection = WidgetDatabase.OpenReadOnly(path);
+        using var snapshot = connection.BeginTransaction(deferred: true);
         using var query = connection.CreateCommand();
+        query.Transaction = snapshot;
+        if (!WidgetDatabase.HasTable(query, "calendar_events")) return [];
         query.CommandText = """
             SELECT id,title,start_at,end_at,coalesce(remind_before_minutes,15),
                    coalesce(remind_type,'toast'),repeat_rule,coalesce(color_tag,'work')
@@ -39,7 +43,10 @@ public sealed partial class CalendarStore
                     if (instance.StartAt >= from + lead) candidates.Add(instance);
             }
         }
+        if (candidates.Count == 0) return candidates;
         using var seen = connection.CreateCommand();
+        seen.Transaction = snapshot;
+        if (!WidgetDatabase.HasTable(seen, "calendar_reminder_receipts")) return candidates;
         seen.CommandText = "SELECT 1 FROM calendar_reminder_receipts WHERE event_id=$id AND instance_start=$start";
         var id = seen.Parameters.Add("$id", SqliteType.Text);
         var start = seen.Parameters.Add("$start", SqliteType.Integer);

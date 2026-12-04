@@ -26,6 +26,8 @@
 
 [月历同月日期重绘对照](../archive/2026-12-04-reduce-calendar-day-redraw/delivery.md)中，同月单次方向键从 86 次日期绘制和 178 个布局降为 6 和 12。独立月历交互后静置三对工作集少 684,032–1,089,536 B，初次显示与四窗静置仍按原口径跟踪。
 
+[实际安装提醒空轮询](../archive/2026-12-04-skip-empty-reminder-scans/delivery.md)在仅便签库消除首次 139,424 B 逻辑写入、稳态每五秒逻辑读 16,744→28 B 和后台分配 12,448→144 B。当前仅是零格子宿主的稳态对照。
+
 ## 2. 可见组合复验
 
 App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。

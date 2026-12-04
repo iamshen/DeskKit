@@ -15,14 +15,21 @@ public sealed partial class TodoStore
 
     public IReadOnlyList<DueTodoReminder> DueReminders(long now)
     {
-        if (!File.Exists(WidgetDatabase.PathAt(dataDirectory)))
-            return [];
-        using var connection = Open(ReminderSchema);
+        string path = WidgetDatabase.PathAt(dataDirectory);
+        if (!File.Exists(path)) return [];
+        using var connection = WidgetDatabase.OpenReadOnly(path);
+        using var snapshot = connection.BeginTransaction(deferred: true);
         using var query = connection.CreateCommand();
-        query.CommandText = """
-            SELECT id,content,due_date,EXISTS (SELECT 1 FROM todo_dialog_reminders dialog WHERE dialog.task_id=todos.id) FROM todos
+        query.Transaction = snapshot;
+        if (!WidgetDatabase.HasTable(query, "todos")) return [];
+        string dialog = WidgetDatabase.HasTable(query, "todo_dialog_reminders")
+            ? "EXISTS (SELECT 1 FROM todo_dialog_reminders dialog WHERE dialog.task_id=todos.id)" : "0";
+        string receipt = WidgetDatabase.HasTable(query, "todo_reminder_receipts")
+            ? "AND NOT EXISTS (SELECT 1 FROM todo_reminder_receipts r WHERE r.task_id=todos.id AND r.due_at=todos.due_date)" : "";
+        query.CommandText = $"""
+            SELECT id,content,due_date,{dialog} FROM todos
             WHERE coalesce(is_completed,0)=0 AND due_date BETWEEN $minimum AND $now
-              AND NOT EXISTS (SELECT 1 FROM todo_reminder_receipts r WHERE r.task_id=todos.id AND r.due_at=todos.due_date)
+              {receipt}
             ORDER BY due_date,created_at,rowid;
             """;
         query.Parameters.AddWithValue("$minimum", DateTimeOffset.MinValue.ToUnixTimeSeconds());

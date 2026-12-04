@@ -18,6 +18,7 @@ internal sealed unsafe partial class TrayIcon
     private int checkingReminders;
     private bool remindersStopped;
     private string? reminderDatabase;
+    private ReminderSourceGate? reminderSources;
     private WidgetReminderSound reminderSound = new(true);
     private long checkedUntil;
 
@@ -49,6 +50,7 @@ internal sealed unsafe partial class TrayIcon
         if (SetTimer(window, WidgetReminderTimer, 5000, 0) == 0)
             throw new Win32Exception();
         reminderDatabase = Path.Combine(directory, "deskkit.db");
+        reminderSources = new ReminderSourceGate(reminderDatabase);
     }
 
     private void CheckWidgetReminders()
@@ -58,6 +60,13 @@ internal sealed unsafe partial class TrayIcon
         {
             try
             {
+                long until = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 1;
+                if (reminderSources?.CanSkip() == true)
+                {
+                    // Advance the calendar's window just as a successful empty scan would.
+                    checkedUntil = until;
+                    return;
+                }
                 if (!CheckCalendarReminders() && !Volatile.Read(ref remindersStopped))
                     CheckTodoReminders();
             }
