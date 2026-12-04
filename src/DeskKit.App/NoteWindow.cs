@@ -11,7 +11,7 @@ namespace DeskKit.App;
 internal sealed unsafe partial class NoteWindow : IDisposable
 {
     private const string WindowClass = "DeskKit.Note";
-    private const int BodyId = 302, ImageId = 303, PreviousId = 304, NextId = 305;
+    private const int BodyId = 302, ImageId = 303, PreviousId = 304, NextId = 305, SaveImageId = 306;
     private const uint VisibleChild = 0x50000000;
     private const uint Paste = 0x0302;
     private const int SaveTimer = 1;
@@ -25,7 +25,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private readonly nint module = GetModuleHandleW(null);
     private static int windowCount;
     private GCHandle self;
-    private nint window, label, editor, image, previous, next, background, stripe, font;
+    private nint window, label, editor, image, previous, next, saveImage, background, stripe, font;
     private uint fontDpi;
     private NoteColors colors;
     private bool dirty, hasClass, enlarged;
@@ -72,7 +72,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             image = Child("BUTTON", "查看图片", 0x4001000B, ImageId);
             previous = Child("BUTTON", "上一张", 0x40010000, PreviousId);
             next = Child("BUTTON", "下一张", 0x40010000, NextId);
-            foreach (nint control in new[] { editor, image, previous, next })
+            saveImage = Child("BUTTON", "另存原图", 0x40010000, SaveImageId);
+            foreach (nint control in new[] { editor, image, previous, next, saveImage })
             {
                 if (!SetWindowSubclass(control, &ControlProc, 1, (nuint)GCHandle.ToIntPtr(self)))
                     throw new Win32Exception();
@@ -120,7 +121,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         }
     }
 
-    private static bool IsOperationError(Exception error) => error is SqliteException or IOException or
+    private static bool IsOperationError(Exception error) => error is SqliteException or InvalidDataException or IOException or
         UnauthorizedAccessException or Win32Exception or COMException or InvalidOperationException or ArgumentException;
 
     public void SaveBounds() => Try(window, () =>
@@ -174,6 +175,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             SendMessageW(label, 0x30, (nuint)font, 1);
             SendMessageW(editor, 0x30, (nuint)font, 1);
             SendMessageW(previous, 0x30, (nuint)font, 1);
+            SendMessageW(saveImage, 0x30, (nuint)font, 1);
             SendMessageW(next, 0x30, (nuint)font, 1);
             if (previousFont != 0) DeleteObject(previousFont);
             fontDpi = dpi;
@@ -184,7 +186,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         int imageHeight = images.Count == 0 ? 0 : enlarged ? height : height / 2;
         int editorHeight = images.Count == 0 ? height : Math.Max(1, height - imageHeight - padding);
         bool navigation = images.Count > 1;
-        int buttons = navigation ? Dip(28) : 0;
+        int buttons = navigation || enlarged ? Dip(28) : 0;
         MoveWindow(label, Dip(10), Dip(6), width, Dip(20), true);
         MoveWindow(editor, padding, contentTop, width, editorHeight, true);
         ShowWindow(editor, enlarged ? 0 : 8);
@@ -192,8 +194,11 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         {
             int imageTop = enlarged ? contentTop : contentTop + editorHeight + padding;
             MoveWindow(image, padding, imageTop, width, Math.Max(1, imageHeight - buttons), true);
-            MoveWindow(previous, padding, imageTop + imageHeight - buttons, Dip(74), buttons, true);
-            MoveWindow(next, padding + Dip(82), imageTop + imageHeight - buttons, Dip(74), buttons, true);
+            int buttonWidth = Math.Min(Dip(74), Math.Max(1, (width - Dip(8)) / (navigation && enlarged ? 3 : 2)));
+            MoveWindow(saveImage, padding + width - buttonWidth, imageTop + imageHeight - buttons, buttonWidth, buttons, true);
+            ShowWindow(saveImage, enlarged ? 8 : 0);
+            MoveWindow(previous, padding, imageTop + imageHeight - buttons, buttonWidth, buttons, true);
+            MoveWindow(next, padding + buttonWidth + Dip(4), imageTop + imageHeight - buttons, buttonWidth, buttons, true);
             ShowWindow(image, 8);
             ShowWindow(previous, navigation ? 8 : 0);
             ShowWindow(next, navigation ? 8 : 0);
@@ -207,17 +212,23 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         {
             try
             {
-                string relative = images[imageIndex];
-                string filename = Path.GetFileName(relative);
-                if (relative is not ("images/" or "images\\") &&
-                    (relative == "images/" + filename || relative == "images\\" + filename))
-                    picture = NotePicture.Read(Path.Combine(directory, "images", filename), bounds.Right - 8, bounds.Bottom - 8);
+                picture = NotePicture.Read(OriginalPath(), bounds.Right - 8, bounds.Bottom - 8);
             }
             catch (Exception error) when (IsOperationError(error)) { }
             string caption = enlarged ? "返回正文" : $"查看图片 {imageIndex + 1}/{images.Count}";
             SetWindowTextW(image, picture is null && !enlarged ? "图片不可用" : caption);
             InvalidateRect(image, 0, true);
         }
+    }
+
+    private string OriginalPath()
+    {
+        string relative = images[imageIndex];
+        string name = Path.GetFileName(relative);
+        if (name.Length == 0 || name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            relative.Replace('\\', '/') != "images/" + name)
+            throw new InvalidDataException("便签图片路径无效。");
+        return Path.Combine(directory, "images", name);
     }
 
     private bool Attach()
@@ -245,6 +256,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     {
         switch (id)
         {
+            case SaveImageId when enlarged && images.Count > 0:
+                Try(window, () => NoteImageExport.Save(window, OriginalPath()));
+                break;
             case ImageId:
                 enlarged = !enlarged;
                 Layout();
