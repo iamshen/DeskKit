@@ -42,3 +42,5 @@
 - 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 从临时文件将 PNG 与 DIB 交给真实 `WM_PASTE` 处理链路，再用 `PrintWindow` 检查 WIC 缩放像素和重启恢复；WinSta0 剪贴板内容不参与测试。
 
 - 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。用 M2 驻留减量归档内的 `measure-preview-and-guard.ps1` 对 AOT 预览宿主与原生守护采集 `WorkingSet64`。隔离 M2 合计三轮均低于 20 MB，见桌面 COM 延迟初始化归档；完整接管组合待独立桌面复验。
+
+- 正常宿主在缺少布局快照时会创建默认桌面格子并接管图标。便携测试若要保持真实桌面不变，应使用 tests/smoke/portable_fixture.py 预置含一个显示器、零个格子的布局快照；仅创建 portable.flag 或空 data 目录不足以隔离桌面。用 tests/smoke/portable-startup.py 测进程创建到托盘响应及恢复便签响应，勿将此空布局读数当作全功能启动指标。

@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 from zipfile import ZipFile
 
+from portable_fixture import prepare_empty_layout
 from calendar_window import owned, send
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -19,6 +20,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit 便携冒烟 ") as directory:
         assert {"DeskKit.exe", "DeskKit.Guard.exe", "deskkit-cli.exe", "e_sqlite3.dll", "portable.flag"} <= names
         assert all(Path(name).name == name and not name.lower().endswith(".pdb") for name in names)
         archive.extractall(target)
+    prepare_empty_layout(target)
     cli = target / "deskkit-cli.exe"
     proc = subprocess.Popen([target / "DeskKit.exe"], cwd=target.parent)
     try:
