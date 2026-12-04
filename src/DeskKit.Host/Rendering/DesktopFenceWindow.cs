@@ -36,9 +36,32 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private uint dpi;
     private int firstRow, wheelRemainder;
     private int hover = -1, selection = -1;
-    private bool entered, disposed;
+    private bool entered, disposed, shown;
 
-    public void SetVisible(bool visible) => ShowWindow(Hwnd, visible ? 4 : 0);
+    public void SetVisible(bool visible)
+    {
+        shown = visible;
+        ShowWindow(Hwnd, visible ? 4 : 0);
+        if (visible)
+        {
+            ResumeRollup();
+            Redraw();
+        }
+        else
+        {
+            rollup.Reset(Hwnd);
+            entered = false;
+            hover = -1;
+        }
+
+        if (appearance.Opacity == 0)
+        {
+            if (visible)
+                SetTimer(Hwnd, 1, 100, 0);
+            else
+                KillTimer(Hwnd, 1);
+        }
+    }
 
     public nint Hwnd { get; private set; }
     public bool HardwareTarget { get; private set; }
@@ -60,6 +83,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         requestedWidth = logicalWidth;
         requestedHeight = collapsed ? FenceTokens.Header : logicalHeight;
         standalone = host == 0;
+        shown = initiallyVisible;
         icons = new FenceIconCache(loadIcons);
         try
         {
@@ -98,7 +122,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 DesktopManager.AttachFenceWindow(Hwnd);
             if (initiallyVisible)
                 ShowWindow(Hwnd, 4); // SW_SHOWNOACTIVATE
-            if (appearance.Opacity == 0)
+            if (initiallyVisible && appearance.Opacity == 0)
                 SetTimer(Hwnd, 1, 100, 0); // Transparent pixels cannot receive mouse messages.
         }
         catch
@@ -274,7 +298,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     {
         drawing!.Prepare(dc, width, height, dpi);
         icons.Complete(waitForIcons);
-        drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed, firstRow, hover, selection, entered, TabStrip());
+        drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed,
+            firstRow, hover, selection, entered || collapsed || rollup.IsClipped, TabStrip(), rollup.EdgeStrip);
     }
 
     private void EnsureBitmap(int pixelWidth, int pixelHeight)
@@ -352,6 +377,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         nint window = Hwnd;
         if (window != 0)
         {
+            rollup.Reset(window);
             DesktopManager.DetachFenceWindow(window);
             DestroyWindow(window);
             Windows.Remove(window);
@@ -384,7 +410,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (!Windows.TryGetValue(hwnd, out var window))
             return DefWindowProcW(hwnd, message, wParam, lParam);
 
-        if (window.HandleTabMessage(message, wParam, lParam) || window.HandlePositionMessage(message, wParam, lParam))
+        if (window.HandleRollupMessage(message, wParam, lParam) || window.HandleTabMessage(message, wParam, lParam) ||
+            window.HandlePositionMessage(message, wParam, lParam))
             return 0;
 
         switch (message)
@@ -409,13 +436,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 }
                 return 0;
             case 0x0200: // WM_MOUSEMOVE
-                if (!window.entered)
-                {
-                    TrackMouse leave = new() { Size = (uint)sizeof(TrackMouse), Flags = 2, Window = hwnd };
-                    TrackMouseEvent(ref leave);
-                    window.entered = true;
-                    window.hover = -2;
-                }
+                window.SetHovered(true);
                 int hovered = window.Hit(lParam);
                 if (hovered != window.hover)
                 {
@@ -438,19 +459,18 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 }
                 return 0;
             case 0x0113 when wParam == 1: // WM_TIMER for an invisible background
-                if (GetCursorPos(out Point cursor) && GetWindowRect(hwnd, out Rect bounds))
+                if (GetCursorPos(out Point cursor))
                 {
-                    bool inside = cursor.X >= bounds.Left && cursor.X < bounds.Right && cursor.Y >= bounds.Top && cursor.Y < bounds.Bottom;
+                    bool inside = window.rollup.Contains(hwnd, cursor.X, cursor.Y);
                     if (inside != window.entered)
                     {
-                        window.entered = inside;
+                        window.SetHovered(inside);
                         window.Redraw();
                     }
                 }
                 return 0;
             case 0x02A3: // WM_MOUSELEAVE
-                window.entered = false;
-                window.hover = -1;
+                window.SetHovered(false);
                 window.Redraw();
                 break;
             case 0x0201: // WM_LBUTTONDOWN
@@ -523,7 +543,6 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     [StructLayout(LayoutKind.Sequential)] private struct Message { public nint Window; public uint Id; public nuint WParam; public nint LParam; public uint Time; public Point Point; public uint Reserved; }
     [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct Size { public int Width, Height; }
     [StructLayout(LayoutKind.Sequential)] private struct Blend { public byte Operation, Flags, SourceConstantAlpha, AlphaFormat; }
     [StructLayout(LayoutKind.Sequential)] private struct TrackMouse { public uint Size, Flags; public nint Window; public uint HoverTime; }
@@ -555,7 +574,6 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     [DllImport("user32", ExactSpelling = true)] private static extern nuint SetTimer(nint hwnd, nuint id, uint period, nint callback);
     [DllImport("user32", ExactSpelling = true)] private static extern bool KillTimer(nint hwnd, nuint id);
     [DllImport("user32", ExactSpelling = true)] private static extern bool GetCursorPos(out Point cursor);
-    [DllImport("user32", ExactSpelling = true)] private static extern bool GetWindowRect(nint hwnd, out Rect rect);
     [DllImport("user32", ExactSpelling = true)] private static extern bool TrackMouseEvent(ref TrackMouse tracking);
     [DllImport("user32", ExactSpelling = true)] private static extern void PostQuitMessage(int exit);
     [DllImport("user32", ExactSpelling = true)] private static extern bool PostMessageW(nint hwnd, uint message, nuint wParam, nint lParam);

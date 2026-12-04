@@ -118,6 +118,8 @@ internal sealed partial class FenceSession : IDisposable
             if (traceFrames)
                 window.FramePresented += (tick, items, icons) => Console.WriteLine($"frame tick={tick} items={items} icons={icons}");
             window.IsLocked = placement.IsLocked;
+            window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, placement.CollapseDelayMs);
+            window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse);
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(window, fence.Display, placement);
             window.ItemInvoked += path => OpenItem(view, path);

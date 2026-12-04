@@ -8,7 +8,13 @@ internal enum FenceMenuCommand : uint
     None,
     Back,
     Unmap,
-    LockPosition
+    LockPosition,
+    ToggleCollapse,
+    ToggleAutoCollapse,
+    ToggleEdgeAutoHide,
+    RollupDelay250,
+    RollupDelay500,
+    RollupDelay1000
 }
 
 internal static partial class FenceMenu
@@ -21,11 +27,12 @@ internal static partial class FenceMenu
 
         try
         {
-            AddOptions(menu, "视图", FenceViewOption.Grid, ["图标网格", "紧凑列表"], placement.ViewMode == "list" ? 1 : 0);
-            AddOptions(menu, "图标大小", FenceViewOption.Small, ["小（24）", "中（32）", "大（48）", "超大（64）"],
+            AddOptions(menu, "视图", (uint)FenceViewOption.Grid, ["图标网格", "紧凑列表"], placement.ViewMode == "list" ? 1 : 0);
+            AddOptions(menu, "图标大小", (uint)FenceViewOption.Small, ["小（24）", "中（32）", "大（48）", "超大（64）"],
                 iconSize switch { 24 => 0, 48 => 2, 64 => 3, _ => 1 });
-            AddOptions(menu, "排序方式", FenceViewOption.Name, ["名称", "修改时间", "类型", "大小"], (int)placement.SortBy);
-            AddOptions(menu, "排序方向", FenceViewOption.Ascending, ["升序", "降序"], placement.Descending ? 1 : 0);
+            AddOptions(menu, "排序方式", (uint)FenceViewOption.Name, ["名称", "修改时间", "类型", "大小"], (int)placement.SortBy);
+            AddOptions(menu, "排序方向", (uint)FenceViewOption.Ascending, ["升序", "降序"], placement.Descending ? 1 : 0);
+            AddRollupMenu(menu, placement);
             if (canGoBack)
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Back, "返回上一级");
             if (mapped)
@@ -40,13 +47,31 @@ internal static partial class FenceMenu
         }
     }
 
-    private static void AddOptions(nint menu, string title, FenceViewOption first, string[] labels, int selected)
+    private static void AddRollupMenu(nint menu, FencePlacement placement)
+    {
+        nint submenu = CreatePopupMenu();
+        if (submenu == 0)
+            return;
+
+        AppendMenu(submenu, 0, (nuint)FenceMenuCommand.ToggleCollapse, placement.IsCollapsed ? "展开格子" : "收起格子");
+        AppendMenu(submenu, placement.AutoCollapse ? 8u : 0, (nuint)FenceMenuCommand.ToggleAutoCollapse, "自动折叠");
+        AppendMenu(submenu, placement.EdgeAutoHide ? 8u : 0, (nuint)FenceMenuCommand.ToggleEdgeAutoHide, "贴边自动隐藏");
+        if (placement.AutoCollapse || placement.EdgeAutoHide)
+        {
+            int selected = placement.CollapseDelayMs switch { 250 => 0, 500 => 1, 1000 => 2, _ => -1 };
+            AddOptions(submenu, "鼠标移出延迟", (uint)FenceMenuCommand.RollupDelay250, ["250 毫秒", "500 毫秒", "1 秒"], selected);
+        }
+        if (!AppendMenu(menu, 0x10, (nuint)submenu, "折叠与贴边"))
+            DestroyMenu(submenu);
+    }
+
+    private static void AddOptions(nint menu, string title, uint first, string[] labels, int selected)
     {
         nint child = CreatePopupMenu();
         if (child == 0)
             return;
         for (int index = 0; index < labels.Length; index++)
-            AppendMenu(child, index == selected ? 8u : 0u, (nuint)((uint)first + index), labels[index]);
+            AppendMenu(child, index == selected ? 8u : 0u, (nuint)(first + (uint)index), labels[index]);
         if (!AppendMenu(menu, 0x10, (nuint)child, title))
             DestroyMenu(child);
     }

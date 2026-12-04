@@ -20,6 +20,7 @@
 - Win11 22631 的显示桌面会重新挂载 SHELLDLL_DefView。重挂自有子窗口期间若强制写 WINDOWPOS 的 Z 序，SetParent 可能静默失败；临时放行并读回实际父句柄，display.ps1 两轮往返已验证。
 - 文件监听先订阅再枚举，避免两者之间漏掉变化。`FileSystemWatcher` 同一次写入可产生多条通知，按首个事件起 100 ms 合并受影响根，由消费者重读一级快照。`tests/smoke/directory-catalog.ps1` 用两个临时目录验证突发写入无重复输出、重命名和删除同步。
 - 原生格子 HWND 创建初期可能仍为 1×1，位置冒烟等窗口显示并读到实际大小后再注入交互。移动或缩放结束后，通过实际屏幕原点和 DPI 把 HWND 矩形换回 96 DPI 布局坐标，用 `tests/smoke/fence-position.ps1` 比较保存结果与窗口。
+- 贴边裁剪用 `SetWindowRgn`，透明像素会被层级窗口命中测试穿透，所以用当前主题绘制原生细条，包括 0% 透明度的格子。`tests/smoke/fence-rollup.ps1` 同时读窗口区域和 `WindowFromPoint`，验证三边 4 DIP 细条、手动状态重启和悬停恢复。
 - Native AOT 窗口入口默认以 MTA 运行时，创建 `IFileOpenDialog` 前的 STA 初始化会返回 `0x80010106`。为 App 明确声明 `[STAThread] Main`，用 `tests/smoke/fence-mapping.ps1` 从发布产物复验证目录选择、导航和取消映射。
 
 - 格子逐像素透明层采用 Direct2D BGRA 预乘、DC 目标与 UpdateLayeredWindow。截图捕获屏幕 DC 不可用时，可用独立预览的 --frame 输出验证同一合成缓冲。fence-render.ps1 对照浅/深色、0%/100% 透明度、真实 DPI 与 Shell 图标。格子目录监听应在建立监听后再读一次，跨根合并以完整路径为准。

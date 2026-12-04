@@ -295,10 +295,17 @@ public sealed partial class LayoutStore
         FenceTab[] tabs = fence["tabs"] is JsonNode tabNodes
             ? AsArray(tabNodes, "标签页列表").Select(node => ReadTab(AsObject(node, "标签页"))).ToArray()
             : [];
+        int collapseDelayMs = ValueOr(fence["auto_collapse_delay_ms"], FencePlacement.DefaultCollapseDelayMs, "折叠延迟");
+        if (collapseDelayMs < 0)
+            throw new InvalidDataException("格子折叠延迟不能为负数。");
+
         return new FencePlacement(id, ValueOr(fence["title"], id, "格子标题"), rect,
             ValueOr(fence["is_collapsed"], false, "卷帘状态"), ValueOr(fence["is_pinned"], false, "固定状态"),
             ValueOr(fence["is_locked"], false, "锁定状态"), opacity, ValueOr(fence["view_mode"], "icon_grid", "视图模式"), tabs, ReadTheme(fence["theme_override"]), ReadIconSize(fence["icon_size_override"]))
         {
+            AutoCollapse = ValueOr(fence["auto_collapse"], false, "自动折叠"),
+            EdgeAutoHide = ValueOr(fence["edge_auto_hide"], false, "贴边自动隐藏"),
+            CollapseDelayMs = collapseDelayMs,
             SortBy = ValueOr(fence["sort_by"], "name", "排序字段") switch
             {
                 "time" => Desktop.FenceSort.Time,

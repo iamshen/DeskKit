@@ -18,6 +18,7 @@ internal static class FenceTokens
     internal const float HighlightRadius = 6;
     internal const float Border = 1;
     internal const float Header = 32;
+    internal const float EdgeStrip = 4;
     internal const float HeaderPadding = 10;
     internal const float Padding = 8;
     internal const float CellWidth = 76;

@@ -66,8 +66,9 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     }
 
     internal void Draw(int pixelWidth, int pixelHeight, uint dpi, string title,
-        IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels, bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
-        FenceTabStrip? tabs)
+        IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels,
+        bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
+        FenceTabStrip? tabs, FenceRollup.Side edgeStrip)
     {
         var colors = FenceTokens.Resolve(appearance, active);
         float width = pixelWidth * 96f / dpi;
@@ -98,6 +99,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             float contentTop = tabs.HasValue ? FenceTabStrip.Bottom : header;
             if (!collapsed && height > contentTop + FenceTokens.Padding)
                 DrawItems(items, width, height, appearance, iconPixels, list, firstRow, hover, selection, colors, tabs.HasValue);
+            if (edgeStrip != FenceRollup.Side.None)
+                DrawEdgeStrip(edgeStrip, width, height, appearance);
         }
         finally
         {
@@ -108,6 +111,19 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 throw;
             }
         }
+    }
+
+    private void DrawEdgeStrip(FenceRollup.Side side, float width, float height, FenceAppearance appearance)
+    {
+        float stripWidth = Math.Min(width, FenceTokens.EdgeStrip);
+        var bounds = side switch
+        {
+            FenceRollup.Side.Left => Rect(0, 0, stripWidth, height),
+            FenceRollup.Side.Right => Rect(width - stripWidth, 0, width, height),
+            _ => Rect(0, 0, width, Math.Min(height, FenceTokens.EdgeStrip))
+        };
+        SetColor(FenceTokens.Resolve(appearance with { Opacity = null }, false).Title);
+        target->FillRectangle(&bounds, (ID2D1Brush*)brush);
     }
 
     internal void Prepare(nint dc, int width, int height, uint dpi)

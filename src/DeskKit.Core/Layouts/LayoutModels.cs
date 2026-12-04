@@ -29,6 +29,10 @@ public sealed record FencePlacement(string Id, string Title, LayoutRect Bounds, 
 {
     public DeskKit.Core.Desktop.FenceSort SortBy { get; init; }
     public bool Descending { get; init; }
+    public bool AutoCollapse { get; init; }
+    public bool EdgeAutoHide { get; init; }
+    public int CollapseDelayMs { get; init; } = DefaultCollapseDelayMs;
+    public const int DefaultCollapseDelayMs = 500;
     public string? ActiveTabId { get; init; }
 
     public FenceTab? ActiveTab => Tabs.FirstOrDefault(tab => tab.Id == ActiveTabId) ?? Tabs.FirstOrDefault();
