@@ -149,6 +149,7 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
 
     private void SelectMonitor()
     {
+        using var modal = new WidgetLiveSync.ModalEdit();
         if (selectingMonitor)
             return;
         selectingMonitor = true;

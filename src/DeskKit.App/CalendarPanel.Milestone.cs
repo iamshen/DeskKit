@@ -43,6 +43,7 @@ internal sealed unsafe partial class CalendarPanel
 
     private void EditMilestone()
     {
+        using var modal = new WidgetLiveSync.ModalEdit();
         using var template = new NativeDialogTemplate("倒数日或纪念日", 246, 104, 9);
         const uint child = 0x50000000, tab = 0x10000;
         template.Item(8, 9, 64, 12, 301, 0x82, "名称", child);

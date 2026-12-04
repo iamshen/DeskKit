@@ -20,6 +20,7 @@ internal sealed unsafe partial class NoteWindow
 
     private void ChangeOpacity()
     {
+        using var modal = new WidgetLiveSync.ModalEdit();
         if (changingOpacity)
             return;
 

@@ -59,7 +59,7 @@
 - 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 从临时文件将 PNG 与 DIB 交给真实 `WM_PASTE` 处理链路，再用 `PrintWindow` 检查 WIC 缩放像素和重启恢复；WinSta0 剪贴板内容不参与测试。
 - 便签 DirectWrite 正文保留工厂默认行距，避免用零高度和基线重设行距触发参数异常。分层窗口的子控件像素用父窗 `PrintWindow` 后按子控件裁剪，见 `tests/smoke/note-preview.py`。
 
-- 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，再将副本规范为 DELETE 日志模式。遗留 WAL 必须由 SQLite 自己检查点，不能手工删除活动边车文件。`python -X utf8 -B tests/smoke/widget-sync.py` 复验真实设置、旧库保留、发布冲突与登记导入后本机更改。
+- 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，副本规范为 DELETE 日志模式。运行中导入先保留 SQLite 写事务，再复核本地提交版本并在同一事务导入，SQLite 自行管理活动 WAL。桌面嵌入后，子窗口的禁用状态不足以识别模态编辑，实际编辑作用域须覆盖对话框与保存。用 `python -X utf8 -B tests/smoke/widget-sync-live.py --mounted` 复验草稿、活动 WAL、并发写和同进程刷新。
 
 - 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。用 M2 驻留减量归档内的 `measure-preview-and-guard.ps1` 对 AOT 预览宿主与原生守护采集 `WorkingSet64`。隔离组合在 M2 一度低于 20 MB，映射格注册入站 OLE 后升至 21.95–22.08 MB；完整接管组合待独立桌面复验。
 

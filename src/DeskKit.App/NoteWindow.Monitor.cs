@@ -26,6 +26,7 @@ internal sealed unsafe partial class NoteWindow
 
     private void ChangeMonitor()
     {
+        using var modal = new WidgetLiveSync.ModalEdit();
         if (selectingMonitor)
             return;
         selectingMonitor = true;

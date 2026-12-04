@@ -15,6 +15,7 @@ internal sealed unsafe partial class TodoPanel
 
     private void HandleCommand(int id, int code)
     {
+        using var modal = new WidgetLiveSync.ModalEdit();
         try
         {
             switch (id, code)

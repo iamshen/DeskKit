@@ -69,6 +69,11 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     }
 
     public void RefreshPosition() => placement?.DisplayChanged();
+    public bool HasDraft => !WidgetLiveSync.WindowEnabled(window);
+    public void Reload()
+    {
+        if (window != 0) SelectDate(selected);
+    }
 
     public void Dispose()
     {

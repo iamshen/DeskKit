@@ -12,7 +12,7 @@ public sealed record DesktopNote(string Id, string Title, string Markdown, strin
 
 public sealed class NoteStore(string dataDirectory)
 {
-    private SqliteConnection Open() => WidgetDatabase.Open(dataDirectory, """
+    internal const string Schema = """
         CREATE TABLE IF NOT EXISTS notes (
             id TEXT PRIMARY KEY NOT NULL, title TEXT, content_markdown TEXT NOT NULL, image_paths TEXT,
             pinned_display TEXT, pos_x INTEGER NOT NULL, pos_y INTEGER NOT NULL, width INTEGER NOT NULL,
@@ -21,7 +21,9 @@ public sealed class NoteStore(string dataDirectory)
             is_collapsed INTEGER DEFAULT 0, edge_auto_hide INTEGER DEFAULT 0, is_deleted INTEGER DEFAULT 0,
             created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
         );
-        """);
+        """;
+
+    private SqliteConnection Open() => WidgetDatabase.Open(dataDirectory, Schema);
 
     public string Create(string title, string markdown)
     {

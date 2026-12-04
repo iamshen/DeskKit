@@ -4,7 +4,7 @@ namespace DeskKit.Widgets;
 
 public sealed partial class CalendarStore
 {
-    private const string ReceiptSchema = """
+    internal const string ReceiptSchema = """
         CREATE TABLE IF NOT EXISTS calendar_reminder_receipts (
             event_id TEXT NOT NULL, instance_start INTEGER NOT NULL,
             PRIMARY KEY(event_id,instance_start)

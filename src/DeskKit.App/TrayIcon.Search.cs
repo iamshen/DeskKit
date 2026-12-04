@@ -41,9 +41,11 @@ internal sealed unsafe partial class TrayIcon
 
     private static InvalidOperationException InvalidShortcut() => new("请输入组合键，例如 Ctrl+Alt+K。");
 
-    public void ConfigureSearch(Action<nint> show, string directory)
+    public void ConfigureSearch(Action<nint> show, string directory, bool registerHotkey = true)
     {
         openSearch = show;
+        if (!registerHotkey)
+            return;
         var shortcut = ParseShortcut("Alt+X");
         try { shortcut = ParseShortcut(LayoutStore.Load(directory).SearchHotkey); }
         catch (InvalidOperationException) { } // Older layouts can contain unsupported key names.

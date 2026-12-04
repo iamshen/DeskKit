@@ -49,6 +49,28 @@ internal static class Program
                 };
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
+            if (args is ["--preview-widget-sync-live", var liveDirectory])
+            {
+                string directory = Path.GetFullPath(liveDirectory);
+                ApplyWidgetImport(directory);
+                using var todos = new TodoPanelSession(directory);
+                using var calendar = new CalendarPanel(directory);
+                using var notes = new NoteSession(directory);
+                using var search = new QuickSearchSession(directory, directory, todos, notes, preview: true);
+                using var tray = new TrayIcon(0, restart: null)
+                {
+                    OpenTodos = todos.Show,
+                    OpenCalendar = calendar.Show,
+                    OpenNoteBin = notes.ShowBin,
+                    NewNote = notes.Create
+                };
+                using var live = new WidgetLiveSync(directory, tray, notes, todos, calendar, search);
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, tray, configureSync: live.Configure);
+                tray.ConfigureSearch(search.Show, directory, registerHotkey: false);
+                notes.Restore(tray.Handle);
+                live.Start();
+                return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+            }
             if (args is ["--preview-todo-reminders", var todoReminderDirectory])
             {
                 string directory = Path.GetFullPath(todoReminderDirectory);
@@ -222,7 +244,7 @@ internal sealed class MountedDesktop : IDisposable
     private readonly CalendarPanel calendar;
     private readonly NoteSession notes;
     private readonly QuickSearchSession search;
-    private readonly WidgetSyncMonitor widgetMonitor;
+    private readonly WidgetLiveSync widgetSync;
 
     public MountedDesktop(nint hwnd, Action restart, StoragePaths paths, DesktopMenuMailbox menu, bool measure = false)
     {
@@ -232,11 +254,11 @@ internal sealed class MountedDesktop : IDisposable
         todos = new TodoPanelSession(dataDirectory, desktopHosted: true);
         calendar = new CalendarPanel(dataDirectory, desktopHosted: true);
         notes = new NoteSession(dataDirectory, desktopHosted: true);
-        widgetMonitor = new WidgetSyncMonitor(dataDirectory);
         search = new QuickSearchSession(dataDirectory, cacheDirectory, todos, notes);
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
+            widgetSync = new WidgetLiveSync(dataDirectory, tray, notes, todos, calendar, search);
             try
             {
                 tray.Organize = fences.Organize;
@@ -245,7 +267,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
-                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure,
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetSync.Configure,
                     search, applyTodoDisplay: todos.ApplyDisplay, applyRules: fences.ApplyRules,
                     applyAppearance: fences.ApplyAppearance, layoutRestored: tray.RestartDesktop, portableMode: paths.IsPortable,
                     applyDesktopDoubleClick: measure ? null : ApplyDesktopDoubleClick);
@@ -277,11 +299,11 @@ internal sealed class MountedDesktop : IDisposable
                 fences.WindowsChanged += UpdateIconOwnership;
                 UpdateIconOwnership();
                 notes.Restore(tray.Handle);
-                Program.ConfigureWidgetMonitor(widgetMonitor, dataDirectory);
+                widgetSync.Start();
             }
             catch
             {
-                try { notes.Dispose(); }
+                try { widgetSync.Dispose(); notes.Dispose(); }
                 finally
                 {
                     try { tray.Dispose(); }
@@ -302,7 +324,7 @@ internal sealed class MountedDesktop : IDisposable
 
     public void Dispose()
     {
-        widgetMonitor.Dispose();
+        widgetSync.Dispose();
         try
         {
             fences.Dispose();

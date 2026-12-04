@@ -147,20 +147,55 @@ internal sealed class WidgetSnapshot : IDisposable
         Files = descriptor.Files;
     }
 
-    public void Install(string directory, Guid version)
+    public void Install(string directory, Guid version, WidgetSnapshot previous, SqliteConnection connection,
+        SqliteTransaction transaction)
     {
-        string database = WidgetDatabase.PathAt(directory);
-        if (File.Exists(database) && File.Exists(database + "-wal"))
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "ATTACH DATABASE $path AS incoming";
+        command.Parameters.AddWithValue("$path", DatabasePath);
+        command.ExecuteNonQuery();
+        command.Parameters.Clear();
+
+        command.CommandText = NoteStore.Schema + TodoStore.Schema + CalendarStore.Schema +
+            TodoStore.ReminderSchema + CalendarStore.ReceiptSchema;
+        command.ExecuteNonQuery();
+
+        var localTables = WidgetTables(command, "main");
+        var incomingTables = WidgetTables(command, "incoming");
+        if (incomingTables.Any(pair => !localTables.ContainsKey(pair.Key)) || localTables.Any(pair =>
+            !IsProductTable(pair.Key) && incomingTables.GetValueOrDefault(pair.Key) != pair.Value))
+            throw new InvalidDataException("轻办公数据库的扩展表不同，已保留两端数据。");
+        foreach (string table in localTables.Keys)
         {
-            using var connection = Connect(database, SqliteOpenMode.ReadWrite);
-            using var checkpoint = connection.CreateCommand();
-            checkpoint.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
-            using var outcome = checkpoint.ExecuteReader();
-            if (outcome.Read() && outcome.GetInt32(0) != 0)
-                throw new IOException("本机数据库有其他连接正在访问。请关闭后重新启动。");
+            string name = QuoteIdentifier(table);
+            command.CommandText = $"DELETE FROM main.{name}";
+            command.ExecuteNonQuery();
+            if (!incomingTables.ContainsKey(table))
+                continue;
+            command.CommandText = "SELECT name FROM pragma_table_info($table, 'incoming') ORDER BY cid";
+            command.Parameters.AddWithValue("$table", table);
+            List<string> columns = ["rowid"];
+            using (var rows = command.ExecuteReader())
+                while (rows.Read()) columns.Add(QuoteIdentifier(rows.GetString(0)));
+            command.Parameters.Clear();
+            string fields = string.Join(',', columns);
+            command.CommandText = $"INSERT INTO main.{name} ({fields}) SELECT {fields} FROM incoming.{name}";
+            command.ExecuteNonQuery();
         }
-        if (new[] { "-wal", "-shm", "-journal" }.Any(suffix => File.Exists(database + suffix)))
-            throw new IOException("本机数据库仍有活动日志。关闭其他 DeskKit 进程后重新启动。");
+
+        InstallPictures(directory);
+        if (previous.Content is not null)
+        {
+            string recovery = Directory.CreateDirectory(Path.Combine(directory, "widget-sync-recovery")).FullName;
+            string backup = Path.Combine(recovery, $"{version:N}.db");
+            if (!File.Exists(backup))
+                File.Move(previous.DatabasePath, backup);
+        }
+    }
+
+    public void InstallPictures(string directory)
+    {
         foreach (var picture in Files.Skip(1))
         {
             string destination = Path.Combine(directory, picture.Name);
@@ -176,14 +211,28 @@ internal sealed class WidgetSnapshot : IDisposable
                 File.Move(EntryPath(picture.Name), destination);
             }
         }
-        if (File.Exists(database))
-        {
-            string recovery = Directory.CreateDirectory(Path.Combine(directory, "widget-sync-recovery")).FullName;
-            File.Replace(DatabasePath, database, Path.Combine(recovery, $"{version:N}-{Guid.NewGuid():N}.db"));
-        }
-        else
-            File.Move(DatabasePath, database);
     }
+
+    private static bool IsProductTable(string name) => name is "notes" or "todos" or "todo_lists" or
+        "todo_dialog_reminders" or "todo_repeat_links" or "todo_monthly_anchors" or
+        "calendar_events" or "todo_reminder_receipts" or "calendar_reminder_receipts";
+
+    private static Dictionary<string, string> WidgetTables(SqliteCommand command, string schema)
+    {
+        command.CommandText = $"SELECT name, type, sql FROM {schema}.sqlite_schema WHERE name NOT GLOB 'sqlite_*'";
+        using var rows = command.ExecuteReader();
+        Dictionary<string, string> tables = new(StringComparer.Ordinal);
+        while (rows.Read())
+        {
+            string table = rows.GetString(0);
+            if (rows.GetString(1) != "table" || !rows.GetString(2).StartsWith("CREATE TABLE ", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("轻办公数据库含有未知的结构，已保留两端数据。");
+            tables.Add(table, rows.GetString(2));
+        }
+        return tables;
+    }
+
+    private static string QuoteIdentifier(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
 
     private bool ReadContents(out string[] images, out string content)
     {
@@ -269,11 +318,11 @@ internal sealed class WidgetSnapshot : IDisposable
         digest.AppendData(bytes);
     }
 
-    private static SqliteConnection Connect(string path, SqliteOpenMode mode)
+    internal static SqliteConnection Connect(string path, SqliteOpenMode mode, int timeout = 3)
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = path, Mode = mode, Pooling = false, DefaultTimeout = 3
+            DataSource = path, Mode = mode, Pooling = false, DefaultTimeout = timeout
         }.ToString());
         try { connection.Open(); return connection; }
         catch { connection.Dispose(); throw; }

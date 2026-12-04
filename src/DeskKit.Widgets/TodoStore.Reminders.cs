@@ -6,7 +6,7 @@ public sealed record DueTodoReminder(string Id, string Content, long DueAt, bool
 
 public sealed partial class TodoStore
 {
-    private const string ReminderSchema = """
+    internal const string ReminderSchema = """
         CREATE TABLE IF NOT EXISTS todo_reminder_receipts (
             task_id TEXT NOT NULL, due_at INTEGER NOT NULL,
             PRIMARY KEY(task_id,due_at)

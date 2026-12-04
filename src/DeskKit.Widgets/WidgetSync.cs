@@ -1,30 +1,29 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Microsoft.Data.Sqlite;
 
 namespace DeskKit.Widgets;
 
-public enum WidgetSyncResult { Empty, Published, Current, RestartToImport, Conflict }
+public enum WidgetSyncResult { Empty, Published, Current, PendingImport, Conflict }
 
 public sealed class WidgetSync(string dataDirectory)
 {
     internal const string SharedFolder = "DeskKit-Widgets";
-    private static readonly object Gate = new();
     private string CheckpointPath => Path.Combine(dataDirectory, ".widget-sync-checkpoint.json");
     private string PendingPath => Path.Combine(dataDirectory, ".widget-sync-pending.json");
     public bool HasPending => File.Exists(PendingPath);
 
     public WidgetSyncResult Synchronize(string folder)
     {
-        lock (Gate) return Plan(folder, observeOnly: false, default);
+        using var lease = Lock();
+        return Plan(folder, observeOnly: false, default);
     }
 
     internal WidgetSyncResult Observe(string folder, CancellationToken cancellation)
     {
-        lock (Gate)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            return Plan(folder, observeOnly: true, cancellation);
-        }
+        using var lease = Lock();
+        cancellation.ThrowIfCancellationRequested();
+        return Plan(folder, observeOnly: true, cancellation);
     }
 
     private WidgetSyncResult Plan(string folder, bool observeOnly, CancellationToken cancellation)
@@ -68,7 +67,7 @@ public sealed class WidgetSync(string dataDirectory)
             if (local.Content is null || (checkpoint is { } baseline && baseline.Content == local.Content && IsNewer(newest, baseline.Version, known)))
             {
                 Save(PendingPath, new(shared, newest.Id, local.Content), WidgetSyncJson.Default.SyncPending);
-                return WidgetSyncResult.RestartToImport;
+                return WidgetSyncResult.PendingImport;
             }
             if (checkpoint?.Version == newest.Id)
             {
@@ -83,15 +82,16 @@ public sealed class WidgetSync(string dataDirectory)
         return WidgetSyncResult.Conflict;
     }
 
-    public void ApplyPending(string? selectedFolder)
+    public bool ApplyPending(string? selectedFolder)
     {
+        using var lease = Lock();
         var pending = Read(PendingPath, WidgetSyncJson.Default.SyncPending);
         if (pending is null)
-            return;
+            return false;
         if (selectedFolder is null || !SameFolder(pending.Folder, VerifyFolder(selectedFolder)))
         {
             File.Delete(PendingPath);
-            return;
+            return false;
         }
 
         var known = ReadVersions(pending.Folder);
@@ -104,19 +104,49 @@ public sealed class WidgetSync(string dataDirectory)
 
         using var imported = new WidgetSnapshot(dataDirectory);
         imported.Extract(PackagePath(pending.Folder, pending.Version), pending.Version);
+        string database = WidgetDatabase.PathAt(dataDirectory);
+        if (!File.Exists(database))
+        {
+            if (pending.ExpectedContent is not null)
+                throw RejectLocalChange();
+            imported.InstallPictures(dataDirectory);
+            // A concurrent creator makes this move fail without overwriting its database.
+            File.Move(imported.DatabasePath, database);
+        }
+        else
+            ApplyToExistingDatabase(imported, pending, database);
+        SaveCheckpoint(pending.Folder, pending.Version, imported.Content!);
+        File.Delete(PendingPath);
+        return true;
+    }
+
+    private void ApplyToExistingDatabase(WidgetSnapshot imported, SyncPending pending, string database)
+    {
+        using var destination = WidgetSnapshot.Connect(database, SqliteOpenMode.ReadWrite, timeout: 1);
+        using var transaction = destination.BeginTransaction(deferred: false);
+        // The reserved writer lock covers the baseline comparison and the commit.
+        // A separate read connection can still back up the last committed pages.
         using var local = new WidgetSnapshot(dataDirectory);
         local.Capture(dataDirectory);
         if (local.Content != imported.Content)
         {
             if (local.Content != pending.ExpectedContent)
-            {
-                File.Delete(PendingPath);
-                throw new InvalidOperationException("本机数据在登记导入后发生变化，两端版本均已保留。");
-            }
-            imported.Install(dataDirectory, pending.Version);
+                throw RejectLocalChange();
+            imported.Install(dataDirectory, pending.Version, local, destination, transaction);
         }
-        SaveCheckpoint(pending.Folder, pending.Version, imported.Content!);
+        transaction.Commit();
+    }
+
+    private InvalidOperationException RejectLocalChange()
+    {
         File.Delete(PendingPath);
+        return new InvalidOperationException("本机数据在登记导入后发生变化，两端版本均已保留。");
+    }
+
+    private FileStream Lock()
+    {
+        Directory.CreateDirectory(dataDirectory);
+        return new FileStream(Path.Combine(dataDirectory, ".widget-sync.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }
 
     public static string NormalizeDirectory(string input)

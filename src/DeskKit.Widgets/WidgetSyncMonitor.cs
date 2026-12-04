@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace DeskKit.Widgets;
 
-public sealed class WidgetSyncMonitor(string dataDirectory) : IDisposable
+public sealed class WidgetSyncMonitor(string dataDirectory, Action? pendingImport = null) : IDisposable
 {
     private FolderWatch? watch;
 
@@ -12,7 +12,7 @@ public sealed class WidgetSyncMonitor(string dataDirectory) : IDisposable
         if (string.Equals(folder, watch?.Folder, StringComparison.OrdinalIgnoreCase))
             return;
         watch?.Dispose();
-        watch = folder is not null && Path.IsPathFullyQualified(folder) ? new(new WidgetSync(dataDirectory), folder) : null;
+        watch = folder is not null && Path.IsPathFullyQualified(folder) ? new(new WidgetSync(dataDirectory), folder, pendingImport) : null;
     }
 
     public void Dispose()
@@ -24,6 +24,7 @@ public sealed class WidgetSyncMonitor(string dataDirectory) : IDisposable
     private sealed class FolderWatch : IDisposable
     {
         private readonly WidgetSync sync;
+        private readonly Action? pendingImport;
         private readonly System.Threading.Timer timer;
         private readonly CancellationTokenSource lifetime = new();
         private readonly CancellationToken stopping;
@@ -34,9 +35,10 @@ public sealed class WidgetSyncMonitor(string dataDirectory) : IDisposable
 
         public string Folder { get; }
 
-        public FolderWatch(WidgetSync sync, string folder)
+        public FolderWatch(WidgetSync sync, string folder, Action? pendingImport)
         {
             this.sync = sync;
+            this.pendingImport = pendingImport;
             Folder = folder;
             stopping = lifetime.Token;
             timer = new(_ => Refresh());
@@ -125,7 +127,9 @@ public sealed class WidgetSyncMonitor(string dataDirectory) : IDisposable
             }
             try
             {
-                if (Bind()) sync.Observe(Folder, stopping);
+                if (Bind() && sync.Observe(Folder, stopping) == WidgetSyncResult.PendingImport &&
+                    !stopping.IsCancellationRequested)
+                    pendingImport?.Invoke();
                 retries = 0;
             }
             catch (OperationCanceledException) when (stopping.IsCancellationRequested) { }

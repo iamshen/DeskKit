@@ -12,6 +12,9 @@ internal sealed class TodoPanelSession(string dataDirectory, bool desktopHosted 
 {
     private TodoPanel? panel;
 
+    public bool HasDraft => panel?.HasDraft == true;
+    public void Reload() => panel?.ReloadFromStore();
+
     public void Show(nint owner) => ShowItem(owner, null);
 
     public void ShowItem(nint owner, string? selectedId)
@@ -55,7 +58,9 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private IReadOnlyList<TodoItem> items = [];
     private string[] names = [];
     private TodoDisplay display;
-    private bool completedExpanded, showCompletedGroup;
+    private bool completedExpanded, showCompletedGroup, composing;
+
+    public bool HasDraft => composing || !WidgetLiveSync.WindowEnabled(window) || GetWindowTextLengthW(input) > 0;
 
     public TodoPanel(string directory, bool desktopHosted, TodoStore store, TodoDisplay display, Action closed)
     {
@@ -110,6 +115,17 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     }
 
     public void RefreshPosition() => placement?.DisplayChanged();
+
+    public void ReloadFromStore()
+    {
+        int selected = SelectedTask();
+        string? selectedId = (uint)selected < (uint)items.Count ? items[selected].Id : null;
+        var (view, name) = Selection();
+        LoadFilters(name);
+        if (view is TodoView.Today or TodoView.Completed)
+            SendMessageW(filter, CbSetCurSel, view == TodoView.Today ? 1u : 2u, 0);
+        Reload(selectedId);
+    }
 
     public void ApplyDisplay(TodoDisplay value)
     {
@@ -426,6 +442,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private static nint ControlProc(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint reference)
     {
         var panel = (TodoPanel)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (hwnd == panel.input && message is 0x010D or 0x010E)
+            panel.composing = message == 0x010D;
         if (message == 0x104 && panel.placement?.Handle(message, wParam, lParam) == true)
             return 0;
         bool isList = hwnd == panel.list;

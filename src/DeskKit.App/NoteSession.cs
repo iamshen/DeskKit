@@ -8,6 +8,22 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
 {
     private readonly NoteStore store = new(directory);
     private readonly Dictionary<string, NoteWindow> windows = [];
+    private readonly HashSet<string> seen = [];
+
+    public bool HasDraft => windows.Values.Any(window => window.HasDraft);
+
+    public void Reload(nint owner)
+    {
+        var incoming = store.List().ToDictionary(note => note.Id);
+        var previouslyOpen = windows.Keys.ToHashSet();
+        foreach (var (id, window) in windows.ToArray())
+            if (!incoming.TryGetValue(id, out var note) || !window.Matches(note))
+                window.Dispose();
+        foreach (var (id, note) in incoming)
+            if (!windows.ContainsKey(id) && (!seen.Contains(id) || previouslyOpen.Contains(id)))
+                NoteWindow.Try(owner, () => Show(note, false));
+        seen.IntersectWith(incoming.Keys);
+    }
 
     public void Restore(nint owner)
     {
@@ -28,6 +44,7 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
 
     public void ShowBin(nint owner) => NoteWindow.Try(owner, () =>
     {
+        using var modal = new WidgetLiveSync.ModalEdit();
         var deleted = store.List(deleted: true);
         int selected = NoteRecycleBin.Select(owner, deleted);
         if (selected >= 0 && selected < deleted.Count && store.SetDeleted(deleted[selected].Id, false))
@@ -54,6 +71,7 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
         var bounds = WidgetMonitor.Place(monitor, new LayoutRect(x, y, note.Bounds.Width, note.Bounds.Height));
         var window = new NoteWindow(note, bounds, directory, store, previewImage, desktopHosted, () => windows.Remove(note.Id));
         windows.Add(note.Id, window);
+        seen.Add(note.Id);
         if (note.Bounds.Display is null && activate)
             window.SaveBounds();
         window.Show(activate);

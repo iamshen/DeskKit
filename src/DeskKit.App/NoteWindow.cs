@@ -34,6 +34,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private NoteColors colors;
     private bool darkPalette;
     private bool dirty, hasClass, enlarged;
+    private bool composing;
     private bool disposed;
     private int imageIndex;
     private NotePicture? picture;
@@ -154,12 +155,19 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 
     public void SaveBounds() => Try(window, SaveCurrentMonitorBounds);
 
+    public bool HasDraft => dirty || composing || !WidgetLiveSync.WindowEnabled(window);
+
+    public bool Matches(DesktopNote incoming) => (incoming with { Images = note.Images }) == note &&
+        incoming.Images.SequenceEqual(images);
+
     private void Flush()
     {
         if (!dirty)
             return;
         KillTimer(window, SaveTimer);
-        store.Edit(note.Id, note.Title, ReadBody());
+        string body = ReadBody();
+        store.Edit(note.Id, note.Title, body);
+        note = note with { Markdown = body };
         dirty = false;
     }
 
@@ -545,6 +553,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private static nint ControlProc(nint hwnd, uint message, nuint wp, nint lp, nuint id, nuint reference)
     {
         var note = (NoteWindow)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (hwnd == note.editor && message is 0x010D or 0x010E)
+            note.composing = message == 0x010D; // WM_IME_STARTCOMPOSITION / WM_IME_ENDCOMPOSITION.
         if (note.embedded && ((message == 0x104 && wp == 32) ||
             (message == 0x7B && (lp == -1 || hwnd == note.colorPreset))))
         {

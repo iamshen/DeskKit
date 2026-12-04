@@ -21,7 +21,7 @@ public sealed partial class TodoStore(string dataDirectory)
 {
     public const string DefaultList = "default";
 
-    private SqliteConnection Open(string additionalSchema = "") => WidgetDatabase.Open(dataDirectory, """
+    internal const string Schema = """
                 CREATE TABLE IF NOT EXISTS todos (
                     id TEXT PRIMARY KEY NOT NULL, list_name TEXT DEFAULT 'default', content TEXT NOT NULL,
                     is_completed INTEGER DEFAULT 0, priority INTEGER DEFAULT 1, due_date INTEGER,
@@ -33,7 +33,9 @@ public sealed partial class TodoStore(string dataDirectory)
                     task_id TEXT PRIMARY KEY NOT NULL, successor_id TEXT NOT NULL UNIQUE
                 );
                 CREATE TABLE IF NOT EXISTS todo_monthly_anchors (task_id TEXT PRIMARY KEY NOT NULL, month_day INTEGER NOT NULL);
-                """ + additionalSchema);
+                """;
+
+    private SqliteConnection Open(string additionalSchema = "") => WidgetDatabase.Open(dataDirectory, Schema + additionalSchema);
 
     public string Add(string list, string content)
     {

@@ -156,11 +156,14 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             return;
         }
         SaveFolder(folder);
-        string status = new WidgetSync(directory).Synchronize(folder) switch
+        var result = new WidgetSync(directory).Synchronize(folder);
+        if (result == WidgetSyncResult.PendingImport && tray?.HasLiveWidgetSync == true)
+            tray?.WakeWidgetSync();
+        string status = result switch
         {
             WidgetSyncResult.Published => "已发布本机快照。",
             WidgetSyncResult.Current => "本机和同步目录已一致。",
-            WidgetSyncResult.RestartToImport => "已找到新快照。下次启动桌匣时导入。",
+            WidgetSyncResult.PendingImport => PendingImportStatus,
             WidgetSyncResult.Conflict => "有冲突。两端数据和快照均已保留。",
             _ => "暂无可同步的轻办公数据。"
         };
@@ -168,6 +171,9 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     }
 
     private bool HasPendingImport() => new WidgetSync(directory).HasPending;
+    private string PendingImportStatus => tray?.HasLiveWidgetSync == true
+        ? "已找到新快照。编辑结束并关闭设置后自动导入。"
+        : "已找到新快照。下次启动桌匣时导入。";
 
     private static string? ReadFolder(nint hwnd, bool verify)
     {
@@ -199,7 +205,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             center.InitializeNoteDefaults(hwnd);
             SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), center.syncFolder ?? "");
             if (center.HasPendingImport())
-                SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), "已找到新快照。下次启动桌匣时导入。");
+                SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), center.PendingImportStatus);
             if (GetDlgItem(hwnd, 109) != 0) CheckDlgButton(hwnd, 109, center.preferEverything ? 1u : 0u);
             center.InitializeNavigation(hwnd);
             return 1;

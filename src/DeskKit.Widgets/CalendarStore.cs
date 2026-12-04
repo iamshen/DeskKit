@@ -5,7 +5,7 @@ public sealed record CalendarEvent(string Id, string Title, long StartAt, long E
 
 public sealed partial class CalendarStore(string dataDirectory)
 {
-    private const string Schema = """
+    internal const string Schema = """
         CREATE TABLE IF NOT EXISTS calendar_events (
             id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, start_at INTEGER NOT NULL,
             end_at INTEGER NOT NULL, remind_before_minutes INTEGER DEFAULT 15,

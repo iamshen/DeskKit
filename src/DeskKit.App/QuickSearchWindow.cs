@@ -45,6 +45,7 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
     }
 
     public void Close() => window?.Dispose();
+    public void ReloadWidgets() => window?.ReloadWidgets();
     public void Dispose() => Close();
 
     private void Open(nint owner, SearchResult result)
@@ -68,6 +69,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private readonly string dataDirectory;
     private readonly string cacheDirectory;
     private readonly bool preferEverything;
+    private readonly bool preview;
     private readonly string? everythingInstance;
     private readonly Action<nint, SearchResult> open;
     private readonly Action closed;
@@ -91,6 +93,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         this.owner = owner;
         this.dataDirectory = dataDirectory;
         this.cacheDirectory = cacheDirectory;
+        this.preview = preview;
         preferEverything = FileSearchRoots.PreferEverything(dataDirectory, preview);
         this.everythingInstance = everythingInstance;
         this.open = open;
@@ -115,16 +118,25 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                 throw new Win32Exception();
             SendMessageW(input, 0x00C5, QueryLimit, 0); // EM_SETLIMITTEXT
             Place();
-            if (SetTimer(hwnd, 1, 25, 0) == 0)
-                throw new Win32Exception();
-            CancellationToken token = stopping.Token;
-            building = Task.Run(() => BuildPanelIndex(dataDirectory, cacheDirectory, preview, token), token);
+            ReloadWidgets();
         }
         catch
         {
             Dispose();
             throw;
         }
+    }
+
+    public void ReloadWidgets()
+    {
+        if (SetTimer(hwnd, 1, 25, 0) == 0)
+            throw new Win32Exception();
+        ReleaseWhenReady(building);
+        search?.Dispose();
+        search = null;
+        widgetSearchFailed = false;
+        CancellationToken token = stopping.Token;
+        building = Task.Run(() => BuildPanelIndex(dataDirectory, cacheDirectory, preview, token), token);
     }
 
     public void Show()

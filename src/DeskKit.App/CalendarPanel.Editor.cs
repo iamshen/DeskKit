@@ -14,6 +14,7 @@ internal sealed unsafe partial class CalendarPanel
 
     private void NewEvent()
     {
+        using var modal = new WidgetLiveSync.ModalEdit();
         try
         {
             fixed (byte* template = BuildTemplate(editor: true))

@@ -8,6 +8,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
 {
     private const string Name = "DeskKit.Tray";
     private const uint Callback = 0x8001;
+    private const uint WidgetSyncWake = 0x8065;
+    private const nuint WidgetSyncRetryTimer = 0xCE02;
     private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5, OrganizeCommand = 6;
     private const uint SettingsCommand = 12, UndoOrganizationCommand = 60;
     public Action<nint>? OpenSettings { private get; set; }
@@ -34,6 +36,11 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public nint Handle => window;
     public bool HasDesktopHost => host != 0;
     private DesktopClickInput? desktopClicks;
+    public Action<bool>? ApplyWidgetSync { private get; set; }
+    public bool HasLiveWidgetSync => ApplyWidgetSync is not null;
+    public void WakeWidgetSync() => PostMessageW(window, WidgetSyncWake, 0, 0);
+    public void RetryWidgetSync() => SetTimer(window, WidgetSyncRetryTimer, 750, 0);
+    public void ReportWidgetSync(string message) => NotifyReminder("轻办公同步", message);
 
     public void SetDesktopDoubleClick(Action? toggle)
     {
@@ -105,6 +112,12 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             if (message == 0x113 && wParam == WidgetReminderTimer)
             {
                 self.CheckWidgetReminders();
+                return 0;
+            }
+            if (message == WidgetSyncWake || message == 0x113 && wParam == WidgetSyncRetryTimer)
+            {
+                KillTimer(hwnd, WidgetSyncRetryTimer);
+                self.ApplyWidgetSync?.Invoke(message == WidgetSyncWake);
                 return 0;
             }
             if (message == 0x0312 && self.DispatchHotkey(wParam))
@@ -306,6 +319,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     [DllImport("user32")] private static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32")] private static extern uint TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint owner, nint rect);
     [DllImport("user32", ExactSpelling = true)] private static extern bool PostMessageW(nint hwnd, uint msg, nuint wp, nint lp);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool KillTimer(nint hwnd, nuint id);
     [DllImport("user32")] private static extern bool DestroyMenu(nint menu);
     [DllImport("user32")] private static extern void PostQuitMessage(int exitCode);
 }
