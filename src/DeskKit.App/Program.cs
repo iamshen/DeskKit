@@ -230,6 +230,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
                 tray.NewNote = notes.Create;
+                tray.DisplayChanged = notes.RefreshPinnedMonitors;
                 tray.OpenNoteBin = notes.ShowBin;
                 tray.AttachDesktopMenu(menu);
                 if (fences.HasWindows)

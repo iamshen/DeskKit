@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS notes (
     title TEXT,
     content_markdown TEXT NOT NULL,
     image_paths TEXT,           -- JSON Array: 存储图片在数据目录下的相对路径
-    pinned_display TEXT,        -- 绑定的显示器 DeviceID
+    pinned_display TEXT,        -- 最近的 GDI 显示器名；monitor: 前缀表示手动固定的设备身份
     pos_x INTEGER NOT NULL,
     pos_y INTEGER NOT NULL,
     width INTEGER NOT NULL,

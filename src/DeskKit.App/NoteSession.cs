@@ -1,4 +1,3 @@
-using System.Drawing;
 using DeskKit.Core.Layouts;
 using DeskKit.Host.Rendering;
 using DeskKit.Widgets;
@@ -45,32 +44,31 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
 
     private void Show(DesktopNote note, bool activate)
     {
-        FenceMonitor[] monitors = FenceMonitors.Read();
-        if (monitors.Length == 0)
-            throw new InvalidOperationException("找不到可显示便签的显示器。");
-        FenceMonitor monitor = monitors.FirstOrDefault(current =>
-            string.Equals(current.Display.DeviceId, note.Bounds.Display, StringComparison.OrdinalIgnoreCase));
-        if (monitor.Display is null)
-            monitor = monitors.FirstOrDefault(current => current.Display.IsPrimary, monitors[0]);
-        var work = monitor.Display.WorkArea;
-        double width = Math.Min(Math.Max(note.Bounds.Width, 1), work.Width);
-        double height = Math.Min(Math.Max(note.Bounds.Height, 1), work.Height);
+        var monitor = WidgetMonitor.Resolve(FenceMonitors.Read(), note.Bounds.Display);
         double x = note.Bounds.X, y = note.Bounds.Y;
         if (note.Bounds.Display is null && windows.Count != 0)
         {
             x += (windows.Count % 8) * 28;
             y += (windows.Count % 8) * 28;
         }
-        var logical = new LayoutRect(Math.Clamp(x, work.X, work.X + work.Width - width),
-            Math.Clamp(y, work.Y, work.Y + work.Height - height), width, height);
-        (int left, int top) = monitor.ToScreen(logical);
-        var bounds = new Rectangle(left, top, (int)Math.Round(width * monitor.Display.DpiScale),
-            (int)Math.Round(height * monitor.Display.DpiScale));
+        var bounds = WidgetMonitor.Place(monitor, new LayoutRect(x, y, note.Bounds.Width, note.Bounds.Height));
         var window = new NoteWindow(note, bounds, directory, store, previewImage, desktopHosted, () => windows.Remove(note.Id));
         windows.Add(note.Id, window);
         if (note.Bounds.Display is null && activate)
             window.SaveBounds();
         window.Show(activate);
+    }
+
+    public void RefreshPinnedMonitors()
+    {
+        if (!windows.Values.Any(note => note.HasPinnedMonitor))
+            return;
+        NoteWindow.Try(0, () =>
+        {
+            var monitors = FenceMonitors.Read();
+            foreach (var note in windows.Values)
+                note.RestorePinnedMonitor(monitors);
+        });
     }
 
     public void Dispose()

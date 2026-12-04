@@ -27,6 +27,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public Action<nint>? OpenCalendar { private get; set; }
     public Action<nint>? OpenTodos { private get; set; }
     public Action<nint>? OpenNoteBin { private get; set; }
+    public Action? DisplayChanged { private get; set; }
     public Action<nint>? NewNote { private get; set; }
     public nint Handle => window;
     private DesktopClickInput? desktopClicks;
@@ -111,6 +112,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 self.RunDesktopMenuActions();
                 return 0;
             }
+            if (message == 0x007E || message == 0x0219 && wParam == 7 || message == 0x001A && wParam == 47)
+                self.DisplayChanged?.Invoke(); // WM_DISPLAYCHANGE, DBT_DEVNODES_CHANGED or SPI_SETWORKAREA.
             if (message == 0x00FF) // WM_INPUT; DefWindowProc releases the input packet.
                 self.desktopClicks?.Input(lParam);
             if (message == self.taskbarCreated)

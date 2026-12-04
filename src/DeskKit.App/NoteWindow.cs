@@ -79,6 +79,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 
             AddRollupMenu();
             AddLayerMenu();
+            AddMonitorMenu();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
             editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
             // The accessibility proxy labels standard controls from the preceding static sibling.
@@ -147,16 +148,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private static bool IsOperationError(Exception error) => error is SqliteException or InvalidDataException or IOException or
         UnauthorizedAccessException or Win32Exception or COMException or InvalidOperationException or ArgumentException;
 
-    public void SaveBounds() => Try(window, () =>
-    {
-        if (!GetWindowRect(window, out var bounds))
-            throw new Win32Exception();
-        var rectangle = Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
-        var monitor = FenceMonitors.FindForBounds(FenceMonitors.Read(), rectangle);
-        var logical = monitor.ToLogical(rectangle);
-        store.Move(note.Id, new(monitor.Display.DeviceId, (int)Math.Round(logical.X), (int)Math.Round(logical.Y),
-            (int)Math.Round(logical.Width), (int)Math.Round(logical.Height)));
-    });
+    public void SaveBounds() => Try(window, SaveCurrentMonitorBounds);
 
     private void Flush()
     {
@@ -415,6 +407,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x112 when (wp & 0xfff0) is CollapseCommand or EdgeAutoHideCommand:
                 Try(hwnd, () => note.ChangeRollup((uint)wp & 0xfff0));
                 return 0;
+            case 0x112 when (wp & 0xfff0) == MonitorCommand:
+                note.ChangeMonitor();
+                return 0;
             case 0x112 when (wp & 0xfff0) == LayerCommand:
                 Try(hwnd, note.ChangeLayer);
                 return 0;
@@ -441,6 +436,11 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 5: // WM_SIZE
                 note.Layout();
                 break;
+            case 0x007E when !note.desktopHosted && note.HasPinnedMonitor: // WM_DISPLAYCHANGE in preview.
+                Try(hwnd, () => note.RestorePinnedMonitor(FenceMonitors.Read()));
+                break;
+            case 0x02E0 when note.placingMonitor: // The selected display already supplies the final geometry.
+                return 0;
             case 0x02E0: // WM_DPICHANGED
                 Rect proposed = *(Rect*)lp;
                 SetWindowPos(hwnd, 0, proposed.Left, proposed.Top, proposed.Right - proposed.Left, proposed.Bottom - proposed.Top, 0x14);
