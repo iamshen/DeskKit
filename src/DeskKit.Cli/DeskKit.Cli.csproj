@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="../DeskKit.Core/DeskKit.Core.csproj" />
     <ProjectReference Include="../DeskKit.Shell/DeskKit.Shell.csproj" />
+    <ProjectReference Include="..\DeskKit.Widgets\DeskKit.Widgets.csproj" />
   </ItemGroup>
 </Project>

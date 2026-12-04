@@ -3,6 +3,9 @@ using System.Text.Json;
 using DeskKit.Cli;
 using DeskKit.Core;
 
+if (args is ["--todo", ..])
+    return TodoCommand.Run(args);
+
 if (args is ["--list-desktop"] or ["--watch-desktop"] or ["--list-directory", _] or ["--watch-directory", _, ..])
 {
     return await DirectoryCommand.RunAsync(args);
@@ -19,6 +22,7 @@ if (args is not ["--ping-host"])
 {
     Console.Error.WriteLine("用法：deskkit-cli --ping-host | --list-desktop | --watch-desktop | --list-directory <path> | --watch-directory <path> [<path> ...]");
     Console.Error.WriteLine(LayoutCommands.Usage);
+    Console.Error.WriteLine(TodoCommand.Usage);
     Console.Error.WriteLine("deskkit-cli --preview-classification <目录> [--rules <规则文件>]");
     return 1;
 }
