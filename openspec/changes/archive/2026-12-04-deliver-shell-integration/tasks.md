@@ -1,0 +1,22 @@
+## 1. 本环境的集成验收
+
+- [x] 3.1 [JSON 自动分类](../2026-12-04-classify-desktop-items/tasks.md)与[一键整理](../2026-12-04-organize-desktop-fences/tasks.md)，源文件完整。
+- [x] 3.2 [格子文件原生右键](../2026-12-04-forward-file-context-menu/tasks.md)及第三方扩展。
+- [x] 3.3 [标准 OLE 文件拖出](../2026-12-04-drag-shell-files/tasks.md)、跨进程接收和取消。
+- [x] 3.4 [桌面级联注册](../2026-12-04-register-desktop-menu/tasks.md)与宿主动作，包括[新建便签](../2026-12-04-add-desktop-note-verb/tasks.md)。
+- [x] 3.5 正式 AOT、构建和严格规格校验。
+
+## 2. 实测
+
+Windows 11 x64 22631，.NET SDK 11.0.100。App 与桌面菜单冒烟发布来源 `4031ea2`，CLI 与 OLE 冒烟用共同产品基线 `85135c0`。`dotnet build` 0 警告和 0 错误，`dotnet test --no-build` 通过 41 项。各 `dotnet publish -c Release -r win-x64` 退出 0。
+
+- `tests/smoke/classification.ps1` 从原生 CLI 识别 3 个临时项、规则命中 `report`、排除 1 条、目录归入 `fence-folders`，源文件完整。`python tests/smoke/fence-organization.py <已发布的 DeskKit.exe>` 对自动归类的开/关各复验一次，均产生 6 个真实窗口，排除、目录刷新、重复稳定与原文件哈希通过。
+- `tests/smoke/fence-context-menu.ps1 -RequireExtensionLike '*360*' -InspectOnly` 观察到 37 项、真实 `360压缩` 扩展、Windows 属性项、动态子菜单和键盘取消，并保留临时文件及布局。已有属性窗口成功读回见原生右键子案；本次复跑取菜单检查模式。
+- `OleFileData.exe` 调用真实 `SHDoDragDrop`，取消返回 `0x40101`、`effect=0`。独立原生进程读到 `CF_HDROP=1`，Unicode 临时完整路径一致且原文件保留。当前会话 `GetCursorPos` 返回错误 5。
+- `DesktopMenuSmoke.exe <已发布的 DeskKit.exe>` 在临时应用蜂巢核对 8 个桌面级联动词，验证旧菜单升级和同一会话管道。然后从实际动词命令启动正常空布局便携宿主，冷启动创建一张原生便签，已有实例命令创建第二张，重启恢复两张。用户 Explorer 的 HideIcons 0→0，桌面菜单的真实 HKCU 项 False→False。
+
+## 3. 待验或未交付
+
+- [ ] 3.6 在交互桌面用实际鼠标把格子文件拖入浏览器上传区域，确认浏览器获得正确文件。独立进程的 CF_HDROP 取数已验证。
+- [ ] 3.7 在独立交互桌面启用 Explorer 菜单并点击“新建桌面便签”，确认 Explorer 显示的菜单和宿主效果。当前实测使用私有注册和实际命令。
+- [ ] 3.8 交付 PRD `3.2 的映射格入站标准 OLE 文件拖放并验证。当前已交付拖出；入站另立子案。
