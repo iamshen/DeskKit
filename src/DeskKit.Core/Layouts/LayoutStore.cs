@@ -83,6 +83,8 @@ public sealed partial class LayoutStore
         ? ValueOr(theme["double_click_hide_icons"], true, "桌面双击开关")
         : true;
 
+    public void SetDoubleClickHideIcons(bool enabled) => EditableTheme()["double_click_hide_icons"] = enabled;
+
     public static LayoutStore Load(string dataDirectory)
     {
         string path = Path.GetFullPath(Path.Combine(dataDirectory, "layout.json"));

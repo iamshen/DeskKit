@@ -228,7 +228,8 @@ internal sealed class MountedDesktop : IDisposable
                 tray.OpenCalendar = calendar.Show;
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure,
                     search, applyTodoDisplay: todos.ApplyDisplay, applyRules: fences.ApplyRules,
-                    applyAppearance: fences.ApplyAppearance, layoutRestored: tray.RestartDesktop, portableMode: paths.IsPortable);
+                    applyAppearance: fences.ApplyAppearance, layoutRestored: tray.RestartDesktop, portableMode: paths.IsPortable,
+                    applyDesktopDoubleClick: ApplyDesktopDoubleClick);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
@@ -243,8 +244,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.AttachDesktopMenu(menu);
                 if (fences.HasWindows)
                 {
-                    if (fences.DoubleClickEnabled)
-                        tray.SetDesktopDoubleClick(fences.ToggleVisibility);
+                    ApplyDesktopDoubleClick(fences.DoubleClickEnabled);
                     recovery = IconRecovery.TakeOver(cacheDirectory);
                 }
                 notes.Restore(tray.Handle);
@@ -267,6 +267,9 @@ internal sealed class MountedDesktop : IDisposable
             throw;
         }
     }
+
+    private void ApplyDesktopDoubleClick(bool enabled) =>
+        tray.SetDesktopDoubleClick(enabled && fences.HasWindows ? fences.ToggleVisibility : null);
 
     public void Dispose()
     {

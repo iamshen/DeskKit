@@ -12,7 +12,7 @@ namespace DeskKit.App;
 
 internal sealed unsafe partial class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray,
     Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay,
-    Action<DesktopClassifier>? applyRules, Action<LayoutStore>? applyAppearance, Action? layoutRestored, bool? portableMode)
+    Action<DesktopClassifier>? applyRules, Action<LayoutStore>? applyAppearance, Action? layoutRestored, bool? portableMode, Action<bool>? applyDesktopDoubleClick)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
     private const int TodoFoldId = 205, ReminderSoundId = 206;
@@ -29,12 +29,12 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null,
         Action<string?>? configureSync = null, QuickSearchSession? search = null, bool previewSearch = false,
         Action<TodoDisplay>? applyTodoDisplay = null, Action<DesktopClassifier>? applyRules = null,
-        Action<LayoutStore>? applyAppearance = null, Action? layoutRestored = null, bool? portableMode = null)
+        Action<LayoutStore>? applyAppearance = null, Action? layoutRestored = null, bool? portableMode = null, Action<bool>? applyDesktopDoubleClick = null)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay, applyRules, applyAppearance, layoutRestored, portableMode)
+            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay, applyRules, applyAppearance, layoutRestored, portableMode, applyDesktopDoubleClick)
             {
                 initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
@@ -61,6 +61,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     private void Save(nint hwnd, CalendarDisplay value, bool startAtLogin, string? folder)
     {
         SaveAppearance(hwnd);
+        SaveDesktopDoubleClick(hwnd);
         if (tray is not null)
         {
             int size = GetWindowTextLengthW(GetDlgItem(hwnd, 108)) + 1;

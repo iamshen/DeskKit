@@ -15,7 +15,7 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 45 : canRebuild ? 52 : 50));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 46 : canRebuild ? 53 : 51));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -28,6 +28,7 @@ internal sealed partial class SettingsCenter
             portableMode switch { true => "便携模式已启用", false => "便携模式已关闭", _ => "" }, child | 2);
         template.Item(122, 63, 151, 15, DataDirectoryId, 0x81, directory, child | tab | 0x880, 0x200);
         template.Item(279, 62, 61, 17, OpenDataDirectoryId, 0x80, "打开目录", child | tab);
+        template.Item(122, 82, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", child | tab | 3);
         template.Item(122, 126, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", child | tab);
         template.Item(236, 126, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", child | tab);
         template.Item(122, 148, 218, 13, LayoutBackupStatusId, 0x82, "", child);
@@ -101,6 +102,8 @@ internal sealed partial class SettingsCenter
             ShowWindow(GetDlgItem(hwnd, control), 0);
         selectedPage = page;
         SetWindowTextW(GetDlgItem(hwnd, PageTitleId), PageNames[page]);
+        if (page == 0)
+            InitializeDesktopDoubleClick(hwnd);
         if (page == 1)
             ShowAppearanceStatus(hwnd);
         if (page == 2)
@@ -115,7 +118,7 @@ internal sealed partial class SettingsCenter
 
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
-        0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId],
+        0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId],
         1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
