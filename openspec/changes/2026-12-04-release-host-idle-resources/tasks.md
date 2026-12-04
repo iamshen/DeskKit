@@ -4,6 +4,8 @@
 - [x] 1.2 对照 COM、原生窗口合成及入口线程，记录可释放资源与回归结果。
 - [ ] 1.3 保留 OLE 与可见格子的交互，使同口径合计低于 20,000,000 字节。
 
+[Windows 已知文件夹驻留对照](known-folder-residency.md)记录目录监听与文件图标归因，以及真实常规与便携普通桌面的隔离实验。
+
 ## 2. 可见组合复验
 
 App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。
