@@ -1,0 +1,1 @@
+- [x] App win-x64 Native AOT 发布成功，fence-dissolve.py 验证取消、分类解散后出现普通桌面格、映射与普通格解散后两个源文件未改。fence-dissolve-guard.py 通过正式装配隔离接缝实测最后一个格子解散时原生守护退出，托盘新建格子后出现新守护 PID，正常退出码 0，前后真实图标偏好一致。

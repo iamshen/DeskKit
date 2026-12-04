@@ -56,6 +56,14 @@ public sealed partial class LayoutStore
         return ReadFence(fence);
     }
 
+    public bool RemoveFence(string id)
+    {
+        bool removed = false;
+        foreach (var snapshot in snapshots)
+            if (FindFence(snapshot, id) is { } fence) removed |= snapshot.Fences.Remove(fence);
+        return removed;
+    }
+
     public bool RemoveMappedFence(string fenceId)
     {
         var removed = false;

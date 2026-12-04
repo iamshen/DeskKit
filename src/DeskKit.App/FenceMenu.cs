@@ -18,7 +18,8 @@ internal enum FenceMenuCommand : uint
     EditOpacity,
     Retarget,
     OpenMappedRoot,
-    Rename
+    Rename,
+    Dissolve
 }
 
 internal static partial class FenceMenu
@@ -59,6 +60,7 @@ internal static partial class FenceMenu
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Unmap, "取消映射");
             }
             AppendMenu(menu, placement.IsLocked ? 0x0008u : 0, (nuint)FenceMenuCommand.LockPosition, "锁定位置与大小");
+            AppendMenu(menu, 0, (nuint)FenceMenuCommand.Dissolve, "解散格子…");
             SetForegroundWindow(owner);
             TrackPopupMenu(menu, 0x0002, screenX, screenY, 0, owner, 0);
         }
@@ -96,6 +98,9 @@ internal static partial class FenceMenu
         if (!AppendMenu(menu, 0x10, (nuint)child, title))
             DestroyMenu(child);
     }
+
+    public static bool ConfirmDissolve(nint owner, string title) =>
+        MessageBox(owner, $"解散“{title}”及其中的标签？文件将保留在原目录。", "解散格子", 0x124) == 6;
 
     public static bool ConfirmUnmap(nint owner) =>
         MessageBox(owner, "取消映射后，原文件夹和其中的文件会保留。", "取消映射", 0x0124) == 6;

@@ -213,7 +213,7 @@ internal static class Program
 internal sealed class MountedDesktop : IDisposable
 {
     private readonly TrayIcon tray;
-    private readonly IconRecovery? recovery;
+    private IconRecovery? recovery;
     private readonly FenceSession fences;
     private readonly TodoPanelSession todos;
     private readonly CalendarPanel calendar;
@@ -257,11 +257,20 @@ internal sealed class MountedDesktop : IDisposable
                 };
                 tray.OpenNoteBin = notes.ShowBin;
                 if (!measure) tray.AttachDesktopMenu(menu);
-                if (fences.HasWindows)
+                void UpdateIconOwnership()
                 {
+                    if (fences.HasWindows == (recovery is not null)) return;
                     if (!measure) ApplyDesktopDoubleClick(fences.DoubleClickEnabled);
-                    recovery = measure ? IconRecovery.MeasureWatchdog(cacheDirectory) : IconRecovery.TakeOver(cacheDirectory);
+                    if (fences.HasWindows)
+                        recovery = measure ? IconRecovery.MeasureWatchdog(cacheDirectory) : IconRecovery.TakeOver(cacheDirectory);
+                    else
+                    {
+                        recovery?.Dispose();
+                        recovery = null;
+                    }
                 }
+                fences.WindowsChanged += UpdateIconOwnership;
+                UpdateIconOwnership();
                 notes.Restore(tray.Handle);
                 Program.ConfigureWidgetMonitor(widgetMonitor, dataDirectory);
             }

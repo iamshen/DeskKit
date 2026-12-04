@@ -70,6 +70,8 @@ internal sealed partial class FenceSession : IDisposable
         }
     }
 
+    public event Action? WindowsChanged;
+
     public bool HasWindows => views.Count != 0;
     public DesktopFenceWindow? FirstWindow => views.Count == 0 ? null : views[0].Window;
 
@@ -205,6 +207,7 @@ internal sealed partial class FenceSession : IDisposable
         views.Clear();
         layout = next;
         BuildViews(previous);
+        WindowsChanged?.Invoke();
         StartWatching();
     }
 

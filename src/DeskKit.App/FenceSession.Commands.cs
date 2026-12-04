@@ -104,6 +104,24 @@ internal sealed partial class FenceSession
             });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Back)
             Back(view);
+        else if ((FenceMenuCommand)command == FenceMenuCommand.Dissolve)
+            RunCommand(view.Window.Hwnd, () =>
+            {
+                if (!FenceMenu.ConfirmDissolve(view.Window.Hwnd, view.Placement.Title)) return;
+                EditLayout(next =>
+                {
+                    if (!next.RemoveFence(EnsureStoredFence(next, view))) return false;
+                    bool releasesDesktop = view.Placement.Tabs.Count == 0 || view.Placement.Tabs.Any(tab => !tab.IsMappedFolder);
+                    if (releasesDesktop)
+                    {
+                        var remaining = next.Resolve(FenceMonitors.Read().Select(screen => screen.Display).ToArray());
+                        if (remaining.Count != 0 && !remaining.Any(item => item.Fence.Tabs.Count == 0 ||
+                            item.Fence.Tabs.Any(tab => !tab.IsMappedFolder && LayoutStore.CategoryOf(tab) is null)))
+                            next.AddFence(view.Display, view.Placement.Bounds, "桌面");
+                    }
+                    return true;
+                });
+            });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Rename)
             RunCommand(view.Window.Hwnd, () =>
             {
