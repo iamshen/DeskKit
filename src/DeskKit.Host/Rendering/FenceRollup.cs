@@ -49,8 +49,14 @@ public sealed class FenceRollup
     {
         if (timer == DelayTimer)
         {
-            if (due == 0 || Environment.TickCount64 < due)
+            if (due == 0)
                 return true;
+            long remaining = due - Environment.TickCount64;
+            if (remaining > 0)
+            {
+                SetTimer(hwnd, DelayTimer, (uint)remaining, 0);
+                return true;
+            }
             CancelDelay(hwnd);
             if (GetCapture() == hwnd)
             {

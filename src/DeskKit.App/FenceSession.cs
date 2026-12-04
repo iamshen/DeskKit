@@ -143,7 +143,7 @@ internal sealed partial class FenceSession : IDisposable
             if (traceFrames)
                 window.FramePresented += (tick, items, icons) => Console.WriteLine($"frame tick={tick} items={items} icons={icons}");
             window.IsLocked = placement.IsLocked;
-            window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, placement.CollapseDelayMs);
+            window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, CollapseDelay(placement));
             window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse);
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(window, fence.Display, placement);
@@ -153,7 +153,7 @@ internal sealed partial class FenceSession : IDisposable
                 () => FileContextMenu.Show(window.Hwnd, path, screenX, screenY));
             window.BackRequested += () => Back(view);
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,
-                view.CanGoBack, view.MappedRoot is not null, placement, Appearance(layout.Theme, placement).IconSize);
+                view.CanGoBack, view.MappedRoot is not null, placement with { CollapseDelayMs = CollapseDelay(placement) }, Appearance(layout.Theme, placement).IconSize);
             window.HeaderCommandRequested += command => HandleFenceMenuCommand(view, command);
             view.SetDropAvailable(visible);
         }
@@ -169,11 +169,19 @@ internal sealed partial class FenceSession : IDisposable
             !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
     }
 
+    private int CollapseDelay(FencePlacement placement) =>
+        placement.HasCollapseDelayOverride ? placement.CollapseDelayMs : layout.GlobalCollapseDelay;
+
     public void ApplyAppearance(LayoutStore next)
     {
+        bool delayChanged = layout.GlobalCollapseDelay != next.GlobalCollapseDelay;
         layout = next;
         foreach (View view in views)
+        {
             view.Window.SetAppearance(Appearance(next.Theme, view.Placement));
+            if (delayChanged && !view.Placement.HasCollapseDelayOverride)
+                view.Window.ConfigureRollup(view.Placement.AutoCollapse, view.Placement.EdgeAutoHide, CollapseDelay(view.Placement));
+        }
     }
 
     public void ReloadLayout() => ReloadViews(LayoutStore.Load(dataDirectory));

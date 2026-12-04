@@ -40,6 +40,16 @@ public sealed partial class LayoutStore
         else theme["global_opacity"] = value.Value;
     }
 
+    public int GlobalCollapseDelay => document["theme"] is JsonObject theme &&
+        theme["auto_collapse_delay_ms"] is JsonValue value && value.TryGetValue<int>(out int delay) && delay is 250 or 500 or 1000
+        ? delay : FencePlacement.DefaultCollapseDelayMs;
+
+    public void SetGlobalCollapseDelay(int delay)
+    {
+        if (delay is not (250 or 500 or 1000)) throw new ArgumentOutOfRangeException(nameof(delay));
+        EditableTheme()["auto_collapse_delay_ms"] = delay;
+    }
+
     public void SetCornerRadius(int radius)
     {
         if (radius < 0) throw new ArgumentOutOfRangeException(nameof(radius));
@@ -376,6 +386,7 @@ public sealed partial class LayoutStore
             AutoCollapse = ValueOr(fence["auto_collapse"], false, "自动折叠"),
             EdgeAutoHide = ValueOr(fence["edge_auto_hide"], false, "贴边自动隐藏"),
             CollapseDelayMs = collapseDelayMs,
+            HasCollapseDelayOverride = fence["auto_collapse_delay_ms"] is not null,
             SortBy = ValueOr(fence["sort_by"], "name", "排序字段") switch
             {
                 "time" => Desktop.FenceSort.Time,
