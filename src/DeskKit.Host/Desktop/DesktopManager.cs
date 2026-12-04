@@ -83,6 +83,7 @@ public static unsafe partial class DesktopManager
                     GetParent(hwnd) != layer.Parent || !Above(layer.Icons, hwnd) ||
                     (layer.Wallpaper != 0 && !Above(hwnd, layer.Wallpaper)))
                     return 3;
+                Volatile.Write(ref mountedWindow, hwnd);
                 using var mounted = onMounted?.Invoke(hwnd);
                 int status;
                 while ((status = GetMessageW(out Message message, 0, 0, 0)) > 0)
@@ -94,6 +95,7 @@ public static unsafe partial class DesktopManager
             }
             finally
             {
+                Volatile.Write(ref mountedWindow, 0);
                 if (hwnd != 0 && IsWindow(hwnd))
                     DestroyWindow(hwnd);
                 UnregisterClassW(WindowClass, module);
@@ -105,7 +107,10 @@ public static unsafe partial class DesktopManager
     private static nint WindowProc(nint hwnd, uint message, nuint wParam, nint lParam)
     {
         if (message == 2) // WM_DESTROY
+        {
+            Volatile.Write(ref mountedWindow, 0);
             PostQuitMessage(0);
+        }
         return DefWindowProcW(hwnd, message, wParam, lParam);
     }
 

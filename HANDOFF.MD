@@ -1,5 +1,7 @@
 # 工程交接
 
+- AOT 宿主健康协议采用 `JsonSerializerContext` 和必填构造参数校验，漏字段应归为协议异常。运行 `tests/smoke/ping.ps1` 同时核对真实窗口 PID、各退出码和共享管道的唤醒回执。
+
 - Windows 上命名管道的 `CurrentUserOnly` 使用令牌 Owner SID。需要按账户隔离时，管道 Owner 和 DACL 显式使用 `WindowsIdentity.User`，并核实对端实际会话 ID。发布后运行 `tests/smoke/single-instance.ps1` 核对真实 DACL、重复启动回执和强杀后的锁释放。
 
 - Stage 0 已验收。磁盘有 cl.exe 仍可能缺少已注册的 MSVC x64/x86 组件；用 vswhere 查询组件，使用 VS Installer 补全桌面 C++ 工作负载与 Windows SDK。复验 SDK 11.0.100 构建、测试、win-x64 AOT 发布和进程启动均成功，空壳 DeskKit.exe 为 1057792 字节。

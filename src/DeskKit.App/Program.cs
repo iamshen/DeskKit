@@ -28,7 +28,7 @@ try
         {
             int result = DesktopManager.Run(hwnd =>
             {
-                listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), stopping.Token);
+                listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, stopping.Token);
                 if (listener.IsFaulted)
                     listener.GetAwaiter().GetResult();
                 return new TrayIcon(hwnd, () => restart = true);
