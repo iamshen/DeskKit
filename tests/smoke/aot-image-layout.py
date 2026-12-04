@@ -12,8 +12,9 @@ import subprocess
 import threading
 from types import SimpleNamespace
 
+import working_set_pages as pages
+
 mounted = import_module("mounted-host-performance")
-pages = import_module("minimal-fence-residency")
 processes = import_module("search-process-residency-sandbox")
 
 kernel = c.WinDLL("kernel32", use_last_error=True)

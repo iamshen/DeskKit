@@ -31,6 +31,8 @@
 
 加 `--candidate <candidate/DeskKit.exe> --verify-order <order> --output <rvas.jsonl>` 对比两个 PE 的实际符号位置。性能采集只传 `--candidate <candidate/DeskKit.exe> --rounds 2 --output <pairs.jsonl>`，以反序配对新进程。测量走正式安全挂载，真实窗口、守护、交互和文件像素均保留，原生桌面图标偏好保持原样。
 
+共享采页模块重组后，已用这两个原始 AOT 产物 [复跑采页](../2026-12-04-fix-layout-probe-page-import/delivery.md)。
+
 ## 配对结果
 
 四轮用新的进程和资料目录。在首次、四窗与最终静置三个采样点，每次只发现宿主及 1 个驻留守护。用 Windows 原始工作集和主 EXE 页归属进行如下比较，工作集单位为字节。最终为关闭各小组件并静置后取得的最后一次读数。实际托盘打开关闭、搜索结果、不重叠四窗，以及退出后守护收尾均通过。
