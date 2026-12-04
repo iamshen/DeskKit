@@ -68,6 +68,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 
             if (!AppendMenuW(GetSystemMenu(window, false), 0, 0x1100, "移入便签回收站"))
                 throw new Win32Exception();
+            AddFormatMenu();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
             editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
             // The accessibility proxy labels standard controls from the preceding static sibling.
@@ -377,6 +378,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             return DefWindowProcW(hwnd, message, wp, lp);
         switch (message)
         {
+            case 0x112 when (wp & 0xfff0) is BoldCommand or ItalicCommand or StrikeCommand:
+                Try(hwnd, () => note.ApplyFormat((uint)wp & 0xfff0));
+                return 0;
             case 0x112 when (wp & 0xfff0) == 0x1100:
                 Try(hwnd, () =>
                 {
