@@ -17,8 +17,6 @@ public static partial class ConflictDetector
 
     public static string[] Detect()
     {
-        using var current = Process.GetCurrentProcess();
-        int sessionId = current.SessionId;
         nint shellWindow = GetShellWindow();
         uint shellProcessId = 0;
         if (shellWindow != 0)
@@ -27,6 +25,18 @@ public static partial class ConflictDetector
         }
 
         var conflicts = new SortedSet<string>(StringComparer.Ordinal);
+        if (!ScanProcessSnapshot(shellProcessId, conflicts))
+        {
+            conflicts.Clear();
+            ScanManagedProcesses(shellProcessId, conflicts);
+        }
+        return [.. conflicts];
+    }
+
+    private static void ScanManagedProcesses(uint shellProcessId, SortedSet<string> conflicts)
+    {
+        using var current = Process.GetCurrentProcess();
+        int sessionId = current.SessionId;
         foreach (var process in Process.GetProcesses())
         {
             using (process)
@@ -35,7 +45,7 @@ public static partial class ConflictDetector
                 {
                     string name = process.ProcessName.ToUpperInvariant();
                     bool isShell = process.Id == shellProcessId;
-                    if (IsCandidate(name, isShell) && process.SessionId == sessionId)
+                    if ((isShell || IsCandidate(name)) && process.SessionId == sessionId)
                     {
                         string? conflict = Match(process, name, isShell);
                         if (conflict is not null)
@@ -50,14 +60,16 @@ public static partial class ConflictDetector
                 }
             }
         }
-
-        return [.. conflicts];
     }
 
-    private static bool IsCandidate(string name, bool isShell)
+    private static bool IsCandidate(ReadOnlySpan<char> name)
     {
-        return isShell || name is
-            "WPS" or "KSOLAUNCH" or "KDESKTOPSERVICE" or "DESKTOPMGR" or "DESKTOPMGR64" or "COODESKER" or "COODESKER-X64" or "FENCES";
+        foreach (string candidate in CandidateNames)
+        {
+            if (name.Equals(candidate, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private static string? Match(Process process, string name, bool isShell)
@@ -66,16 +78,7 @@ public static partial class ConflictDetector
         {
             if (FindFencesModule(process.Id) is bool found)
                 return found ? Fences : null;
-            foreach (ProcessModule module in process.Modules)
-            {
-                if (module.ModuleName.ToUpperInvariant() is "DESKTOPDOCK.DLL" or "DESKTOPDOCK64.DLL"
-                    && IsStardock(module.FileVersionInfo))
-                {
-                    return Fences;
-                }
-            }
-
-            return null;
+            return MatchExplorerModules(process);
         }
 
         if (name is "WPS" or "KSOLAUNCH" && !HasDesktopArgument(process.Id))
@@ -109,6 +112,19 @@ public static partial class ConflictDetector
         }
 
         return IsStardock(version) ? Fences : null;
+    }
+
+    private static string? MatchExplorerModules(Process process)
+    {
+        foreach (ProcessModule module in process.Modules)
+        {
+            if (module.ModuleName.ToUpperInvariant() is "DESKTOPDOCK.DLL" or "DESKTOPDOCK64.DLL"
+                && IsStardock(module.FileVersionInfo))
+            {
+                return Fences;
+            }
+        }
+        return null;
     }
 
     private static bool IsStardock(FileVersionInfo version)

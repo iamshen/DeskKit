@@ -1,0 +1,9 @@
+No candidates exit=0 host=131278 icon-state=True/0
+WPS ordinary document argument exit=0 host=1114784 icon-state=True/0
+WPS desktop argument exit=10 host=0 icon-state=True/0
+WPS desktop service exit=10 host=0 icon-state=True/0
+Unrelated kdesktopservice exit=0 host=918102 icon-state=True/0
+Tencent exit=10 host=0 icon-state=True/0
+Unrelated DesktopMgr exit=0 host=1180044 icon-state=True/0
+Coodesker exit=10 host=0 icon-state=True/0
+Stardock Fences exit=10 host=0 icon-state=True/0

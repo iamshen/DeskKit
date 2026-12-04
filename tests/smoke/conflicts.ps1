@@ -191,6 +191,9 @@ $fixtureDirectory = Join-Path ([IO.Path]::GetTempPath()) ('DeskKit-ConflictSmoke
 New-Item -Path $fixtureDirectory -ItemType Directory | Out-Null
 try {
     Copy-Item -LiteralPath $DeskKitPath -Destination (Join-Path $fixtureDirectory 'DeskKit.exe')
+    Get-ChildItem -LiteralPath (Split-Path $DeskKitPath) -File |
+        Where-Object { $_.Name -eq 'DeskKit.Guard.exe' -or $_.Extension -eq '.dll' } |
+        Copy-Item -Destination $fixtureDirectory
     $DeskKitPath = Join-Path $fixtureDirectory 'DeskKit.exe'
     New-Item -ItemType File -Path (Join-Path $fixtureDirectory 'portable.flag') | Out-Null
     Test-Startup 'No candidates'
