@@ -1,0 +1,13 @@
+diff --git a/src/DeskKit.App/DeskKit.App.csproj b/src/DeskKit.App/DeskKit.App.csproj
+index e5bd4ac..de2003d 100644
+--- a/src/DeskKit.App/DeskKit.App.csproj
++++ b/src/DeskKit.App/DeskKit.App.csproj
+@@ -4,6 +4,8 @@
+     <OutputType>WinExe</OutputType>
+     <AssemblyName>DeskKit</AssemblyName>
+     <PublishAot>true</PublishAot>
++    <OptimizationPreference>Size</OptimizationPreference>
++    <IlcDehydrate>false</IlcDehydrate>
+     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+     <ApplicationManifest>app.manifest</ApplicationManifest>
+   </PropertyGroup>

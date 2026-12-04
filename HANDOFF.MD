@@ -67,6 +67,7 @@
 - 月历默认堆的 `HeapOptimizeResources` 在装机三组均短时减驻留，首个方向键或关窗再重开即失去稳定收益。单次 API 小于 0.11 ms，首次方向键响应增加 1.18–7.14 ms。复查同类优化须同时记录无堆走查组和再用阶段。见[月历默认堆实测](openspec/changes/archive/2026-12-04-measure-calendar-default-heap/delivery.md)。
 - 应用快捷入口流式枚举在实际开始菜单 233 条时每次少分配约 26.7 KB，关窗驻留两对一升一降。保留原实现，避免把相邻预览重叠的样本计入结论。
 - App 的 win-x64 Native AOT 发布默认使用 ILC 可达性训练顺序，三组同源真实 MSI 对照的四窗合计少 0.58–1.02 MB。可用 `-p:DeskKitUseTrainedNativeLayout=false` 禁用默认顺序，或用 `-p:IlcOrderFile=<路径>` 覆盖。源码或 SDK 更新后复训，在维护验收中用 `native-layout-order.py --check` 核对顺序和方法集。 MSTAT 可精确核对重载与泛型身份；已发布 AOT 对照的 3,183 个未匹配命中均无普通版独立体，驻留页共现不能补成执行覆盖。旧 Size 和稀疏采样未取得稳定收益。先用成品 PDB 确认 RVA，再用 `aot-image-layout.py` 和 `working_set_pages.py` 读原始驻留。Windows 22631 自带 SQLite 缺 FTS5，不能直接替换发行版。
+- Windows Native AOT 比较代码体积时，固定方法排序并检查 ILC 响应文件。SDK 11 的 `OptimizationPreference=Size` 配合 `IlcDehydrate=false` 只增加 `--Os`。三对真实 MSI 的 EXE 小 130,560 B，但 App 映像驻留各增加约 53–57 KB，四窗合计一减两增。见[代码生成对照](openspec/changes/archive/2026-12-04-measure-aot-size-code/delivery.md)。
 - 月历同月方向键只更新旧、新选择的日期，系统时间通知仍全量恢复日期名称。用原生计数区分 42 日期重复重绘和共享绘图目标建立，用 MSAA Name、真实焦点和今天环像素保留原生按钮行为。
 
 - 同一桌面线程的待办行与月历格使用相同的软件 Direct2D 目标。共享时各次绘制重新绑定目标 HDC，最后一个绘图生命周期释放资源。用正式四窗交替配对核验私有工作集，再用 `widget-drawing-idle.py` 验证关闭月历后待办还能正常重绘。
