@@ -18,6 +18,7 @@ internal sealed unsafe partial class TodoPanel
         public int Priority { get; set; } = Math.Clamp(item.Priority, 1, 3);
         public DateTimeOffset? DueAt { get; set; } = item.DueAt;
         public TodoRepeat Repeat { get; set; } = item.Repeat;
+        public bool ReminderDialog { get; set; } = item.ReminderDialog;
     }
 
     private static string DeadlineLabel(TodoItem item, bool full)
@@ -43,7 +44,7 @@ internal sealed unsafe partial class TodoPanel
             throw new Win32Exception();
         if (accepted == 1)
         {
-            store.Edit(item.Id, prompt.Content, prompt.Priority, prompt.DueAt, prompt.Repeat);
+            store.Edit(item.Id, prompt.Content, prompt.Priority, prompt.DueAt, prompt.Repeat, prompt.ReminderDialog);
             Reload(item.Id);
             SetFocus(list);
         }
@@ -68,6 +69,10 @@ internal sealed unsafe partial class TodoPanel
             foreach (string name in RepeatNames)
                 SendText(repeat, CbAddString, 0, name);
             SendMessageW(repeat, CbSetCurSel, (nuint)prompt.Repeat, 0);
+            nint reminder = GetDlgItem(hwnd, ReminderModeId);
+            SendText(reminder, CbAddString, 0, "系统通知");
+            SendText(reminder, CbAddString, 0, "弹窗");
+            SendMessageW(reminder, CbSetCurSel, prompt.ReminderDialog ? 1u : 0u, 0);
             return 1;
         }
         if (message == WmClose || (message == 0x111 && (wParam & 0xffff) == 2))
@@ -111,6 +116,7 @@ internal sealed unsafe partial class TodoPanel
         state.Content = content;
         state.DueAt = due;
         state.Repeat = recurrence;
+        state.ReminderDialog = SendMessageW(GetDlgItem(hwnd, ReminderModeId), CbGetCurSel, 0, 0) == 1;
         state.Priority = (int)SendMessageW(GetDlgItem(hwnd, PriorityId), CbGetCurSel, 0, 0) + 1;
         EndDialog(hwnd, 1);
         return 1;

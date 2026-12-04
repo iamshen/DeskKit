@@ -50,6 +50,7 @@ public sealed partial class TodoStore
             INSERT INTO todos(id,list_name,content,priority,due_date,repeat_rule,created_at)
             SELECT $next,list_name,content,priority,$due,repeat_rule,unixepoch() FROM todos WHERE id=$id;
             INSERT INTO todo_repeat_links(task_id,successor_id) VALUES ($id,$next);
+            INSERT INTO todo_dialog_reminders(task_id) SELECT $next FROM todo_dialog_reminders WHERE task_id=$id;
             """;
         insert.Parameters.AddWithValue("$id", id);
         insert.Parameters.AddWithValue("$next", Guid.NewGuid().ToString("N"));

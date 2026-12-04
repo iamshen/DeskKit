@@ -11,6 +11,8 @@ public sealed record TodoItem(string Id, string ListName, string Content, bool C
     public DateTimeOffset? DueAt { get; init; }
     [JsonIgnore]
     public TodoRepeat Repeat { get; init; }
+    [JsonIgnore]
+    public bool ReminderDialog { get; init; }
 }
 
 public enum TodoView { All, Today, Completed, List }
@@ -19,17 +21,18 @@ public sealed partial class TodoStore(string dataDirectory)
 {
     public const string DefaultList = "default";
 
-    private SqliteConnection Open() => WidgetDatabase.Open(dataDirectory, """
+    private SqliteConnection Open(string additionalSchema = "") => WidgetDatabase.Open(dataDirectory, """
                 CREATE TABLE IF NOT EXISTS todos (
                     id TEXT PRIMARY KEY NOT NULL, list_name TEXT DEFAULT 'default', content TEXT NOT NULL,
                     is_completed INTEGER DEFAULT 0, priority INTEGER DEFAULT 1, due_date INTEGER,
                     repeat_rule TEXT, created_at INTEGER NOT NULL, completed_at INTEGER
                 );
                 CREATE TABLE IF NOT EXISTS todo_lists (name TEXT PRIMARY KEY NOT NULL);
+                CREATE TABLE IF NOT EXISTS todo_dialog_reminders (task_id TEXT PRIMARY KEY NOT NULL);
                 CREATE TABLE IF NOT EXISTS todo_repeat_links (
                     task_id TEXT PRIMARY KEY NOT NULL, successor_id TEXT NOT NULL UNIQUE
                 );
-                """);
+                """ + additionalSchema);
 
     public string Add(string list, string content)
     {
@@ -46,7 +49,8 @@ public sealed partial class TodoStore(string dataDirectory)
         return id;
     }
 
-    public bool Edit(string id, string content, int priority, DateTimeOffset? dueAt, TodoRepeat repeat = TodoRepeat.None)
+    public bool Edit(string id, string content, int priority, DateTimeOffset? dueAt, TodoRepeat repeat = TodoRepeat.None,
+        bool reminderDialog = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
         ArgumentOutOfRangeException.ThrowIfLessThan(priority, 1);
@@ -54,14 +58,27 @@ public sealed partial class TodoStore(string dataDirectory)
         if (repeat != TodoRepeat.None && dueAt is null)
             throw new ArgumentException("周期待办需要截止时间。", nameof(dueAt));
         using var connection = Open();
+        using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "UPDATE todos SET content=$content,priority=$priority,due_date=$due,repeat_rule=$repeat WHERE id=$id";
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$content", content);
         command.Parameters.AddWithValue("$priority", priority);
         command.Parameters.AddWithValue("$due", (object?)dueAt?.ToUnixTimeSeconds() ?? DBNull.Value);
         command.Parameters.AddWithValue("$repeat", (object?)TodoRecurrence.Key(repeat) ?? DBNull.Value);
-        return command.ExecuteNonQuery() == 1;
+        bool found = command.ExecuteNonQuery() == 1;
+        if (found)
+        {
+            command.CommandText = reminderDialog
+                ? "INSERT OR IGNORE INTO todo_dialog_reminders(task_id) VALUES ($id)"
+                : "DELETE FROM todo_dialog_reminders WHERE task_id=$id";
+            command.Parameters.Clear();
+            command.Parameters.AddWithValue("$id", id);
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return found;
     }
 
     public IReadOnlyList<string> ListNames()
@@ -122,7 +139,8 @@ public sealed partial class TodoStore(string dataDirectory)
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id,coalesce(nullif(list_name,''),$default),content,coalesce(is_completed,0),coalesce(priority,1),due_date,repeat_rule FROM todos
+            SELECT id,coalesce(nullif(list_name,''),$default),content,coalesce(is_completed,0),coalesce(priority,1),due_date,repeat_rule,
+              EXISTS (SELECT 1 FROM todo_dialog_reminders dialog WHERE dialog.task_id=todos.id) FROM todos
             WHERE CASE $view
                 WHEN 0 THEN 1
                 WHEN 1 THEN due_date >= $day AND due_date < $next
@@ -145,7 +163,8 @@ public sealed partial class TodoStore(string dataDirectory)
             {
                 Priority = rows.GetInt32(4),
                 DueAt = ReadDue(rows, 5),
-                Repeat = TodoRecurrence.Read(rows.IsDBNull(6) ? null : rows.GetString(6))
+                Repeat = TodoRecurrence.Read(rows.IsDBNull(6) ? null : rows.GetString(6)),
+                ReminderDialog = rows.GetBoolean(7)
             });
         }
         return result;

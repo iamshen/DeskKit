@@ -24,6 +24,12 @@ internal static class Program
                 return FenceIconCommand.RunWorker();
             if (args.Length != 0 && args[0] == "--preview-folder")
                 return FencePreview.Run(args);
+            if (args is ["--preview-todo-reminders", var todoReminderDirectory])
+            {
+                using var tray = new TrayIcon(0, restart: null);
+                tray.EnableTodoReminders(Path.GetFullPath(todoReminderDirectory), count => Console.WriteLine($"todo-reminders delivered={count}"));
+                return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+            }
             if (args is ["--preview-calendar", var calendarDirectory])
             {
                 using var calendar = new CalendarPanel(Path.GetFullPath(calendarDirectory));
@@ -168,6 +174,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.OpenCalendar = calendar.Show;
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay);
                 tray.EnableCalendarReminders(dataDirectory);
+                tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show);
                 tray.NewNote = notes.Create;
                 tray.AttachDesktopMenu(menu);

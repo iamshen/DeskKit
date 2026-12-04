@@ -33,7 +33,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 {
     private const int InputLabelId = 101, InputId = 102, ListLabelId = 103, ListId = 104;
     private const int FilterLabelId = 105, FilterId = 106, NewListId = 107, MoveId = 108;
-    private const int EditId = 109, PriorityId = 201, DueId = 202, RepeatId = 205;
+    private const int EditId = 109, PriorityId = 201, DueId = 202, RepeatId = 205, ReminderModeId = 207;
     private const uint WmClose = 0x10, WmSize = 0x05, WmDrawItem = 0x2B, WmInitDialog = 0x110;
     private const uint WmSetRedraw = 0x0B, WmKeyDown = 0x100, WmChar = 0x102, WmLeftButtonUp = 0x202;
     private const uint LbAddString = 0x180, LbResetContent = 0x184, LbSetCurSel = 0x186, LbGetCurSel = 0x188;
@@ -139,10 +139,10 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 
         writer.Write(mode == DialogMode.Panel ? 0x80CC0840u : 0x80C80840u);
         writer.Write(0x80u); // WS_EX_TOOLWINDOW
-        writer.Write((ushort)(mode switch { DialogMode.Panel => 9, DialogMode.Details => 10, _ => 4 }));
+        writer.Write((ushort)(mode switch { DialogMode.Panel => 9, DialogMode.Details => 12, _ => 4 }));
         writer.Write(0); // x/y
         writer.Write((short)216);
-        writer.Write((short)(mode switch { DialogMode.Panel => 224, DialogMode.Details => 165, _ => 70 }));
+        writer.Write((short)(mode switch { DialogMode.Panel => 224, DialogMode.Details => 196, _ => 70 }));
         writer.Write(0); // No menu or custom class.
         Text(mode switch { DialogMode.NewList => "新建清单", DialogMode.MoveList => "移到清单", DialogMode.Details => "编辑待办", _ => "待办" });
         writer.Write((ushort)9);
@@ -157,8 +157,10 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             Item(6, 82, 200, 15, DueId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
             Item(6, 101, 200, 10, 206, 0x82, "重复", visibleChild);
             Item(6, 113, 200, 80, RepeatId, 0x85, "", visibleChild | tabStop | 0x200003);
-            Item(104, 140, 48, 15, 1, 0x80, "保存", visibleChild | tabStop | 1);
-            Item(158, 140, 48, 15, 2, 0x80, "取消", visibleChild | tabStop);
+            Item(6, 132, 200, 10, 208, 0x82, "到期提醒方式", visibleChild);
+            Item(6, 144, 200, 60, ReminderModeId, 0x85, "", visibleChild | tabStop | 0x200003);
+            Item(104, 171, 48, 15, 1, 0x80, "保存", visibleChild | tabStop | 1);
+            Item(158, 171, 48, 15, 2, 0x80, "取消", visibleChild | tabStop);
             return stream.ToArray();
         }
         if (mode != DialogMode.Panel)

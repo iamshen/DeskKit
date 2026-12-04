@@ -271,13 +271,16 @@ with sqlite3.connect(Path(sys.argv[1]) / 'deskkit.db') as conn:
     $body = [TodoWindow]::GetDlgItem($editor, 102)
     $priority = [TodoWindow]::GetDlgItem($editor, 201)
     $due = [TodoWindow]::GetDlgItem($editor, 202)
+    $reminder = [TodoWindow]::GetDlgItem($editor, 207)
     Assert-Row $body 0 '待办正文'
     Assert-Row $priority 0 '优先级'
     Assert-Row $due 0 '截止时间（年-月-日 时:分，留空不设）'
+    Assert-Row $reminder 0 '到期提醒方式'
     $date = [DateTime]::Today.AddDays(-1).AddHours(15).AddMinutes(20).ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
     [void][TodoWindow]::Text($body, 0xC, [IntPtr]::Zero, '更新优先待办')
     [void][TodoWindow]::Text($due, 0xC, [IntPtr]::Zero, $date)
     [void][TodoWindow]::SendMessage($priority, 0x14E, [IntPtr]2, [IntPtr]::Zero)
+    [void][TodoWindow]::SendMessage($reminder, 0x14E, [IntPtr]1, [IntPtr]::Zero)
     [void][TodoWindow]::SendMessage($editor, 0x111, [IntPtr]1, [IntPtr]::Zero)
     $edited = '未完成，高优先级：更新优先待办，逾期 ' + $date
     Assert-Row $list 1 $edited
@@ -292,6 +295,7 @@ with sqlite3.connect(Path(sys.argv[1]) / 'deskkit.db') as conn:
     [void][TodoWindow]::SendMessage($list, 0x186, [IntPtr]0, [IntPtr]::Zero)
     [void][TodoWindow]::PostMessage($window, 0x111, [IntPtr]109, [TodoWindow]::GetDlgItem($window, 109))
     $editor = Find-OwnedWindow '#32770' '编辑待办'
+    if ([TodoWindow]::SendMessage([TodoWindow]::GetDlgItem($editor, 207), 0x147, [IntPtr]::Zero, [IntPtr]::Zero) -ne [IntPtr]1) { throw 'Reminder mode did not survive restart' }
     [void][TodoWindow]::Text([TodoWindow]::GetDlgItem($editor, 202), 0xC, [IntPtr]::Zero, '')
     [void][TodoWindow]::SendMessage($editor, 0x111, [IntPtr]1, [IntPtr]::Zero)
     Assert-Row $list 1 '未完成，高优先级：更新优先待办'
@@ -325,6 +329,11 @@ with sqlite3.connect(Path(sys.argv[1]) / 'deskkit.db') as conn:
     Select-Filter 'Legacy list'
     Assert-Count 3
     Assert-Row $list 1 "未完成，高优先级：更新优先待办，截止 $mondayLabel，工作日重复"
+    [void][TodoWindow]::SendMessage($list, 0x186, [IntPtr]0, [IntPtr]::Zero)
+    [void][TodoWindow]::PostMessage($list, 0x100, [IntPtr]0x71, [IntPtr]1)
+    $editor = Find-OwnedWindow '#32770' '编辑待办'
+    if ([TodoWindow]::SendMessage([TodoWindow]::GetDlgItem($editor, 207), 0x147, [IntPtr]::Zero, [IntPtr]::Zero) -ne [IntPtr]1) { throw 'Successor lost its reminder mode' }
+    [void][TodoWindow]::SendMessage($editor, 0x111, [IntPtr]2, [IntPtr]::Zero)
     Stop-Preview
     'tray, MSAA names, quick add, lists, filters, due date, priority, weekday recurrence and one successor after restart passed'
 } finally {
