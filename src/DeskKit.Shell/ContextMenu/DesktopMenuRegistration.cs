@@ -47,13 +47,58 @@ public static partial class DesktopMenuRegistration
         for (int index = 0; index < verbs.Count; index++)
         {
             DesktopMenuVerb verb = verbs[index];
-            using var item = submenu.CreateSubKey($"{index + 1:D2}.{verb.Name}");
+            using var item = submenu.CreateSubKey(ItemName(index, verb));
             item.SetValue("MUIVerb", verb.Label, RegistryValueKind.String);
             using var command = item.CreateSubKey("command");
-            command.SetValue(string.Empty, $"\"{executable}\" {ActionSwitch} {verb.Name}", RegistryValueKind.String);
+            command.SetValue(string.Empty, CommandLine(executable, verb), RegistryValueKind.String);
         }
         group.DeleteValue(Disabled);
     }
+
+    public static bool RefreshEnabled(RegistryKey classes, string executable, IReadOnlyList<DesktopMenuVerb> verbs)
+    {
+        if (!NeedsRefresh(classes, executable, verbs))
+            return false;
+
+        Enable(classes, executable, verbs);
+        return true;
+    }
+
+    private static bool NeedsRefresh(RegistryKey classes, string executable, IReadOnlyList<DesktopMenuVerb> verbs)
+    {
+        using var group = classes.OpenSubKey($@"{DesktopShell}\{GroupName}");
+        if (group?.GetValue(Owner) is not 1 || group.GetValue(Disabled) is not null || verbs.Count == 0)
+            return false;
+
+        using var submenu = group.OpenSubKey($@"{CommandsKey}\Shell");
+        // Match the first registered verb before changing another copy's menu.
+        using var anchor = submenu?.OpenSubKey($@"{ItemName(0, verbs[0])}\command");
+        if (!HasCommand(anchor, CommandLine(executable, verbs[0])))
+            return false;
+
+        return submenu!.SubKeyCount != verbs.Count || !HasVerbs(submenu, executable, verbs);
+    }
+
+    private static bool HasVerbs(RegistryKey submenu, string executable, IReadOnlyList<DesktopMenuVerb> verbs)
+    {
+        for (int index = 0; index < verbs.Count; index++)
+        {
+            var verb = verbs[index];
+            using var item = submenu.OpenSubKey(ItemName(index, verb));
+            using var command = item?.OpenSubKey("command");
+            if (item?.GetValue("MUIVerb") as string != verb.Label || !HasCommand(command, CommandLine(executable, verb)))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool HasCommand(RegistryKey? key, string expected) =>
+        string.Equals(key?.GetValue(string.Empty) as string, expected, StringComparison.OrdinalIgnoreCase);
+
+    private static string ItemName(int index, DesktopMenuVerb verb) => $"{index + 1:D2}.{verb.Name}";
+
+    private static string CommandLine(string executable, DesktopMenuVerb verb) =>
+        $"\"{executable}\" {ActionSwitch} {verb.Name}";
 
     public static void Disable(RegistryKey classes)
     {

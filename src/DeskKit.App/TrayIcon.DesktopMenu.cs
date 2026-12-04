@@ -13,6 +13,7 @@ internal sealed unsafe partial class TrayIcon
 
     public void AttachDesktopMenu(DesktopMenuMailbox mailbox)
     {
+        RefreshDesktopMenu();
         desktopMenu = mailbox;
         mailbox.Attach(() => PostMessageW(window, DesktopMenuWake, 0, 0));
     }
@@ -31,6 +32,7 @@ internal sealed unsafe partial class TrayIcon
                     DesktopMenuAction.Organize => OrganizeCommand,
                     DesktopMenuAction.NewFence => NewFenceCommand,
                     DesktopMenuAction.MapFolder => MapFolderCommand,
+                    DesktopMenuAction.NewNote => NoteCommand,
                     DesktopMenuAction.ToggleVisibility => ToggleFencesCommand,
                     DesktopMenuAction.OpenSearch => SearchCommand,
                     DesktopMenuAction.OpenSettings => SettingsCommand,
@@ -45,6 +47,22 @@ internal sealed unsafe partial class TrayIcon
             }
         }
         finally { desktopMenuRunning = false; }
+    }
+
+    private static void RefreshDesktopMenu()
+    {
+        try
+        {
+            using var classes = Registry.CurrentUser.OpenSubKey(DesktopMenuRegistration.CurrentUserClasses, writable: true);
+            string? executable = Environment.ProcessPath;
+            if (classes is not null && executable is not null &&
+                DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs))
+                DesktopMenuRegistration.NotifyShell();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException)
+        {
+            // A stale or locked registration does not prevent opening the desktop host.
+        }
     }
 
     private static uint DesktopMenuState()

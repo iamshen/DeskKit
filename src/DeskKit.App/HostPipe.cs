@@ -10,7 +10,7 @@ internal sealed class HostPipe
     public Task<bool> TryActivateAsync() => TryRequestAsync(HostProtocol.ActivateRequest);
 
     public Task<bool> TryDesktopActionAsync(DesktopMenuAction action) => TryRequestAsync(DesktopMenuActions.Request(action),
-        action == DesktopMenuAction.OpenSearch ? process => AllowSetForegroundWindow(process) : null);
+        action is DesktopMenuAction.OpenSearch or DesktopMenuAction.NewNote ? process => AllowSetForegroundWindow(process) : null);
 
     private async Task<bool> TryRequestAsync(ReadOnlyMemory<byte> request, Action<uint>? onVerifiedServer = null)
     {

@@ -5,6 +5,7 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 if (args.Length != 1 || !File.Exists(args[0]))
@@ -22,18 +23,31 @@ try
     using var sibling = classes.CreateSubKey(desktopShell + @"\OtherVerb");
     sibling.SetValue("MUIVerb", "Unrelated entry");
     Check(!DesktopMenuRegistration.IsEnabled(classes), "Initial group state");
+    Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup does not opt in");
     DesktopMenuRegistration.Disable(classes);
     using (var unowned = classes.CreateSubKey(groupPath))
     {
         unowned.SetValue("MUIVerb", "Other application");
         Reject(() => DesktopMenuRegistration.Enable(classes, executable, DesktopMenuActions.Verbs));
         Reject(() => DesktopMenuRegistration.Disable(classes));
+        Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup preserves an unowned group");
         Check(unowned.GetValue("MUIVerb") as string == "Other application", "Preserve an unowned group");
     }
     classes.DeleteSubKeyTree(groupPath);
 
-    DesktopMenuRegistration.Enable(classes, Path.Combine(Path.GetTempPath(), "DeskKit Portable", "DeskKit.exe"), DesktopMenuActions.Verbs);
-    DesktopMenuRegistration.Enable(classes, executable, DesktopMenuActions.Verbs);
+    var previousVerbs = DesktopMenuActions.Verbs.Where(verb => verb.Name != "new-note").ToArray();
+    DesktopMenuRegistration.Enable(classes, Path.Combine(Path.GetTempPath(), "DeskKit Portable", "DeskKit.exe"), previousVerbs);
+    Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup preserves another DeskKit installation");
+    DesktopMenuRegistration.Enable(classes, executable, previousVerbs);
+    using (var disabled = classes.OpenSubKey(groupPath, writable: true)!)
+    {
+        disabled.SetValue("LegacyDisable", string.Empty);
+        Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup honors a disabled group");
+        disabled.DeleteValue("LegacyDisable");
+    }
+
+    Check(DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup adds the new note menu to an enabled installation");
+    Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Current registration remains untouched");
     Check(DesktopMenuRegistration.IsEnabled(classes), "Group is enabled");
     var commands = new List<(string Arguments, DesktopMenuAction Action)>();
     using (var group = classes.OpenSubKey(groupPath) ?? throw new InvalidOperationException("Missing group"))
@@ -100,6 +114,11 @@ try
 
     Check(Run(executable, "--desktop-menu-action exit") == 0, "Offline exit completes without mounting the desktop");
     Console.WriteLine($"Native DeskKit.exe relayed {commands.Count} verbs, kept ACTIVATE and PING, rejected invalid commands, and handled offline exit.");
+    string noteArguments = commands.Single(command => command.Action == DesktopMenuAction.NewNote).Arguments;
+    Check(noteArguments == "--desktop-menu-action new-note" &&
+        DesktopMenuActions.Verbs.Any(verb => verb.Name == "new-note" && verb.Label == "新建桌面便签"),
+        "New note uses the documented menu label and command");
+    VerifyNoteCommand(executable, noteArguments);
 }
 finally
 {
@@ -109,16 +128,79 @@ finally
 
 static int Run(string executable, string arguments)
 {
-    using var child = Process.Start(new ProcessStartInfo(executable, arguments)
-    {
-        UseShellExecute = false,
-        CreateNoWindow = true
-    }) ?? throw new InvalidOperationException("Could not start DeskKit.exe.");
+    using var child = Start(executable, arguments);
     if (child.WaitForExit(5000))
         return child.ExitCode;
-    child.Kill();
-    child.WaitForExit();
+    Stop(child);
     throw new TimeoutException($"DeskKit.exe did not exit after {arguments}.");
+}
+
+static void VerifyNoteCommand(string executable, string arguments)
+{
+    var sandbox = Directory.CreateTempSubdirectory("DeskKit 桌面便签-");
+    try
+    {
+        string app = Path.Combine(sandbox.FullName, "DeskKit.exe");
+        File.Copy(executable, app);
+        foreach (string library in Directory.EnumerateFiles(Path.GetDirectoryName(executable)!, "*.dll"))
+            File.Copy(library, Path.Combine(sandbox.FullName, Path.GetFileName(library)));
+        File.Create(Path.Combine(sandbox.FullName, "portable.flag")).Dispose();
+        var data = sandbox.CreateSubdirectory("data");
+        File.WriteAllText(Path.Combine(data.FullName, "layout.json"),
+            """{"version":2,"displays":[{"device_id":"fixture","resolution":{"width":1920,"height":1080},"fences":[]}]}""");
+
+        using (Process host = Start(app, arguments))
+        {
+            try
+            {
+                WaitForNotes(host, 1);
+                Check(Run(app, arguments) == 0, "New note command relays to the existing host");
+                WaitForNotes(host, 2);
+                Check(Run(app, "--desktop-menu-action exit") == 0, "Desktop menu exits the active host");
+                Check(host.WaitForExit(5000) && host.ExitCode == 0, "Host exits normally after adding notes");
+            }
+            finally { Stop(host); }
+        }
+
+        using (Process host = Start(app, string.Empty))
+        {
+            try
+            {
+                WaitForNotes(host, 2);
+                Check(Run(app, "--desktop-menu-action exit") == 0 && host.WaitForExit(5000) && host.ExitCode == 0,
+                    "Host reopened the two persisted notes");
+            }
+            finally { Stop(host); }
+        }
+
+        Console.WriteLine("Native DeskKit.exe: cold action created one note, running action created a second, restart restored both.");
+    }
+    finally { sandbox.Delete(recursive: true); }
+}
+
+static Process Start(string executable, string arguments) =>
+    Process.Start(new ProcessStartInfo(executable, arguments) { UseShellExecute = false, CreateNoWindow = true })
+        ?? throw new InvalidOperationException("Could not start DeskKit.exe.");
+
+static void Stop(Process process)
+{
+    if (process.HasExited)
+        return;
+
+    process.Kill();
+    process.WaitForExit();
+}
+
+static void WaitForNotes(Process process, int expected)
+{
+    var elapsed = Stopwatch.StartNew();
+    while (!process.HasExited && elapsed.Elapsed < TimeSpan.FromSeconds(5))
+    {
+        if (Native.CountNotes((uint)process.Id) == expected)
+            return;
+        Thread.Sleep(20);
+    }
+    throw new TimeoutException($"Expected {expected} native note windows.");
 }
 
 static void Check(bool condition, string verification)
@@ -134,8 +216,44 @@ static void Reject(Action action)
     throw new InvalidOperationException("The registry operation must reject a group without the DeskKit owner marker.");
 }
 
-internal static partial class Native
+internal static unsafe partial class Native
 {
     [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int RegLoadAppKeyW(string file, out SafeRegistryHandle result, uint access, uint options, uint reserved);
+
+    internal static int CountNotes(uint owner)
+    {
+        var windows = new Notes { Owner = owner };
+        EnumWindows(&CountNoteWindow, (nint)(&windows));
+        return windows.Count;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static int CountNoteWindow(nint window, nint context)
+    {
+        var notes = (Notes*)context;
+        GetWindowThreadProcessId(window, out uint owner);
+        if (owner != notes->Owner || !IsWindowVisible(window))
+            return 1;
+        char* name = stackalloc char[64];
+        int length = GetClassNameW(window, name, 64);
+        if (new ReadOnlySpan<char>(name, length).SequenceEqual("DeskKit.Note"))
+            notes->Count++;
+        return 1;
+    }
+
+    private struct Notes
+    {
+        public uint Owner;
+        public int Count;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(delegate* unmanaged[Stdcall]<nint, nint, int> callback, nint context);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint window, out uint owner);
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int GetClassNameW(nint window, char* name, int capacity);
 }

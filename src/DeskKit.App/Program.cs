@@ -168,8 +168,8 @@ internal sealed class MountedDesktop : IDisposable
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show);
-                tray.AttachDesktopMenu(menu);
                 tray.NewNote = notes.Create;
+                tray.AttachDesktopMenu(menu);
                 if (fences.HasWindows)
                 {
                     if (fences.DoubleClickEnabled)
