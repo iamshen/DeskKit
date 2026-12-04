@@ -83,3 +83,10 @@ DeskKit SHALL 在默认 App win-x64 Native AOT 发布中应用已完成真实安
 #### Scenario: 发布和复训
 - **WHEN** 正常发布 win-x64 Native AOT App 或设置方法顺序覆盖
 - **THEN** 使用对应顺序，并在维护验收时以同源 MSI 对照四窗驻留、冷启动、刷新与原生桌面恢复
+
+### Requirement: 首帧离群的分段观测
+DeskKit SHALL 能从隔离安全挂载夹具同时检视首帧原生提交、真实图标数、同步观察和宿主可用。
+
+#### Scenario: 短启动基线交替启用同步
+- **WHEN** 同一已发布原生 binary 在独立便携资料目录交替启用同步
+- **THEN** 脚本保留各阶段 QPC 以及真实首帧图标数，守护与恢复在各轮结束时仍可复核

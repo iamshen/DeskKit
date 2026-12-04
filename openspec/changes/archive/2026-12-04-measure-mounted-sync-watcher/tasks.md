@@ -5,3 +5,5 @@
 
 实测 Windows 11 22631，便携挂载宿主，实际 AOT a54ed82，DeskKit.exe SHA256 87F44D0C8285C37DF926C0198795D651BBCB72A4D88C646D2518CEA0AB12F9F7。命令参数 --rounds 2 --settle 3 --sync-watcher --check-thresholds。两轮均观察到同步锁，正常退出及强杀检查通过；逐阶段原始记录见 results.jsonl。
 - [ ] 产品指标。四窗合计 35,459,072 / 35,438,592 B，可用启动 369.88 / 2327.30 ms，首轮刷新超过 200 ms。门槛断言退出码 1。此次数据只描述当时宿主负载下的绝对值，未隔离同步开关的增量。
+
+[首帧离群复验](../2026-12-04-trace-mounted-first-frame-outlier/delivery.md) 用相同发布二进制交替八对未自然复现，受控图标协议超时复现了相近延迟。历史慢轮在原生首帧之前，缺首帧图标数及分段记录，原因待证。
