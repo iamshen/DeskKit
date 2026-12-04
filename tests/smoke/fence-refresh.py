@@ -147,8 +147,9 @@ def verify(preview, folder, cold_rounds, warm_rounds):
         name = preview.submitted(start, 1)
         icon = preview.submitted(start, 1, 1)
         file_add = milliseconds(start, name)
+        visible_add = milliseconds(start, seen_name)
         print(f"{kind} {index} add_name_frame={file_add:.1f}ms "
-              f"pixel_upper={milliseconds(start, seen_name):.1f}ms "
+              f"pixel_upper={visible_add:.1f}ms "
               f"icon_frame={milliseconds(start, icon):.1f}ms icon_pixel_upper={milliseconds(start, seen_icon):.1f}ms",
               flush=True)
 
@@ -158,9 +159,10 @@ def verify(preview, folder, cold_rounds, warm_rounds):
         seen_clear = preview.changed(blank, lambda pixels, previous: pixels == previous)
         clear = preview.submitted(start, 0, 0)
         file_delete = milliseconds(start, clear)
-        print(f"{kind} {index} delete_frame={file_delete:.1f}ms pixel_upper={milliseconds(start, seen_clear):.1f}ms",
+        visible_delete = milliseconds(start, seen_clear)
+        print(f"{kind} {index} delete_frame={file_delete:.1f}ms pixel_upper={visible_delete:.1f}ms",
               flush=True)
-        if file_add > 200 or file_delete > 200:
+        if max(file_add, file_delete, visible_add, visible_delete) > 200:
             over.append(index)
     start = ticks()
     file.write_text("transient fixture", encoding="utf-8")
@@ -170,7 +172,7 @@ def verify(preview, folder, cold_rounds, warm_rounds):
     assert all(tick < start or items == 0 for tick, items, _ in preview.records)
     print(f"burst coalesced: empty_frame={milliseconds(start, settled):.1f}ms", flush=True)
     if over:
-        raise AssertionError(f"file name or deletion frame exceeded 200ms in rounds {over}")
+        raise AssertionError(f"file name or deletion exceeded the 200ms frame or pixel upper bound in rounds {over}")
 
 
 def main():
