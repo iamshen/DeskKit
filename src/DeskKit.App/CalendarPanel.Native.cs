@@ -27,6 +27,12 @@ internal sealed unsafe partial class CalendarPanel
     [DllImport("user32", ExactSpelling = true)] private static extern nint GetWindowLongPtrW(nint window, int index);
     [DllImport("user32")] private static extern nint GetDlgItem(nint window, int id);
     [DllImport("user32")] private static extern uint GetDpiForWindow(nint window);
+    [DllImport("user32")] private static extern int GetDlgCtrlID(nint window);
+    [DllImport("user32")] private static extern short GetKeyState(int key);
+    [DllImport("user32")] private static extern bool GetWindowRect(nint window, out Rect bounds);
+    [DllImport("user32")] private static extern bool GetClientRect(nint window, out Rect bounds);
+    [DllImport("user32")] private static extern bool MapDialogRect(nint window, ref Rect bounds);
+    [DllImport("user32")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int w, int h, uint flags);
     [DllImport("user32")] private static extern bool ShowWindow(nint window, int command);
     [DllImport("user32")] private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32")] private static extern nint SetFocus(nint window);

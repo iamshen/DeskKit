@@ -1,0 +1,80 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using DeskKit.Widgets;
+
+namespace DeskKit.App;
+
+internal sealed unsafe partial class CalendarPanel
+{
+    private const int UpcomingToggleId = 8, UpcomingLabelId = 9, UpcomingListId = 10;
+    private const short CalendarCollapsedHeight = 291, CalendarExpandedHeight = 366;
+    private bool upcomingExpanded;
+
+    private void ToggleUpcoming()
+    {
+        bool expanded = !upcomingExpanded;
+        if (expanded)
+            RefreshUpcoming();
+
+        var requested = new Rect { Bottom = expanded ? CalendarExpandedHeight : CalendarCollapsedHeight };
+        if (!MapDialogRect(window, ref requested) || !GetWindowRect(window, out var outer) || !GetClientRect(window, out var inner))
+            throw new Win32Exception();
+        int frame = outer.Bottom - outer.Top - inner.Bottom;
+        if (!SetWindowPos(window, 0, 0, 0, outer.Right - outer.Left, requested.Bottom + frame, 0x16))
+            throw new Win32Exception();
+
+        upcomingExpanded = expanded;
+        ShowWindow(GetDlgItem(window, UpcomingLabelId), expanded ? 8 : 0);
+        ShowWindow(GetDlgItem(window, UpcomingListId), expanded ? 8 : 0);
+        SetWindowTextW(GetDlgItem(window, UpcomingToggleId), expanded ? "收起近期日程和待办" : "展开近期日程和待办");
+    }
+
+    private void RefreshUpcoming()
+    {
+        long start = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        long end = new DateTimeOffset(DateTime.Today.AddDays(7)).ToUnixTimeSeconds();
+        var calendar = new CalendarStore(directory).List(start, end).Select(item =>
+            (Time: item.StartAt, Label: $"日程  {DisplayTime(item.StartAt)}  {item.Title}"));
+        var todos = new TodoStore(directory).Upcoming(start, end).Select(item =>
+            (Time: item.DueAt, Label: $"待办  {DisplayTime(item.DueAt)}  {item.Content}"));
+        nint list = GetDlgItem(window, UpcomingListId);
+        SendMessageW(list, 0x184, 0, 0);
+        foreach (var item in calendar.Concat(todos).OrderBy(item => item.Time))
+            SendText(list, 0x180, 0, item.Label);
+    }
+
+    private static string DisplayTime(long time) => $"{DateTimeOffset.FromUnixTimeSeconds(time).ToLocalTime():M月d日 HH:mm}";
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint FooterKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
+    {
+        if (message == 0x102 && key == 9)
+            return 0;
+        if (message == 0x100 && key == 9 && GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel panel)
+        {
+            int date = 100 + (panel.selected - panel.firstCell).Days;
+            bool back = GetKeyState(0x10) < 0;
+            int next = (GetDlgCtrlID(hwnd), back) switch
+            {
+                (1, true) => panel.upcomingExpanded ? UpcomingListId : UpcomingToggleId,
+                (1, false) => 2,
+                (2, true) => 1,
+                (2, false) => 3,
+                (3, true) => 2,
+                (3, false) => date,
+                (7, true) => date,
+                (7, false) => 6,
+                (6, true) => 7,
+                (6, false) => UpcomingToggleId,
+                (UpcomingToggleId, true) => 6,
+                (UpcomingToggleId, false) when panel.upcomingExpanded => UpcomingListId,
+                (UpcomingListId, true) => UpcomingToggleId,
+                _ => 1
+            };
+            SetFocus(GetDlgItem(panel.window, next));
+            return 0;
+        }
+        return DefSubclassProc(hwnd, message, key, lParam);
+    }
+}

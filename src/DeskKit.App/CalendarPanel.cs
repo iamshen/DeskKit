@@ -44,6 +44,9 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                 for (int i = 100; i < 142; i++)
                     if (!SetWindowSubclass(GetDlgItem(window, i), &DateKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
+                foreach (int id in new[] { 1, 2, 3, 6, 7, UpcomingToggleId, UpcomingListId })
+                    if (!SetWindowSubclass(GetDlgItem(window, id), &FooterKeyProc, 1, GCHandle.ToIntPtr(self)))
+                        throw new Win32Exception();
                 display = CalendarDisplay.Read(directory);
                 renderer = new();
                 SelectDate(DateTime.Today);
@@ -68,6 +71,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
         if (self.IsAllocated) self.Free();
         renderer?.Dispose();
         renderer = null;
+        upcomingExpanded = false;
     }
 
     private void SelectDate(DateTime date)
@@ -99,11 +103,15 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
             var end = DateTimeOffset.FromUnixTimeSeconds(item.EndAt).ToLocalTime();
             SendText(list, 0x180, 0, $"{start:M/d HH:mm} – {end:M/d HH:mm}  {item.Title}");
         }
+        if (upcomingExpanded)
+            RefreshUpcoming();
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint DateKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
     {
+        if (message == 0x102 && key == 9)
+            return 0;
         if ((message == 0x203 || (message == 0x100 && key == 13)) &&
             GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel editorOwner)
         {
@@ -112,6 +120,11 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
         }
         if (message == 0x100 && GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel panel)
         {
+            if (key == 9)
+            {
+                SetFocus(GetDlgItem(panel.window, GetKeyState(0x10) < 0 ? 3 : 7));
+                return 0;
+            }
             DateTime date = panel.selected;
             DateTime? next = key switch
             {
@@ -155,6 +168,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                     else if (id == 2 && panel.selected.Year < 9999) panel.SelectDate(panel.selected.AddMonths(1));
                     else if (id == 3) panel.SelectDate(DateTime.Today);
                     else if (id == 7) panel.NewEvent();
+                    else if (id == UpcomingToggleId) panel.ToggleUpcoming();
                     else if (id is >= 100 and < 142) panel.SelectDate(panel.firstCell.AddDays(id - 100));
                     return 1;
                 case 0x2B:
