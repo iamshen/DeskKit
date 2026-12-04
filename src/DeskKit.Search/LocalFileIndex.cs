@@ -111,18 +111,30 @@ public sealed class LocalFileIndex : IDisposable
         string cacheName = Path.GetFileName(cache);
         bool IncludeEntry(ref FileSystemEntry entry) => !entry.IsDirectory ||
             !entry.FileName.Equals(cacheName, StringComparison.OrdinalIgnoreCase) || OutsideCache(entry.ToFullPath());
+        // Match the spelling returned by enumeration. Windows also supports case-sensitive directories.
+        var explicitRoots = new HashSet<string>(StringComparer.Ordinal);
         foreach (string configured in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!Directory.Exists(configured))
                 continue;
-            string root = Path.GetFullPath(configured);
-            if (!OutsideCache(root) || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-                continue;
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(configured));
+            if (OutsideCache(root) && (File.GetAttributes(root) & FileAttributes.ReparsePoint) == 0)
+                explicitRoots.Add(root);
+        }
+
+        var boundaryNames = explicitRoots.Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal)
+            .GetAlternateLookup<ReadOnlySpan<char>>();
+        bool Recurse(ref FileSystemEntry entry) => IncludeEntry(ref entry) &&
+            (!boundaryNames.Contains(entry.FileName) || !explicitRoots.Contains(entry.ToFullPath()));
+
+        foreach (string root in explicitRoots)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             var files = new FileSystemEnumerable<FileEntry>(root,
                 static (ref FileSystemEntry entry) => new(entry.ToFullPath(), entry.FileName.ToString(), entry.IsDirectory), options)
             {
-                ShouldRecursePredicate = IncludeEntry,
+                ShouldRecursePredicate = explicitRoots.Count > 1 ? Recurse : IncludeEntry,
                 ShouldIncludePredicate = IncludeEntry
             };
             foreach (var item in files)

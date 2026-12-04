@@ -27,7 +27,10 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-index-settings-") as directory:
     data = Path(directory)
     target = data / "临时 文档"
     target.mkdir()
-    sample = target / "scope-sample.txt"
+    nested = target / "Nested"
+    nested.mkdir()
+    sample = nested / "scope-sample.txt"
+    root_lines = "\r\n".join((str(target), str(nested)))
     sample.write_text("example", encoding="utf8")
     settings = data / "settings.json"
     settings.write_text('{"search":{"index_roots":[],"future":17}}', encoding="utf8")
@@ -41,13 +44,13 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-index-settings-") as directory:
             paths = child(dialog, 108)
             wait(lambda: bool(child(dialog, 108)))
             paths = child(dialog, 108)
-            assert text(paths) == ("" if active else str(target))
-            entry = c.create_unicode_buffer((str(target) + "\r\n" + str(target)) if active else "")
+            assert text(paths) == ("" if active else root_lines)
+            entry = c.create_unicode_buffer((root_lines + "\r\n" + str(target)) if active else "")
             send(paths, 0xc, 0, c.addressof(entry))
             assert post(child(dialog, 1), 0xf5, 0, 0)
             wait(lambda: not is_window(dialog))
             assert json.loads(settings.read_text(encoding="utf8"))["search"] == {
-                "index_roots":[str(target)] if active else [], "future":17}
+                "index_roots":[str(target), str(nested)] if active else [], "future":17}
             assert post(tray, 0x111, 11, 0)
             panel = owned(proc, "#32770", "桌匣快捷搜索")
             query = c.create_unicode_buffer("scope-sample")
@@ -60,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-index-settings-") as directory:
                 try:
                     with closing(sqlite3.connect(database)) as db:
                         rows = db.execute("SELECT file_path FROM indexed_files").fetchall()
-                        return rows == ([(str(sample),)] if active else [])
+                        return set(rows) == ({(str(nested),), (str(sample),)} if active else set())
                 except sqlite3.OperationalError:
                     return False
             wait(indexed)

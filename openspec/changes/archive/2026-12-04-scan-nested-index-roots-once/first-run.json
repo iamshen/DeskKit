@@ -1,0 +1,86 @@
+[
+  {
+    "nested": false,
+    "pair": 1,
+    "candidate": false,
+    "rows": 6006,
+    "ms": 55.22
+  },
+  {
+    "nested": false,
+    "pair": 1,
+    "candidate": true,
+    "rows": 6006,
+    "ms": 131.9
+  },
+  {
+    "nested": false,
+    "pair": 2,
+    "candidate": true,
+    "rows": 6006,
+    "ms": 55.38
+  },
+  {
+    "nested": false,
+    "pair": 2,
+    "candidate": false,
+    "rows": 6006,
+    "ms": 54.8
+  },
+  {
+    "nested": false,
+    "pair": 3,
+    "candidate": false,
+    "rows": 6006,
+    "ms": 54.12
+  },
+  {
+    "nested": false,
+    "pair": 3,
+    "candidate": true,
+    "rows": 6006,
+    "ms": 55.07
+  },
+  {
+    "nested": true,
+    "pair": 1,
+    "candidate": false,
+    "rows": 6006,
+    "ms": 87.8
+  },
+  {
+    "nested": true,
+    "pair": 1,
+    "candidate": true,
+    "rows": 6006,
+    "ms": 54.45
+  },
+  {
+    "nested": true,
+    "pair": 2,
+    "candidate": true,
+    "rows": 6006,
+    "ms": 55.35
+  },
+  {
+    "nested": true,
+    "pair": 2,
+    "candidate": false,
+    "rows": 6006,
+    "ms": 87.95
+  },
+  {
+    "nested": true,
+    "pair": 3,
+    "candidate": false,
+    "rows": 6006,
+    "ms": 90.13
+  },
+  {
+    "nested": true,
+    "pair": 3,
+    "candidate": true,
+    "rows": 6006,
+    "ms": 57.08
+  }
+]
