@@ -9,6 +9,8 @@ namespace DeskKit.App;
 
 internal sealed unsafe partial class CalendarPanel(string directory, bool desktopHosted = false) : IDisposable
 {
+    private readonly bool hosted = desktopHosted;
+    private const nuint DayTimer = 0xD401;
     private WidgetPanelWindow? placement;
     private GCHandle self;
     private nint window;
@@ -52,7 +54,8 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 display = CalendarDisplay.Read(directory);
                 milestone = CalendarMilestone.Read(directory);
                 SelectDate(DateTime.Today);
-                placement = new(window, directory, "calendar_window", "月历", desktopHosted);
+                ScheduleDayRefresh();
+                placement = new(window, directory, "calendar_window", "月历", hosted);
                 placement.Initialize();
             }
             catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
@@ -66,6 +69,11 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         placement?.AfterShow();
         SetForegroundWindow(window);
         SetFocus(GetDlgItem(window, 100 + (selected - firstCell).Days));
+    }
+
+    public void ClockChanged()
+    {
+        if (window != 0) SendMessageW(window, 0x113, DayTimer, 0);
     }
 
     public void RefreshPosition() => placement?.DisplayChanged();
@@ -93,6 +101,15 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     {
         renderer?.Dispose();
         renderer = null;
+    }
+
+    private void ScheduleDayRefresh()
+    {
+        KillTimer(window, DayTimer);
+        var now = DateTimeOffset.Now;
+        var midnight = new DateTimeOffset(now.Date.AddDays(1));
+        uint delay = (uint)Math.Max(1, Math.Ceiling((midnight - now).TotalMilliseconds));
+        SetTimer(window, DayTimer, delay, 0);
     }
 
     private void SelectDate(DateTime date)
@@ -204,9 +221,10 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                     if (panel.drawingIdle.ShouldRelease(hwnd))
                         panel.ReleaseDrawing();
                     return 1;
-                case 0x113 when wParam == MilestoneTimer:
-                    panel.ScheduleMilestoneRefresh();
-                    if (panel.upcomingExpanded && panel.milestone is not null) panel.RefreshUpcoming();
+                case 0x001E when !panel.hosted: // The normal host forwards the system broadcast via its tray.
+                case 0x113 when wParam == DayTimer:
+                    panel.ScheduleDayRefresh();
+                    panel.SelectDate(panel.selected);
                     return 1;
                 case 0x2B:
                     var item = (DrawItem*)lParam;

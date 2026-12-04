@@ -276,6 +276,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.ConfigureSearch(search.Show, dataDirectory);
                 tray.NewNote = notes.Create;
                 tray.ConfigureActionHotkeys(dataDirectory);
+                tray.TimeChanged = calendar.ClockChanged;
                 tray.DisplayChanged = () =>
                 {
                     notes.RefreshPinnedMonitors();

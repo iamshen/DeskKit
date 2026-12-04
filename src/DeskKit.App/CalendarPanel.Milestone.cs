@@ -11,7 +11,6 @@ internal sealed unsafe partial class CalendarPanel
     private const int MilestoneButtonId = 11;
     private const int MilestoneNameId = 201, MilestoneDateId = 202, MilestoneAnnualId = 203, MilestoneErrorId = 204;
     private const int ClearMilestoneId = 3;
-    private const nuint MilestoneTimer = 0xD401;
     private CalendarMilestone? milestone;
 
     private void ApplyMilestone(CalendarMilestone? value)
@@ -29,16 +28,6 @@ internal sealed unsafe partial class CalendarPanel
         string kind = milestone.Annual ? "纪念日" : "倒数日";
         string distance = days switch { 0 => "今天", > 0 => $"还有 {days} 天", _ => $"已过去 {-days} 天" };
         SendText(list, 0x180, 0, $"{kind}  {milestone.Title}  {occurrence:yyyy-MM-dd}  {distance}");
-    }
-
-    private void ScheduleMilestoneRefresh()
-    {
-        KillTimer(window, MilestoneTimer);
-        if (!upcomingExpanded || milestone is null) return;
-        var now = DateTimeOffset.Now;
-        var midnight = new DateTimeOffset(now.Date.AddDays(1));
-        uint delay = (uint)Math.Max(1, Math.Ceiling((midnight - now).TotalMilliseconds));
-        SetTimer(window, MilestoneTimer, delay, 0);
     }
 
     private void EditMilestone()
@@ -64,7 +53,6 @@ internal sealed unsafe partial class CalendarPanel
             else if (result != 0 && upcomingExpanded)
             {
                 RefreshUpcoming();
-                ScheduleMilestoneRefresh();
             }
         }
     }
