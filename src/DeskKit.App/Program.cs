@@ -248,7 +248,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
                 tray.NewNote = notes.Create;
-                tray.ConfigureNoteHotkey(dataDirectory);
+                tray.ConfigureActionHotkeys(dataDirectory);
                 tray.DisplayChanged = () =>
                 {
                     notes.RefreshPinnedMonitors();

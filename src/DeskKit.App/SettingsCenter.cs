@@ -38,8 +38,8 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             {
                 initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
-                roots = tray is null ? [] : FileSearchRoots.Read(directory),
-                preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
+                roots = tray?.HasSearch == true ? FileSearchRoots.Read(directory) : [],
+                preferEverything = tray?.HasSearch == true && FileSearchRoots.PreferEverything(directory, previewSearch),
                 syncFolder = WidgetSyncFolder.Read(directory), todoDisplay = TodoDisplay.Read(directory),
                 reminderSound = WidgetReminderSound.Read(directory), noteDefaults = NoteDefaults.Read(directory) };
             using var template = center.BuildPages();
@@ -62,7 +62,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     {
         SaveAppearance(hwnd);
         SaveDesktopDoubleClick(hwnd);
-        if (tray is not null)
+        if (tray?.HasSearch == true)
         {
             int size = GetWindowTextLengthW(GetDlgItem(hwnd, 108)) + 1;
             var rootText = new char[size];
@@ -73,12 +73,6 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             int length = GetDlgItemTextW(hwnd, 106, buffer, 128);
             string requested = new(buffer, 0, length);
             if (requested != tray.SearchShortcut) tray.ChangeSearchShortcut(directory, requested);
-            if (tray.CanConfigureNoteHotkey)
-            {
-                string noteChord = ReadControlText(hwnd, NoteHotkeyFieldId).Trim();
-                if (noteChord != tray.NewNoteShortcut)
-                    tray.ChangeNoteHotkey(directory, noteChord);
-            }
             bool nextPreference = IsDlgButtonChecked(hwnd, 109) == 1;
             bool rootsChanged = !nextRoots.SequenceEqual(roots, StringComparer.OrdinalIgnoreCase);
             bool preferenceChanged = nextPreference != preferEverything;
@@ -89,6 +83,18 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 preferEverything = nextPreference;
                 search?.Close();
             }
+        }
+        if (tray?.CanConfigureNoteHotkey == true)
+        {
+            string noteChord = ReadControlText(hwnd, NoteHotkeyFieldId).Trim();
+            if (noteChord != tray.NewNoteShortcut)
+                tray.ChangeNoteHotkey(directory, noteChord);
+        }
+        if (tray?.CanConfigureVisibilityHotkey == true)
+        {
+            string visibilityChord = ReadControlText(hwnd, VisibilityHotkeyFieldId).Trim();
+            if (visibilityChord != tray.VisibilityShortcut)
+                tray.ChangeVisibilityHotkey(directory, visibilityChord);
         }
         SaveRulesPolicy(hwnd);
         SaveDesktopMenu(hwnd);

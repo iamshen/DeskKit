@@ -78,7 +78,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public void Dispose()
     {
         UnregisterSearchHotKey();
-        UnregisterNoteHotkey();
+        noteHotkey.Unregister(window);
+        visibilityHotkey.Unregister(window);
         desktopMenu?.Dispose();
         desktopMenu = null;
         desktopClicks?.Dispose();
@@ -104,16 +105,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 self.CheckWidgetReminders();
                 return 0;
             }
-            if (message == 0x0312 && self.searchHotKeyRegistered && wParam == (nuint)self.searchHotKeyId)
-            {
-                self.Command(SearchCommand);
+            if (message == 0x0312 && self.DispatchHotkey(wParam))
                 return 0;
-            }
-            if (message == 0x0312 && self.noteHotkeyRegistered && wParam == (nuint)self.noteHotkeyId)
-            {
-                self.Command(NoteCommand);
-                return 0;
-            }
             if (message == DesktopMenuWake)
             {
                 self.RunDesktopMenuActions();
@@ -147,7 +140,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             if (mapFolder is not null)
                 AppendMenuW(menu, 0, MapFolderCommand, "映射文件夹");
             if (ToggleFences is not null)
-                AppendMenuW(menu, 0, ToggleFencesCommand, "显示或隐藏格子");
+                AppendMenuW(menu, 0, ToggleFencesCommand, visibilityHotkey.Registered ? "显示或隐藏格子\t" + VisibilityShortcut : "显示或隐藏格子");
             if (OpenSettings is not null)
                 AppendMenuW(menu, 0, SettingsCommand, "设置中心");
             if (OpenCalendar is not null)
@@ -157,7 +150,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             if (OpenNoteBin is not null)
                 AppendMenuW(menu, 0, 13, "便签回收站");
             if (NewNote is not null)
-                AppendMenuW(menu, 0, NoteCommand, noteHotkeyRegistered ? "新建桌面便签\t" + NewNoteShortcut : "新建桌面便签");
+                AppendMenuW(menu, 0, NoteCommand, noteHotkey.Registered ? "新建桌面便签\t" + NewNoteShortcut : "新建桌面便签");
             if (openSearch is not null)
                 AppendMenuW(menu, 0, SearchCommand, searchHotKeyRegistered ? "快捷搜索\t" + SearchShortcut : "快捷搜索");
             if (desktopMenu is not null)

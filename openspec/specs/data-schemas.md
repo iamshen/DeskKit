@@ -188,7 +188,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
 
 `desktop.detect_conflicts` 为可选布尔值，默认在启动时检测同类桌面整理软件。
 
-`shortcuts.new_note` 为可选的 Windows 全局组合键字符串，缺省时停用新建便签快捷键。
+`shortcuts.new_note` 为可选的 Windows 全局组合键字符串，缺省时停用新建便签快捷键。`shortcuts.toggle_fences` 同样为可选字符串，用于显示和隐藏桌面格子。
 
 ```json
 {
@@ -204,7 +204,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
     "detect_conflicts": true
   },
   "shortcuts": {
-    "new_note": "Ctrl+Alt+Shift+N"
+    "new_note": "Ctrl+Alt+Shift+N",
+    "toggle_fences": "Ctrl+Alt+Shift+H"
   }
 }
 ```

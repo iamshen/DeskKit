@@ -111,7 +111,7 @@ def verify(process, tray, profile, first, second):
     policy.wait_for(lambda: notes(profile) == 2)
 
 
-def restart(process, tray, profile, second):
+def restart(process, tray, profile, second, visibility):
     assert not is_free(second)
     dispatch(tray, 3, second)
     policy.wait_for(lambda: notes(profile) == 3)
@@ -121,37 +121,44 @@ def restart(process, tray, profile, second):
     assert is_free(second)
     dispatch(tray, 3, second)
     path = profile / "settings.json"
-    assert json.loads(path.read_text(encoding="utf-8"))["shortcuts"] == {"future": 17}
+    assert json.loads(path.read_text(encoding="utf-8"))["shortcuts"] == {"future": 17, "toggle_fences": chord(visibility)}
 
 
 with tempfile.TemporaryDirectory(prefix="DeskKit-note-hotkey-") as temp:
     folder = Path(temp)
     prepare_empty_layout(folder)
     profile = folder / "data"
-    original = {"search": {"index_roots": []}, "shortcuts": {"future": 17}}
-    (profile / "settings.json").write_text(json.dumps(original), encoding="utf-8")
     (folder / "portable.flag").touch()
     shutil.copyfile(exe, folder / "DeskKit.exe")
     for dll in exe.parent.glob("*.dll"):
         shutil.copyfile(dll, folder / dll.name)
     available = [key for key in "NJKUE" if is_free(key)]
-    assert len(available) >= 2
-    first, second = available[:2]
+    assert len(available) >= 3
+    first, second, visibility = available[:3]
+    original = {"search": {"index_roots": []}, "shortcuts": {"future": 17, "toggle_fences": chord(visibility)}}
+    (profile / "settings.json").write_text(json.dumps(original), encoding="utf-8")
     for trial in (0, 1):
         process = subprocess.Popen([folder / "DeskKit.exe"])
         try:
             tray = owned(process, "DeskKit.Tray")
+            assert not is_free(visibility)
+            dialog, _ = settings(process, tray, "" if trial == 0 else chord(second))
+            visibility_field = child(dialog, 154)
+            value = c.create_unicode_buffer(256)
+            assert visibility_field and send(visibility_field, 0x0d, len(value), c.addressof(value))
+            assert value.value == chord(visibility)
+            policy.close(process, dialog, 2)
             if trial == 0:
                 verify(process, tray, profile, first, second)
             else:
-                restart(process, tray, profile, second)
+                restart(process, tray, profile, second, visibility)
             assert policy.post(tray, 0x111, 2, 0)
             assert process.wait(5) == 0
         finally:
             if process.poll() is None:
                 process.terminate()
                 process.wait()
-        assert is_free(first) and is_free(second)
+        assert is_free(first) and is_free(second) and is_free(visibility)
     assert notes(profile) == 3
 print("note_hotkey=True normal_host=True windows_registration=True collision_preserves_old=True write_failure_preserves_old=True "
-      "note_created=True restart=True disabled_and_released=True")
+      "note_created=True restart=True disabled_and_released=True mounted_visibility_binding=True")

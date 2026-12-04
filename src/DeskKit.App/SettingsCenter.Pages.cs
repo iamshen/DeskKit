@@ -7,6 +7,7 @@ internal sealed partial class SettingsCenter
 {
     private const ushort RestoreNativeDesktopId = 149;
     private const ushort NoteHotkeyLabelId = 151, NoteHotkeyFieldId = 152;
+    private const ushort VisibilityHotkeyLabelId = 153, VisibilityHotkeyFieldId = 154;
     private const int NavigationId = 112, NavigationLabelId = 113, PageTitleId = 114, DividerId = 115;
     private const int AppearanceThemeId = 116, AppearanceIconSizeId = 117, RulesStateId = 118;
     private const nuint PageSelectionChanged = (1u << 16) | NavigationId; // LBN_SELCHANGE
@@ -16,13 +17,18 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         InitializeSliderClass();
-        bool canRebuild = tray is not null && search is not null;
-        int count = tray is null ? 61 : canRebuild ? 68 : 66;
+        bool hasSearch = tray?.HasSearch == true;
+        bool canRebuild = hasSearch && search is not null;
+        bool noteHotkey = tray?.CanConfigureNoteHotkey == true;
+        bool visibilityHotkey = tray?.CanConfigureVisibilityHotkey == true;
+        int count = 61 + (hasSearch ? 5 : 0) + (canRebuild ? 2 : 0);
         if (tray?.HasDesktopMenu == true)
             count++;
         if (tray?.HasDesktopHost == true)
             count++;
-        if (tray?.CanConfigureNoteHotkey == true)
+        if (noteHotkey)
+            count += 2;
+        if (visibilityHotkey)
             count += 2;
         var template = new NativeDialogTemplate("设置中心", 350, 242, (ushort)count);
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
@@ -93,24 +99,34 @@ internal sealed partial class SettingsCenter
         template.Item(122, 172, 55, 17, SynchronizeId, 0x80, "立即同步", child | tab);
         template.Item(183, 172, 157, 32, SyncStatusId, 0x82, "", child);
 
-        if (tray is not null)
+        if (hasSearch)
         {
-            bool noteHotkey = tray.CanConfigureNoteHotkey;
             short searchHotkeyWidth = noteHotkey ? (short)104 : (short)218;
             template.Item(122, 32, searchHotkeyWidth, 12, 105, 0x82, "快捷搜索组合键", child);
-            template.Item(122, 46, searchHotkeyWidth, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
-            if (noteHotkey)
-            {
-                template.Item(236, 32, 104, 12, NoteHotkeyLabelId, 0x82, "新建便签（留空停用）", child);
-                template.Item(236, 46, 104, 15, NoteHotkeyFieldId, 0x81, tray.NewNoteShortcut, child | tab | 0x80, 0x200);
-            }
-            template.Item(122, 65, 218, 16, 109, 0x80, "优先使用 Everything", child | tab | 3);
-            template.Item(122, 86, 218, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
-            template.Item(122, 100, 218, 37, 108, 0x81, string.Join(Environment.NewLine, roots), child | tab | 0x002010c4, 0x200);
+            template.Item(122, 46, searchHotkeyWidth, 15, 106, 0x81, tray!.SearchShortcut, child | tab | 0x80, 0x200);
+        }
+        if (noteHotkey)
+        {
+            short left = hasSearch ? (short)236 : (short)122;
+            template.Item(left, 32, 104, 12, NoteHotkeyLabelId, 0x82, "新建便签（留空停用）", child);
+            template.Item(left, 46, 104, 15, NoteHotkeyFieldId, 0x81, tray!.NewNoteShortcut, child | tab | 0x80, 0x200);
+        }
+        if (visibilityHotkey)
+        {
+            short row = hasSearch || noteHotkey ? (short)67 : (short)32;
+            template.Item(122, row, 218, 12, VisibilityHotkeyLabelId, 0x82, "桌面图标显隐（留空停用）", child);
+            template.Item(122, (short)(row + 14), 104, 15, VisibilityHotkeyFieldId, 0x81, tray!.VisibilityShortcut, child | tab | 0x80, 0x200);
+        }
+        if (hasSearch)
+        {
+            int offset = visibilityHotkey ? 36 : 0;
+            template.Item(122, (short)(65 + offset), 218, 16, 109, 0x80, "优先使用 Everything", child | tab | 3);
+            template.Item(122, (short)(86 + offset), 218, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
+            template.Item(122, (short)(100 + offset), 218, 37, 108, 0x81, string.Join(Environment.NewLine, roots), child | tab | 0x002010c4, 0x200);
             if (canRebuild)
             {
-                template.Item(122, 144, 87, 18, RebuildId, 0x80, "重建本地索引", child | tab);
-                template.Item(215, 147, 125, 16, RebuildStatusId, 0x82, "", child);
+                template.Item(122, (short)(144 + offset), 87, 18, RebuildId, 0x80, "重建本地索引", child | tab);
+                template.Item(215, (short)(147 + offset), 125, 16, RebuildStatusId, 0x82, "", child);
             }
         }
         template.Item(236, 215, 49, 18, 1, 0x80, "保存", child | visible | tab | 1);
@@ -165,7 +181,7 @@ internal sealed partial class SettingsCenter
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
             NoteDefaultSizeId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
-        4 => [105, 106, NoteHotkeyLabelId, NoteHotkeyFieldId, 109, 107, 108, RebuildId, RebuildStatusId],
+        4 => [105, 106, NoteHotkeyLabelId, NoteHotkeyFieldId, VisibilityHotkeyLabelId, VisibilityHotkeyFieldId, 109, 107, 108, RebuildId, RebuildStatusId],
         _ => []
     };
 

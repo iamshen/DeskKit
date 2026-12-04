@@ -10,6 +10,7 @@ internal sealed unsafe partial class TrayIcon
     private int searchHotKeyId = 1;
     private Action<nint>? openSearch;
     private bool searchHotKeyRegistered;
+    public bool HasSearch => openSearch is not null;
     public string SearchShortcut { get; private set; } = "Alt+X";
 
     private static (uint Modifiers, uint Key, string Name) ParseShortcut(string value)
