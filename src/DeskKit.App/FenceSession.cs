@@ -11,7 +11,7 @@ internal sealed partial class FenceSession : IDisposable
     private const string InitialDesktopId = "desktop";
 
     private sealed class View(DesktopFenceWindow window, LayoutDisplay display, FencePlacement placement,
-        DirectorySource[] sources, string? mappedRoot)
+        DirectorySource[] sources, string? mappedRoot) : IDisposable
     {
         public DesktopFenceWindow Window { get; } = window;
         public LayoutDisplay Display { get; } = display;
@@ -21,6 +21,24 @@ internal sealed partial class FenceSession : IDisposable
         public bool CanGoBack => MappedRoot is not null && Sources.Length != 0 &&
             !StringComparer.OrdinalIgnoreCase.Equals(MappedRoot, Sources[0].Path);
         public string PresentationTitle => GetTitle(Placement.Title, MappedRoot, CanGoBack ? Sources[0].Path : null);
+        private ShellFolderDrop? drop;
+
+        public void SetDropAvailable(bool available)
+        {
+            if (available && MappedRoot is not null && !Placement.IsCollapsed)
+                drop ??= ShellFolderDrop.TryRegister(Window.Hwnd, () => Window.CanAcceptFileDrop ? Sources[0].Path : null);
+            else
+            {
+                drop?.Dispose();
+                drop = null;
+            }
+        }
+
+        public void Dispose()
+        {
+            SetDropAvailable(false);
+            Window.Dispose();
+        }
     }
 
     private readonly nint host;
@@ -42,7 +60,13 @@ internal sealed partial class FenceSession : IDisposable
     {
         visible = !visible;
         foreach (View view in views)
+        {
+            if (!visible)
+                view.SetDropAvailable(false);
             view.Window.SetVisible(visible);
+            if (visible)
+                view.SetDropAvailable(true);
+        }
     }
 
     public bool HasWindows => views.Count != 0;
@@ -131,6 +155,7 @@ internal sealed partial class FenceSession : IDisposable
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,
                 view.CanGoBack, view.MappedRoot is not null, placement, Appearance(globalTheme, placement).IconSize);
             window.HeaderCommandRequested += command => HandleFenceMenuCommand(view, command);
+            view.SetDropAvailable(visible);
         }
     }
 
@@ -152,7 +177,7 @@ internal sealed partial class FenceSession : IDisposable
         {
             if (view.CanGoBack)
                 previous[(view.Display.DeviceId, view.Placement.Id)] = view.Sources[0];
-            view.Window.Dispose();
+            view.Dispose();
         }
 
         views.Clear();
@@ -277,7 +302,7 @@ internal sealed partial class FenceSession : IDisposable
         finally
         {
             foreach (View view in views)
-                view.Window.Dispose();
+                view.Dispose();
             views.Clear();
         }
     }

@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../src/DeskKit.Shell/Desktop/ShellFileDrag.cs" Link="ShellFileDrag.cs" />
+    <Compile Include="../../../src/DeskKit.Shell/Desktop/ShellFolderDrop.cs" Link="ShellFolderDrop.cs" />
   </ItemGroup>
 </Project>

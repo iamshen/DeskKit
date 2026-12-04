@@ -25,6 +25,13 @@ public static class FenceMappingSmoke
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetProp(IntPtr window, string name);
+
+    public static bool HasOleDropTarget(IntPtr window)
+    {
+        return GetProp(window, "OleDropTargetInterface") != IntPtr.Zero;
+    }
 
     public static string Title(IntPtr window)
     {
@@ -160,8 +167,11 @@ try {
     'ordinary_and_mapped_saved=True; cancelled_picker_preserved_layout=True'
 
     $ordinaryWindow = Find-Window 'DeskKit.DesktopFence' '新建格子'
+    Wait-Until 'native OLE registration on the mapped fence' { [FenceMappingSmoke]::HasOleDropTarget($mapped) }
+    if ([FenceMappingSmoke]::HasOleDropTarget($ordinaryWindow)) { throw 'Ordinary fence accepted an OLE target.' }
     [void][FenceMappingSmoke]::Command($tray, 5)
     Wait-Until 'both fences hidden' { ![FenceMappingSmoke]::IsWindowVisible($ordinaryWindow) -and ![FenceMappingSmoke]::IsWindowVisible($mapped) }
+    if ([FenceMappingSmoke]::HasOleDropTarget($mapped)) { throw 'Hidden mapped target remained registered.' }
     [void][FenceMappingSmoke]::Command($mapped, 100)
     Wait-Until 'layout rebuilt while hidden' {
         ![FenceMappingSmoke]::IsWindow($mapped) -and
@@ -175,7 +185,10 @@ try {
     }
     [void][FenceMappingSmoke]::Command($tray, 5)
     Wait-Until 'both fences restored' { [FenceMappingSmoke]::IsWindowVisible($ordinaryWindow) -and [FenceMappingSmoke]::IsWindowVisible($mapped) }
+    Wait-Until 'mapped OLE target restored' { [FenceMappingSmoke]::HasOleDropTarget($mapped) }
+    if ([FenceMappingSmoke]::HasOleDropTarget($ordinaryWindow)) { throw 'Ordinary fence accepted a drop target after reload.' }
     'two_fences_hidden=True; reload_preserved_hidden=True; two_fences_restored=True'
+    'ole_mapped_only=True; ole_released_when_hidden=True; ole_restored_when_shown=True'
 
     if (![FenceMappingSmoke]::DoubleClickFirstItem($mapped)) { throw 'Could not double-click the first directory.' }
     Wait-Until 'navigation into the child folder' { [FenceMappingSmoke]::Title($mapped).Contains('a-child') }

@@ -12,7 +12,12 @@ internal static unsafe class Program
         Marshal.ThrowExceptionForHR(OleInitialize(0));
         try
         {
-            return args is ["read", var packet, var expected] ? Receive(packet, expected) : Send();
+            return args switch
+            {
+                ["read", var packet, var expected] => Receive(packet, expected),
+                ["--drop-target"] => DropTargetSmoke.Verify(),
+                _ => Send()
+            };
         }
         finally { OleUninitialize(); }
     }
