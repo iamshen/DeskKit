@@ -12,8 +12,12 @@ internal sealed unsafe partial class TrayIcon
     private CalendarStore? reminderStore;
     private TodoStore? todoReminders;
     private Action<int>? todoDeliveryTrace;
-    private bool checkingReminders;
-    private bool reminderTimerActive;
+    private const uint PresentReminder = 0x807A;
+    private sealed record ReminderPrompt(string Title, string Body, bool Dialog);
+    private ReminderPrompt? pendingPrompt;
+    private int checkingReminders;
+    private bool remindersStopped;
+    private string? reminderDatabase;
     private WidgetReminderSound reminderSound = new(true);
     private long checkedUntil;
 
@@ -35,7 +39,7 @@ internal sealed unsafe partial class TrayIcon
 
     private void StartReminderTimer(string directory)
     {
-        if (reminderTimerActive)
+        if (reminderDatabase is not null)
             return;
         try { reminderSound = WidgetReminderSound.Read(directory); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -44,19 +48,21 @@ internal sealed unsafe partial class TrayIcon
         }
         if (SetTimer(window, WidgetReminderTimer, 5000, 0) == 0)
             throw new Win32Exception();
-        reminderTimerActive = true;
+        reminderDatabase = Path.Combine(directory, "deskkit.db");
     }
 
     private void CheckWidgetReminders()
     {
-        if (checkingReminders) return;
-        checkingReminders = true;
-        try
+        if (!File.Exists(reminderDatabase) || Interlocked.Exchange(ref checkingReminders, 1) != 0) return;
+        _ = Task.Run(() =>
         {
-            if (!CheckCalendarReminders())
-                CheckTodoReminders();
-        }
-        finally { checkingReminders = false; }
+            try
+            {
+                if (!CheckCalendarReminders() && !Volatile.Read(ref remindersStopped))
+                    CheckTodoReminders();
+            }
+            finally { Volatile.Write(ref checkingReminders, 0); }
+        });
     }
 
     private bool CheckCalendarReminders()
@@ -116,6 +122,22 @@ internal sealed unsafe partial class TrayIcon
 
     private bool DeliverReminder(string title, string body, bool dialog)
     {
+        if (Volatile.Read(ref remindersStopped))
+            return false;
+        Volatile.Write(ref pendingPrompt, new ReminderPrompt(title, body, dialog));
+        try { return SendMessageW(Volatile.Read(ref window), PresentReminder, 0, 0) != 0; }
+        finally { Interlocked.Exchange(ref pendingPrompt, null); }
+    }
+
+    [DllImport("user32", ExactSpelling = true)]
+    private static extern nint SendMessageW(nint hwnd, uint message, nuint wp, nint lp);
+
+    private bool PresentPendingReminder()
+    {
+        var prompt = Interlocked.Exchange(ref pendingPrompt, null);
+        if (prompt is null || remindersStopped)
+            return false;
+        var (title, body, dialog) = prompt;
         if (!dialog)
             return NotifyReminder(title, body);
         title = $"桌匣 · {title}";

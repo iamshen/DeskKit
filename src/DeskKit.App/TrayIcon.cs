@@ -86,6 +86,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        Volatile.Write(ref remindersStopped, true);
         UnregisterSearchHotKey();
         noteHotkey.Unregister(window);
         visibilityHotkey.Unregister(window);
@@ -109,6 +110,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         var self = current;
         if (self != null && hwnd == self.window)
         {
+            if (message == PresentReminder)
+                return self.PresentPendingReminder() ? 1 : 0;
             if (message == 0x113 && wParam == WidgetReminderTimer)
             {
                 self.CheckWidgetReminders();

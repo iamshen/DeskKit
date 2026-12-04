@@ -13,6 +13,8 @@ from calendar_window import api, find, owned, owner, publish, root
 app = root / "DeskKit.App" / publish / "DeskKit.exe"
 cli = root / "DeskKit.Cli" / publish / "deskkit-cli.exe"
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
+respond = api("SendMessageTimeoutW", c.c_ssize_t, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t,
+              w.UINT, w.UINT, c.POINTER(c.c_size_t))
 
 
 def read_receipts(database):
@@ -69,6 +71,12 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-todo-reminders-") as temp:
     for content in ["missed while closed", "due during monitoring", "completed", "undated", "still in future"]:
         result = subprocess.check_output([cli, "--todo", data, "add", "smoke", content], encoding="utf-8")
         task_ids[content] = result.strip()
+    with preview(data) as (process, hwnd), closing(sqlite3.connect(database)) as locked:
+        locked.execute("BEGIN EXCLUSIVE")
+        assert post(hwnd, 0x113, 0xCE01, 0)
+        time.sleep(.15)
+        assert respond(hwnd, 0, 0, 0, 2, 1000, c.byref(c.c_size_t())), "Tray blocked behind database writer"
+        stop(process, hwnd, [])
     first = task_ids["missed while closed"]
     second = task_ids["due during monitoring"]
     now = int(time.time())
@@ -80,6 +88,14 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-todo-reminders-") as temp:
 
     first_delivery = {(first, now - 30), (second, now + 2)}
     with preview(data) as (process, hwnd):
+        # Both tasks have matured before triggering this timer; release the writer while this host stays open.
+        with closing(sqlite3.connect(database)) as locked:
+            locked.execute("BEGIN EXCLUSIVE")
+            time.sleep(max(0, now + 2 - time.time()) + .1)
+            assert post(hwnd, 0x113, 0xCE01, 0)
+            time.sleep(.2)
+            assert respond(hwnd, 0, 0, 0, 2, 1000, c.byref(c.c_size_t()))
+            locked.rollback()
         wait_for_receipts(database, first_delivery)
         stop(process, hwnd, ["todo-reminders delivered=2"])
 
