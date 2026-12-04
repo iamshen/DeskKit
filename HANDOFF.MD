@@ -78,3 +78,4 @@
 - 分层格子的标题动作使用原生 BUTTON 提供 MSAA，但按钮自身默认绘制会盖住已合成的像素。由 Direct2D 父窗统一绘制，子控件保留原生输入与可访问性并跳过绘制。鼠标在父窗与按钮之间转移时重新登记离开跟踪。fence-header-actions.py 用 PrintWindow、MSAA、原生菜单与隔离布局复验。
 
 - 搜索查询已知文件夹在安全挂载夹具新增约 1.10 MB Shell32 / Windows Storage 页，真实 Explorer 接管早已加载这些页。先按 search-known-folders-residency.py 的正常非便携 Sandbox 入口复验，再决定是否迁移系统路径查询。
+- 按需功能进程对照应在功能打开、关闭、四窗和最终静置时归总宿主、守护及所有后代，记录真实热键至结果的时间。用 search-process-residency-sandbox.py 复验过独立搜索进程，退出可省 2.36～3.17 MB，但搜索可用由 65～79 ms 延至 1.38～1.54 秒，保留宿主内搜索。

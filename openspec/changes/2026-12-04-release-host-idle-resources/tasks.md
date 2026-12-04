@@ -14,6 +14,8 @@
 
 [格子完整首帧图标时序](../archive/2026-12-04-overlap-fence-icon-startup/delivery.md)记录四种冷路径的配对完整像素、可用时间、多格与空闲退出。主线继续使用现有启动时序。
 
+[独立搜索进程对照](../archive/2026-12-04-evaluate-search-session-process/delivery.md)的两组真实接管配对显示，独立进程最终省 2.36–3.17 MB，但搜索打开时多占 16.20–16.45 MB，热键至真实结果由 65–79 ms 增至 1.38–1.54 秒。保留搜索的宿主内实现。
+
 ## 2. 可见组合复验
 
 App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。
