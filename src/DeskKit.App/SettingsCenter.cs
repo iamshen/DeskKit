@@ -85,6 +85,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             }
         }
         SaveRulesPolicy(hwnd);
+        SaveDesktopMenu(hwnd);
         SaveFolder(folder);
         var nextTodoDisplay = new TodoDisplay(IsDlgButtonChecked(hwnd, TodoFoldId) == 1);
         if (nextTodoDisplay != todoDisplay)

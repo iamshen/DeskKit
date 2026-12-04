@@ -9,11 +9,16 @@ internal sealed unsafe partial class TrayIcon
     private const uint DesktopMenuWake = 0x8062;
     private const uint DesktopMenuCommand = 8;
     private DesktopMenuMailbox? desktopMenu;
+    private RegistryKey? desktopMenuClasses;
     private bool desktopMenuRunning;
 
-    public void AttachDesktopMenu(DesktopMenuMailbox mailbox)
+    public bool HasDesktopMenu => desktopMenu is not null;
+
+    public void AttachDesktopMenu(DesktopMenuMailbox mailbox, RegistryKey? isolatedClasses = null)
     {
-        RefreshDesktopMenu();
+        desktopMenuClasses = isolatedClasses;
+        if (isolatedClasses is null)
+            RefreshDesktopMenu();
         desktopMenu = mailbox;
         mailbox.Attach(() => PostMessageW(window, DesktopMenuWake, 0, 0));
     }
@@ -65,12 +70,44 @@ internal sealed unsafe partial class TrayIcon
         }
     }
 
-    private static uint DesktopMenuState()
+    public bool DesktopMenuEnabled()
+    {
+        if (desktopMenuClasses is not null)
+            return DesktopMenuRegistration.IsEnabled(desktopMenuClasses);
+
+        using var classes = Registry.CurrentUser.OpenSubKey(DesktopMenuRegistration.CurrentUserClasses);
+        return classes is not null && DesktopMenuRegistration.IsEnabled(classes);
+    }
+
+    public void SetDesktopMenuEnabled(bool enabled)
+    {
+        if (desktopMenuClasses is not null)
+        {
+            SetRegistration(desktopMenuClasses, enabled);
+            return;
+        }
+
+        using var classes = enabled ? Registry.CurrentUser.CreateSubKey(DesktopMenuRegistration.CurrentUserClasses) :
+            Registry.CurrentUser.OpenSubKey(DesktopMenuRegistration.CurrentUserClasses, writable: true);
+        if (classes is null)
+            return;
+        SetRegistration(classes, enabled);
+        DesktopMenuRegistration.NotifyShell();
+    }
+
+    private static void SetRegistration(RegistryKey classes, bool enabled)
+    {
+        if (enabled)
+            DesktopMenuRegistration.Enable(classes, Environment.ProcessPath ?? string.Empty, DesktopMenuActions.Verbs);
+        else
+            DesktopMenuRegistration.Disable(classes);
+    }
+
+    private uint DesktopMenuState()
     {
         try
         {
-            using var classes = Registry.CurrentUser.OpenSubKey(DesktopMenuRegistration.CurrentUserClasses);
-            return classes is not null && DesktopMenuRegistration.IsEnabled(classes) ? 8u : 0u; // MF_CHECKED
+            return DesktopMenuEnabled() ? 8u : 0u; // MF_CHECKED
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
         {
@@ -82,12 +119,7 @@ internal sealed unsafe partial class TrayIcon
     {
         try
         {
-            using var classes = Registry.CurrentUser.CreateSubKey(DesktopMenuRegistration.CurrentUserClasses);
-            if (DesktopMenuRegistration.IsEnabled(classes))
-                DesktopMenuRegistration.Disable(classes);
-            else
-                DesktopMenuRegistration.Enable(classes, Environment.ProcessPath ?? string.Empty, DesktopMenuActions.Verbs);
-            DesktopMenuRegistration.NotifyShell();
+            SetDesktopMenuEnabled(!DesktopMenuEnabled());
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or ArgumentException)
         {

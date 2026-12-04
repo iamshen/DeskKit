@@ -103,6 +103,9 @@ internal static class Program
                     previewSearch: true, applyTodoDisplay: todos.ApplyDisplay);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
+            if (args.Length != 0 && args[0] == "--preview-desktop-menu-settings")
+                return args.Length == 3 ? DesktopMenuSettingsPreview.Run(args[1], args[2]) : 2;
+
             DesktopMenuAction? startupAction = null;
             if (args.Length != 0 && args[0] == DesktopMenuRegistration.ActionSwitch)
             {
