@@ -40,6 +40,12 @@ public sealed partial class LayoutStore
         else theme["global_opacity"] = value.Value;
     }
 
+    public void SetCornerRadius(int radius)
+    {
+        if (radius < 0) throw new ArgumentOutOfRangeException(nameof(radius));
+        EditableTheme()["corner_radius"] = radius;
+    }
+
     public void SetGlobalPalette(string? preset)
     {
         var theme = EditableTheme();
@@ -388,7 +394,8 @@ public sealed partial class LayoutStore
             return null;
         double? opacity = theme["global_opacity"] is JsonValue alpha && alpha.TryGetValue<double>(out double value) &&
             double.IsFinite(value) && value is >= 0 and <= 1 ? value : null;
-        return new(ThemeText(theme["mode"]), ThemeText(theme["preset"]), opacity, ReadIconSize(theme["icon_size"]));
+        return new(ThemeText(theme["mode"]), ThemeText(theme["preset"]), opacity, ReadIconSize(theme["icon_size"]),
+            theme["corner_radius"] is JsonValue number && number.TryGetValue<int>(out int radius) && radius >= 0 ? radius : null);
     }
 
     private static string? ThemeText(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

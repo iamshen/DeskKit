@@ -84,7 +84,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         {
             D2D1_COLOR_F transparent = default;
             target->Clear(&transparent);
-            D2D1_ROUNDED_RECT outline = Rounded(0, 0, width, height, FenceTokens.Radius);
+            D2D1_ROUNDED_RECT outline = Rounded(0, 0, width, height, Math.Min(appearance.CornerRadius, Math.Min(width, height) / 2));
             float header = Math.Min(FenceTokens.Header, height);
 
             FillClipped(outline, Rect(0, header, width, height), colors.Body);

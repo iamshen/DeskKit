@@ -15,7 +15,7 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 43 : canRebuild ? 50 : 48));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 45 : canRebuild ? 52 : 50));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -40,6 +40,8 @@ internal sealed partial class SettingsCenter
         template.Item(190, 91, 150, 19, SliderId, 0, "全局不透明度", child | tab | 0x10, className: "msctls_trackbar32");
         template.Item(122, 119, 62, 14, 244, 0x82, "默认格子配色", child);
         template.Item(186, 116, 125, 100, PaletteId, 0x85, "", child | tab | 0x200003);
+        template.Item(122, 142, 65, 14, 247, 0x82, "外框圆角（DIP）", child);
+        template.Item(192, 139, 65, 15, CornerRadiusId, 0x81, "", child | tab | 0x2080, 0x200);
         template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
         template.Item(122, 51, 218, 12, RuleExclusionLabelId, 0x82, "排除文件名（通配符，每行一个）", child);
         template.Item(122, 64, 218, 28, RuleExclusionId, 0x81, "", child | tab | 0x002010c4, 0x200);
@@ -114,7 +116,7 @@ internal sealed partial class SettingsCenter
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
         0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId],
-        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId],
+        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
@@ -132,6 +134,8 @@ internal sealed partial class SettingsCenter
         (null, "跟随主题"), ("obsidian", "极夜曜黑"), ("mist", "经典雾白"), ("sky", "晴空浅蓝"),
         ("sage", "鼠尾草绿"), ("sand", "暖沙米灰"), ("indigo", "静谧靛蓝")
     ];
+    private const int CornerRadiusId = 248;
+    private int originalRadius;
     private int originalPalette;
     private int originalIconSize;
     private int originalMode;
@@ -152,7 +156,13 @@ internal sealed partial class SettingsCenter
         int iconSize = IconSizes[iconIndex];
         int palette = (int)SendMessageW(GetDlgItem(hwnd, PaletteId), 0x147, 0, 0);
         if ((uint)palette >= Palettes.Length) throw new InvalidDataException("请选择格子配色。");
-        if (text == originalOpacityText && mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
+        nint radiusField = GetDlgItem(hwnd, CornerRadiusId);
+        char* radiusText = stackalloc char[12];
+        int radiusLength = GetWindowTextLengthW(radiusField);
+        if (radiusLength > 10 || !int.TryParse(new ReadOnlySpan<char>(radiusText, GetWindowTextW(radiusField, radiusText, 12)),
+            System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int radius))
+            throw new InvalidDataException("外框圆角应为非负整数。");
+        if (radius == originalRadius && text == originalOpacityText && mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
         double? value = null;
         if (text.Length != 0)
         {
@@ -166,12 +176,14 @@ internal sealed partial class SettingsCenter
         if (mode != originalMode) next.SetThemeMode(ThemeModes[mode]);
         if (iconSize != originalIconSize) next.SetGlobalIconSize(iconSize);
         if (palette != originalPalette) next.SetGlobalPalette(Palettes[palette].Key);
+        if (radius != originalRadius) next.SetCornerRadius(radius);
         next.Save();
         applyAppearance?.Invoke(next);
         originalOpacityText = text;
         originalMode = mode;
         originalIconSize = iconSize;
         originalPalette = palette;
+        originalRadius = radius;
     }
 
     private void ShowAppearanceStatus(nint hwnd)
@@ -196,6 +208,8 @@ internal sealed partial class SettingsCenter
                 foreach (var preset in Palettes) SendListText(presets, 0x143, 0, preset.Name);
                 originalPalette = Math.Max(0, Array.FindIndex(Palettes, preset => string.Equals(preset.Key, theme.Preset, StringComparison.OrdinalIgnoreCase)));
                 SendMessageW(presets, 0x14e, (nuint)originalPalette, 0);
+                originalRadius = theme.CornerRadius ?? 8;
+                SetWindowTextW(GetDlgItem(hwnd, CornerRadiusId), originalRadius.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 originalOpacityText = theme.Opacity is double alpha ? (alpha * 100).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "";
                 SetWindowTextW(GetDlgItem(hwnd, 241), originalOpacityText);
                 SyncOpacitySlider(hwnd);

@@ -11,7 +11,7 @@ from settings_window import APPEARANCE, select_page
 rules = import_module("rules-policy")
 pixels = import_module("fence-refresh")
 
-def body(hwnd, item=False):
+def body(hwnd, item=False, corner=False):
     rect = w.RECT()
     assert pixels.window_rect(hwnd, c.byref(rect))
     width, height = rect.right - rect.left, rect.bottom - rect.top
@@ -23,6 +23,8 @@ def body(hwnd, item=False):
         assert pixels.print_window(hwnd, dc, 2)
         buf = c.create_string_buffer(width * height * 4)
         assert pixels.bitmap_bytes(bitmap, len(buf), buf) == len(buf)
+        if corner:
+            return b"".join(buf.raw[y*width*4:(y*width+24)*4] for y in range(24))
         if item:
             data = buf.raw
             return b"".join(data[(width * y + 8) * 4:(width * y + 105) * 4] for y in range(42, 121))
@@ -43,11 +45,11 @@ with tempfile.TemporaryDirectory() as tmp:
                "tabs": [{"tab_id": "files", "target_path": str(desktop), "is_mapped_folder": True}]} for i in (0, 1)]
     fences[1]["icon_size_override"] = 24
     fences[1]["opacity"] = .6
-    fences[1]["theme_override"] = {"mode": "dark", "preset": "indigo"}
+    fences[1]["theme_override"] = {"mode": "dark", "preset": "indigo", "corner_radius": 8}
     layout = profile / "layout.json"
     layout.write_text(json.dumps({"version": 2, "theme": {"global_opacity": 1, "future": 7, "mode": "light"}, "displays": [
         {"device_id": "fixture", "resolution": {"width": 1920, "height": 1080}, "fences": fences}]}), encoding="utf8")
-    def change(proc, tray, value, button, mode=None, size=None, palette=None):
+    def change(proc, tray, value, button, mode=None, size=None, palette=None, radius=None):
         assert rules.post(tray, 0x111, 12, 0)
         dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(rules.SETTINGS))
         select_page(dialog, APPEARANCE)
@@ -59,6 +61,9 @@ with tempfile.TemporaryDirectory() as tmp:
             send(child(dialog, 243), 0x14e, size, 0)
         if palette is not None:
             send(child(dialog, 245), 0x14e, palette, 0)
+        if radius is not None:
+            radius_text = c.create_unicode_buffer(str(radius))
+            send(child(dialog, 248), 0xc, 0, c.addressof(radius_text))
         rules.close(proc, dialog, button)
     def slider(proc, tray):
         assert rules.post(tray, 0x111, 12, 0)
@@ -149,6 +154,24 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "preset" not in json.loads(layout.read_text(encoding="utf8"))["theme"]
     rules.run(profile, desktop, palettes)
     rules.run(profile, desktop, default_palette)
+    def corners(proc, tray):
+        global final_corners
+        hwnds = handles(proc)
+        previous = [body(h, corner=True) for h in hwnds]
+        change(proc, tray, "", 2, radius=0)
+        assert previous == [body(h, corner=True) for h in hwnds]
+        seen = []
+        for radius in (0, 8, 20):
+            change(proc, tray, "", 1, radius=radius)
+            final_corners = [body(h, corner=True) for h in hwnds]
+            assert handles(proc) == hwnds and final_corners[1] == previous[1]
+            seen.append(final_corners[0])
+        assert len(set(seen)) == 3 and json.loads(layout.read_text(encoding="utf8"))["theme"]["corner_radius"] == 20
+    rules.run(profile, desktop, corners)
+    def restored_corners(proc, tray):
+        assert [body(h, corner=True) for h in handles(proc)] == final_corners
+    rules.run(profile, desktop, restored_corners)
+    print("Square, 8 and 20 DIP corners, per-fence override and native restart passed")
     print("Six preset colors, overridden fence, restart, cancel and reset passed")
     print("Four distinct native icon presentations; local override, cancel and restart passed")
 print("Global opacity changed inherited pixels on same HWND, override preserved; cancel, restart and theme default passed")
