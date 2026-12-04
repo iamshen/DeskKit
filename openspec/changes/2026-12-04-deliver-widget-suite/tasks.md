@@ -25,7 +25,8 @@
 - [x] 4.11 [原生月历](../archive/2026-12-04-show-desktop-calendar/tasks.md)、[二十四节气](../archive/2026-12-04-show-calendar-solar-terms/tasks.md)、[放假与调休标记](../archive/2026-12-04-mark-calendar-holidays/tasks.md)和[农历及节假日设置](../archive/2026-12-04-configure-calendar-display/tasks.md)。
 - [x] 4.12 [日程新建](../archive/2026-12-04-create-calendar-event/tasks.md)、[跨月重复](../archive/2026-12-04-expand-calendar-recurrence/tasks.md)、[后台定时提醒](../archive/2026-12-04-deliver-calendar-reminders/tasks.md)和[底部近期日程及待办预览](../archive/2026-12-04-preview-upcoming-calendar-items/tasks.md)。
 - [x] 4.13 [选择同步目录、SQLite/原图一致快照、版本冲突保留](../archive/2026-12-04-sync-widget-snapshots/tasks.md)及[后台监听](../archive/2026-12-04-watch-widget-sync-directory/tasks.md)。无冲突版本在下一次启动导入，运行中的窗口仍显示原数据库内容。
-- [ ] 4.14 设置中心增加默认便签配色/字号和提醒提示音开关，验证重启读回与真实系统通知或弹窗行为。
+- [ ] 4.14 设置中心增加默认便签配色和字号，验证新建便签应用与重启读回。
+- [x] 4.21 [配置待办和日程的提醒提示音](../archive/2026-12-04-configure-widget-reminder-sound/tasks.md)，已通过原生弹窗、Shell 通知接收、即时应用及重启读回。
 - [ ] 4.15 在启用的实际文件同步目录复验断网、恢复和另一设备的文件抵达。运行中的轻办公窗口实时应用入站更新仍未实现；已验证本地目录离线模拟与下一次启动安全导入。
 - [ ] 4.16 倒数日/纪念日为 PRD 可选项，当前尚未提供。
 

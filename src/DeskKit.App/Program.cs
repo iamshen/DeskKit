@@ -47,15 +47,17 @@ internal static class Program
             }
             if (args is ["--preview-todo-reminders", var todoReminderDirectory])
             {
+                string directory = Path.GetFullPath(todoReminderDirectory);
                 using var tray = new TrayIcon(0, restart: null);
-                tray.EnableTodoReminders(Path.GetFullPath(todoReminderDirectory), count => Console.WriteLine($"todo-reminders delivered={count}"));
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, tray);
+                tray.EnableTodoReminders(directory, count => Console.WriteLine($"todo-reminders delivered={count}"));
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
             if (args is ["--preview-calendar", var calendarDirectory])
             {
                 using var calendar = new CalendarPanel(Path.GetFullPath(calendarDirectory));
                 using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show };
-                tray.OpenSettings = owner => SettingsCenter.Show(owner, calendarDirectory, calendar.ApplyDisplay);
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, calendarDirectory, calendar.ApplyDisplay, tray);
                 tray.EnableCalendarReminders(calendarDirectory);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }

@@ -13,10 +13,11 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay, Action<DesktopClassifier>? applyRules)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
-    private const int TodoFoldId = 205;
+    private const int TodoFoldId = 205, ReminderSoundId = 206;
     private static nint active;
     private CalendarDisplay initial;
     private TodoDisplay todoDisplay;
+    private WidgetReminderSound reminderSound;
     private bool loginEnabled;
     private bool preferEverything;
     private string[] roots = [];
@@ -34,7 +35,8 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
                 roots = tray is null ? [] : FileSearchRoots.Read(directory),
                 preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
-                syncFolder = WidgetSyncFolder.Read(directory), todoDisplay = TodoDisplay.Read(directory) };
+                syncFolder = WidgetSyncFolder.Read(directory), todoDisplay = TodoDisplay.Read(directory),
+                reminderSound = WidgetReminderSound.Read(directory) };
             using var template = center.BuildPages();
             var state = GCHandle.Alloc(center);
             try
@@ -83,6 +85,13 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             nextTodoDisplay.Save(directory);
             todoDisplay = nextTodoDisplay;
             applyTodoDisplay?.Invoke(nextTodoDisplay);
+        }
+        var nextReminderSound = new WidgetReminderSound(IsDlgButtonChecked(hwnd, ReminderSoundId) == 1);
+        if (nextReminderSound != reminderSound)
+        {
+            nextReminderSound.Save(directory);
+            reminderSound = nextReminderSound;
+            tray?.ApplyReminderSound(nextReminderSound);
         }
         if (value != initial)
         {
@@ -156,6 +165,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             CheckDlgButton(hwnd, 101, center.initial.Lunar ? 1u : 0u);
             CheckDlgButton(hwnd, 102, center.initial.Holidays ? 1u : 0u);
             CheckDlgButton(hwnd, TodoFoldId, center.todoDisplay.AutoCollapseCompleted ? 1u : 0u);
+            CheckDlgButton(hwnd, ReminderSoundId, center.reminderSound.Enabled ? 1u : 0u);
             SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), center.syncFolder ?? "");
             if (center.HasPendingImport())
                 SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), "已找到新快照。下次启动桌匣时导入。");
