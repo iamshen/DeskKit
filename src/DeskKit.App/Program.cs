@@ -223,7 +223,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure,
-                    search, applyTodoDisplay: todos.ApplyDisplay);
+                    search, applyTodoDisplay: todos.ApplyDisplay, applyRules: fences.ApplyRules);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);

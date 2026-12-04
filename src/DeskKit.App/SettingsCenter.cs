@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using DeskKit.Core.Rules;
 using DeskKit.Core.Settings;
 using DeskKit.Shell.Desktop;
 using DeskKit.Widgets;
@@ -9,7 +10,7 @@ using Microsoft.Win32;
 namespace DeskKit.App;
 
 internal sealed unsafe partial class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray,
-    Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay)
+    Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay, Action<DesktopClassifier>? applyRules)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
     private const int TodoFoldId = 205;
@@ -24,12 +25,12 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null,
         Action<string?>? configureSync = null, QuickSearchSession? search = null, bool previewSearch = false,
-        Action<TodoDisplay>? applyTodoDisplay = null)
+        Action<TodoDisplay>? applyTodoDisplay = null, Action<DesktopClassifier>? applyRules = null)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay) { initial = CalendarDisplay.Read(directory),
+            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay, applyRules) { initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
                 roots = tray is null ? [] : FileSearchRoots.Read(directory),
                 preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
@@ -74,6 +75,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 search?.Close();
             }
         }
+        SaveRulesPolicy(hwnd);
         SaveFolder(folder);
         var nextTodoDisplay = new TodoDisplay(IsDlgButtonChecked(hwnd, TodoFoldId) == 1);
         if (nextTodoDisplay != todoDisplay)

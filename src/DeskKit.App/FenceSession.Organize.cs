@@ -22,6 +22,20 @@ internal sealed partial class FenceSession
         catch (System.Text.Json.JsonException error) { throw new InvalidDataException("rules.json 格式错误。", error); }
     }
 
+    public void ApplyRules(DesktopClassifier updated)
+    {
+        if (!views.Any(view => LayoutStore.CategoryOf(view.Placement.ActiveTab) is not null))
+            return;
+        StopWatching();
+        classifier = updated;
+        foreach (View view in views)
+        {
+            if (LayoutStore.CategoryOf(view.Placement.ActiveTab) is not null)
+                view.Window.QueueItems(ReadViewItems(view.Sources, view.Placement));
+        }
+        StartWatching();
+    }
+
     private FenceItem[] ReadViewItems(DirectorySource[] roots, FencePlacement placement)
     {
         string? category = LayoutStore.CategoryOf(placement.ActiveTab);

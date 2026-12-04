@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
             if index == APPEARANCE:
                 assert text(child(dialog, 116)) == "格子主题 · 深色" and text(child(dialog, 117)) == "全局图标大小 · 48 DIP"
             if index == RULES:
-                assert text(child(dialog, 118)) == "新文件自动归类已关闭。"
+                assert visible(child(dialog, 119)) and send(child(dialog, 119), 0xf0, 0, 0) == 0
             assert not visible(child(dialog, 104))
         assert visible(child(dialog, 108)) and not visible(child(dialog, 101))
         set_text(child(dialog, 108), str(scope))

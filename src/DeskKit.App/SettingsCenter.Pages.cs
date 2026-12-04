@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using DeskKit.Core.Layouts;
-using DeskKit.Core.Rules;
 
 namespace DeskKit.App;
 
@@ -15,7 +14,7 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 18 : canRebuild ? 25 : 23));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 21 : canRebuild ? 28 : 26));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -25,7 +24,10 @@ internal sealed partial class SettingsCenter
         template.Item(122, 35, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
         template.Item(122, 35, 218, 14, AppearanceThemeId, 0x82, "", child);
         template.Item(122, 55, 218, 14, AppearanceIconSizeId, 0x82, "", child);
-        template.Item(122, 35, 218, 14, RulesStateId, 0x82, "", child);
+        template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
+        template.Item(122, 51, 218, 12, RuleExclusionLabelId, 0x82, "排除文件名（通配符，每行一个）", child);
+        template.Item(122, 64, 218, 62, RuleExclusionId, 0x81, "", child | tab | 0x002010c4, 0x200);
+        template.Item(122, 130, 218, 16, RulesStateId, 0x82, "", child);
 
         template.Item(122, 35, 218, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
         template.Item(122, 54, 218, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
@@ -76,7 +78,7 @@ internal sealed partial class SettingsCenter
         if (page == 1)
             ShowAppearanceStatus(hwnd);
         if (page == 2)
-            ShowRulesStatus(hwnd);
+            ShowRulesPolicy(hwnd);
         foreach (int control in PageControls(page))
         {
             nint item = GetDlgItem(hwnd, control);
@@ -89,7 +91,7 @@ internal sealed partial class SettingsCenter
     {
         0 => [104],
         1 => [AppearanceThemeId, AppearanceIconSizeId],
-        2 => [RulesStateId],
+        2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RulesStateId],
         3 => [101, 102, TodoFoldId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
         4 => [105, 106, 109, 107, 108, RebuildId, RebuildStatusId],
         _ => []
@@ -110,22 +112,6 @@ internal sealed partial class SettingsCenter
         {
             SetWindowTextW(themeStatus, "无法读取格子外观设置。");
             SetWindowTextW(iconStatus, string.Empty);
-        }
-    }
-
-    private void ShowRulesStatus(nint hwnd)
-    {
-        nint status = GetDlgItem(hwnd, RulesStateId);
-        try
-        {
-            string path = Path.Combine(directory, "rules.json");
-            using var source = File.Exists(path) ? File.OpenRead(path) : null;
-            var classifier = source is null ? DesktopClassifier.Default : DesktopClassifier.Load(source);
-            SetWindowTextW(status, classifier.AutoOrganizeNewFiles ? "新文件自动归类已开启。" : "新文件自动归类已关闭。");
-        }
-        catch (Exception error) when (IsSettingsError(error))
-        {
-            SetWindowTextW(status, "无法读取整理规则。");
         }
     }
 
