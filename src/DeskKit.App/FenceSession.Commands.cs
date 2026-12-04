@@ -199,7 +199,7 @@ internal sealed partial class FenceSession
             if (view.Placement.IsCollapsed)
                 bounds = bounds with { Height = view.Placement.Bounds.Height };
 
-            saved = EditLayout(next => next.PlaceFence(view.Display, target.Display, EnsureStoredFence(next, view), bounds));
+            saved = EditLayout(next => next.PlaceFence(view.StoredDisplay, target.Display, EnsureStoredFence(next, view), bounds));
         });
         return saved;
     }

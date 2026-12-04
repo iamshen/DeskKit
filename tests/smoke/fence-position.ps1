@@ -1,4 +1,4 @@
-﻿param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
+param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe", [switch]$OfflineDisplay)
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 Add-Type -AssemblyName System.Windows.Forms
@@ -79,7 +79,13 @@ function Stop-Preview($process, [IntPtr]$tray) {
 
 function Read-FenceLayout {
     $record = Get-Content -LiteralPath $layout -Raw | ConvertFrom-Json
-    $display = @($record.displays | Where-Object { @($_.fences).Count -gt 0 })
+    if ($OfflineDisplay) {
+        $history = ConvertTo-Json -InputObject @($record.displays[0], $record.displays[1]) -Depth 9 -Compress
+        if ($history -cne $expectedHistory -or $record.displays[2].fences.Count -ne 0) {
+            throw 'Move changed the wrong offline snapshot.'
+        }
+    }
+    $display = @($record.displays | Where-Object { @($_.fences).Count -gt 0 -and (!$OfflineDisplay -or $_.device_id -notlike 'fixture-*') })
     if ($display.Count -ne 1 -or @($display[0].fences).Count -ne 1) { throw '预览布局应包含一个格子' }
     $display[0]
 }
@@ -112,9 +118,20 @@ $layout = Join-Path $profile.FullName 'layout.json'
 $previousDpi = [FenceMoveCheck]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $proc = $null
 try {
+    if ($OfflineDisplay) {
+        $history = @{id='shared';title='Historical position';rect=@{x=12;y=20;width=210;height=180};tabs=@()}
+        $visible = @{id='shared';title='Visible position';rect=@{x=180;y=110;width=310;height=230};tabs=@()}
+        @{version=2;displays=@(
+            @{device_id='fixture-A';resolution=@{width=640;height=480};fences=@($history)}
+            @{device_id='fixture-A';resolution=@{width=1920;height=1080};fences=@()}
+            @{device_id='fixture-B';resolution=@{width=1920;height=1080};fences=@($visible)}
+        )} | ConvertTo-Json -Depth 9 | Set-Content $layout
+        $seed = Get-Content -LiteralPath $layout -Raw | ConvertFrom-Json
+        $expectedHistory = ConvertTo-Json -InputObject @($seed.displays[0], $seed.displays[1]) -Depth 9 -Compress
+    }
     $proc = Start-Preview
     $tray = Wait-Hwnd $proc 'DeskKit.Tray'
-    Invoke-CommandMessage $tray 3
+    if (!$OfflineDisplay) { Invoke-CommandMessage $tray 3 }
     $window = Wait-Hwnd $proc 'DeskKit.DesktopFence'
     $before = [FenceMoveCheck]::Bounds($window)
     $scale = [FenceMoveCheck]::GetDpiForWindow($window) / 96.0
@@ -126,6 +143,18 @@ try {
     Assert-Geometry $window
     "move_and_saved=$before -> $after"
 
+    if ($OfflineDisplay) {
+        if ((Read-FenceLayout).fences[0].title -ne 'Visible position') { throw 'Wrong fence migrated' }
+        Stop-Preview $proc $tray
+        $proc = Start-Preview
+        $tray = Wait-Hwnd $proc 'DeskKit.Tray'
+        $window = Wait-Hwnd $proc 'DeskKit.DesktopFence'
+        Assert-Geometry $window
+        Stop-Preview $proc $tray
+        $proc = $null
+        'fallback_move_preserved_history_and_restart=True'
+        return
+    }
     foreach ($dir in 'N','NE','E','SE','S','SW','W','NW') {
         $r = [FenceMoveCheck]::Bounds($window)
         $x = if ($dir.Contains('W')) { 1 } elseif ($dir.Contains('E')) { $r.Width - 2 } else { $r.Width / 2 }
