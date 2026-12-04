@@ -1,0 +1,2 @@
+- [x] Windows 11 22631、SDK 11.0.100。Release 测量程序在同一临时树内交替运行基线与候选各三次，以 GC.GetAllocatedBytesForCurrentThread 测 LocalFileIndex 构造。每轮新建 SQLite；2100 文件分布于 30 个同名 cache 子目录，并含名称为 cache 的普通文件。精确比较所有 2162 条索引路径，缓存目录、其中的文件及显式传入的缓存根均排除。每轮分配 2,635,832 → 2,154,888 B，减少 480,944 B。耗时 62/58/68 → 59/76/60 ms，未见稳定加速。
+- [x] win-x64 Native AOT 发布通过；index-rebuild.py 从原生重建按钮验证损坏缓存恢复、取消、失败保留旧缓存、重试及实际搜索结果。

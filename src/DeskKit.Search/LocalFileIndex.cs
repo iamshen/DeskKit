@@ -108,16 +108,22 @@ public sealed class LocalFileIndex : IDisposable
         string cachePrefix = Path.EndsInDirectorySeparator(cache) ? cache : cache + Path.DirectorySeparatorChar;
         bool OutsideCache(string candidate) => !candidate.Equals(cache, StringComparison.OrdinalIgnoreCase) &&
             !candidate.StartsWith(cachePrefix, StringComparison.OrdinalIgnoreCase);
-        foreach (string root in roots)
+        string cacheName = Path.GetFileName(cache);
+        bool IncludeEntry(ref FileSystemEntry entry) => !entry.IsDirectory ||
+            !entry.FileName.Equals(cacheName, StringComparison.OrdinalIgnoreCase) || OutsideCache(entry.ToFullPath());
+        foreach (string configured in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!OutsideCache(root) || !Directory.Exists(root) || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            if (!Directory.Exists(configured))
+                continue;
+            string root = Path.GetFullPath(configured);
+            if (!OutsideCache(root) || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
                 continue;
             var files = new FileSystemEnumerable<FileEntry>(root,
                 static (ref FileSystemEntry entry) => new(entry.ToFullPath(), entry.FileName.ToString(), entry.IsDirectory), options)
             {
-                ShouldRecursePredicate = (ref FileSystemEntry entry) => OutsideCache(entry.ToFullPath()),
-                ShouldIncludePredicate = (ref FileSystemEntry entry) => OutsideCache(entry.ToFullPath())
+                ShouldRecursePredicate = IncludeEntry,
+                ShouldIncludePredicate = IncludeEntry
             };
             foreach (var item in files)
             {
