@@ -151,7 +151,7 @@ internal static class Program
                         listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, menu.Post, stopping.Token);
                         if (listener.IsFaulted)
                             listener.GetAwaiter().GetResult();
-                        var desktop = new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory, paths.DataDirectory, menu);
+                        var desktop = new MountedDesktop(hwnd, () => restart = true, paths, menu);
                         startupAction = null;
                         return desktop;
                     });
@@ -207,8 +207,10 @@ internal sealed class MountedDesktop : IDisposable
     private readonly QuickSearchSession search;
     private readonly WidgetSyncMonitor widgetMonitor;
 
-    public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory, DesktopMenuMailbox menu)
+    public MountedDesktop(nint hwnd, Action restart, StoragePaths paths, DesktopMenuMailbox menu)
     {
+        string dataDirectory = paths.DataDirectory;
+        string cacheDirectory = paths.CacheDirectory;
         fences = new FenceSession(hwnd, dataDirectory);
         todos = new TodoPanelSession(dataDirectory, desktopHosted: true);
         calendar = new CalendarPanel(dataDirectory, desktopHosted: true);
@@ -226,7 +228,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.OpenCalendar = calendar.Show;
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetMonitor.Configure,
                     search, applyTodoDisplay: todos.ApplyDisplay, applyRules: fences.ApplyRules,
-                    applyAppearance: fences.ApplyAppearance, layoutRestored: tray.RestartDesktop);
+                    applyAppearance: fences.ApplyAppearance, layoutRestored: tray.RestartDesktop, portableMode: paths.IsPortable);
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);

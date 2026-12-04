@@ -21,6 +21,7 @@ public sealed class PathResolverTests : IDisposable
         var local = Path.Combine(root.FullName, "local");
         var paths = PathResolver.Initialize(root.FullName, roaming, local);
 
+        Assert.False(paths.IsPortable);
         Assert.Equal(Path.Combine(roaming, "DeskKit"), paths.DataDirectory);
         Assert.Equal(Path.Combine(local, "DeskKit"), paths.CacheDirectory);
         Assert.Empty(Directory.EnumerateFileSystemEntries(paths.DataDirectory));
@@ -36,6 +37,7 @@ public sealed class PathResolverTests : IDisposable
         File.WriteAllText(layout, "{}");
         var paths = PathResolver.Initialize(root.FullName, "", "");
 
+        Assert.True(paths.IsPortable);
         Assert.Equal(data.FullName, paths.DataDirectory);
         Assert.Equal(Path.Combine(root.FullName, "cache"), paths.CacheDirectory);
         Assert.Equal("{}", File.ReadAllText(layout));

@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 
 namespace DeskKit.Core.Storage;
 
-public sealed record StoragePaths(string DataDirectory, string CacheDirectory);
+public sealed record StoragePaths(string DataDirectory, string CacheDirectory, bool IsPortable);
 
 public static class PathResolver
 {
@@ -17,8 +17,8 @@ public static class PathResolver
     {
         var marker = Path.Combine(executableDirectory, "portable.flag");
         var paths = HasPortableMarker(marker)
-            ? new StoragePaths(Path.Combine(executableDirectory, "data"), Path.Combine(executableDirectory, "cache"))
-            : new StoragePaths(GetProfileDirectory(roamingProfile, "APPDATA"), GetProfileDirectory(localProfile, "LOCALAPPDATA"));
+            ? new StoragePaths(Path.Combine(executableDirectory, "data"), Path.Combine(executableDirectory, "cache"), IsPortable: true)
+            : new StoragePaths(GetProfileDirectory(roamingProfile, "APPDATA"), GetProfileDirectory(localProfile, "LOCALAPPDATA"), IsPortable: false);
 
         EnsureWritable(paths.DataDirectory);
         EnsureWritable(paths.CacheDirectory);
