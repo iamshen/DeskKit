@@ -1,0 +1,56 @@
+diff --git a/src/DeskKit.App/QuickSearchWindow.cs b/src/DeskKit.App/QuickSearchWindow.cs
+index 55be68a..c2ed16e 100644
+--- a/src/DeskKit.App/QuickSearchWindow.cs
++++ b/src/DeskKit.App/QuickSearchWindow.cs
+@@ -17,0 +18,35 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
++    private System.Threading.Timer? idleCollection;
++    private readonly object collectionTrace = new();
++
++    private void TraceCollection(string state, long instant = 0)
++    {
++        long ticks = instant == 0 ? DateTime.UtcNow.Ticks : instant;
++        lock (collectionTrace)
++            File.AppendAllText(Path.Combine(dataDirectory, "gc-diagnostic.txt"), $"{ticks} {state}\n");
++    }
++
++    private void SearchClosed()
++    {
++        window = null;
++        System.Threading.Timer? request = null;
++        request = new System.Threading.Timer(_ =>
++        {
++            if (Interlocked.CompareExchange(ref idleCollection, null, request) != request)
++            {
++                TraceCollection("callback-lost");
++                return;
++            }
++            request!.Dispose();
++            TraceCollection("callback-claimed");
++            if (int.TryParse(Environment.GetEnvironmentVariable("DESKKIT_GC_TEST_CLAIM_DELAY"), out int pause) && pause > 0)
++                Thread.Sleep(pause);
++            int before = GC.CollectionCount(2);
++            long start = DateTime.UtcNow.Ticks;
++            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
++            long end = DateTime.UtcNow.Ticks;
++            TraceCollection($"gen2 {before} {GC.CollectionCount(2)} {end}", start);
++        });
++        Interlocked.Exchange(ref idleCollection, request)?.Dispose();
++        request.Change(1500, Timeout.Infinite);
++        TraceCollection("armed");
++    }
+@@ -20,0 +56,3 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
++        System.Threading.Timer? cancelled = Interlocked.Exchange(ref idleCollection, null);
++        cancelled?.Dispose();
++        TraceCollection(cancelled is null ? "show-no-pending" : "show-cancelled");
+@@ -26 +64 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
+-            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, preview, everythingInstance, Open, () => window = null);
++            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, preview, everythingInstance, Open, SearchClosed);
+@@ -49 +87,7 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
+-    public void Dispose() => Close();
++    public void Dispose()
++    {
++        Close();
++        System.Threading.Timer? cancelled = Interlocked.Exchange(ref idleCollection, null);
++        cancelled?.Dispose();
++        TraceCollection(cancelled is null ? "dispose-no-pending" : "dispose-cancelled");
++    }
