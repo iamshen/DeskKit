@@ -12,6 +12,11 @@ for start, days in [("20260101",3), ("20260215",9), ("20260404",3), ("20260501",
                     ("20270205",9), ("20270403",3), ("20270501",5), ("20270609",1),
                     ("20270915",1), ("20271001",7)]:
     rest.update(date.fromisoformat(start) + timedelta(days=i) for i in range(days))
+term_names = "小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至".split()
+terms = {}
+for year, days in [(2026, [5,20,4,18,5,20,5,20,5,21,5,21,7,23,7,23,7,23,8,23,7,22,7,22]),
+                   (2027, [5,20,4,19,6,21,5,20,6,21,6,21,7,23,8,23,8,23,8,23,7,22,7,22])]:
+    terms.update((date(year, i // 2 + 1, d), term_names[i]) for i, d in enumerate(days))
 work = {date.fromisoformat(d) for d in "20260104 20260214 20260228 20260509 20260920 20261010 20270131 20270214 20270508 20270926 20271009".split()}
 with tempfile.TemporaryDirectory(prefix="DeskKit-holidays-") as data:
     proc = subprocess.Popen([exe, "--preview-calendar", data])
@@ -37,6 +42,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-holidays-") as data:
                     pixels = count_cell_color(button, predicate)
                     assert pixels > 4, (day, pixels)
                     print(day, "semantic-color pixels:", pixels)
+                matched_terms = set(name.split()).intersection(term_names)
+                assert matched_terms == ({terms[day]} if day in terms else set()), name
                 seen.add(day)
             send(child(panel, 2), 0xf5, 0, 0)
         assert len(seen) == 730

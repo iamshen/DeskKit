@@ -22,6 +22,13 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
     }
 
     private string Lunar(DateTime date) => display.Lunar ? MonthCalendar.LunarLabel(date) : "";
+    private string DateSubtitle(DateTime date)
+    {
+        if (!display.Lunar) return "";
+        string term = SolarTerms.Name(date);
+        return term.Length == 0 ? MonthCalendar.LunarLabel(date) : term;
+    }
+
     private string Holiday(DateTime date) => display.Holidays ? HolidaySchedule.Mark(date) : "";
 
     public void Show(nint owner)
@@ -76,6 +83,8 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
             string suffix = day == DateTime.Today ? " 今天" : "";
             if (day == selected) suffix += " 已选择";
             suffix += Holiday(day) switch { "休" => " 放假休息", "班" => " 调休上班", _ => "" };
+            string term = display.Lunar ? SolarTerms.Name(day) : "";
+            if (term.Length != 0) suffix += " " + term;
             SetWindowTextW(button, $"{day:yyyy-MM-dd} {Lunar(day)}{suffix}");
             InvalidateRect(button, 0, false);
         }
@@ -153,7 +162,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                     if (item->Id is < 100 or >= 142) return 0;
                     var date = panel.firstCell.AddDays(item->Id - 100);
                     panel.renderer?.Draw(item->Dc, item->Bounds.Right, item->Bounds.Bottom, GetDpiForWindow(hwnd),
-                        date.Day.ToString(), panel.Lunar(date), date == DateTime.Today,
+                        date.Day.ToString(), panel.DateSubtitle(date), date == DateTime.Today,
                         date == panel.selected, date.Month != panel.selected.Month, panel.Holiday(date));
                     if ((item->State & 0x10) != 0) DrawFocusRect(item->Dc, in item->Bounds);
                     return 1;

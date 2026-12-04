@@ -33,14 +33,16 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-settings-") as temp:
             for _ in range(abs(months)):
                 send(child(panel, 1 if months > 0 else 2), 0xf5, 0, 0)
             button = next(child(panel, i) for i in range(100, 142) if text(child(panel, i)).startswith("2026-10-01"))
+            term_button = next(child(panel, i) for i in range(100, 142) if text(child(panel, i)).startswith("2026-10-08"))
             def settings():
                 assert post(tray, 0x111, 12, 0)
                 return owned(proc, "#32770", "设置中心")
             original = text(button)
             if attempt == 0:
+                assert "寒露" in text(term_button)
                 assert "放假休息" in original
                 dialog = settings()
-                assert text(child(dialog, 101)) == "显示农历日期"
+                assert text(child(dialog, 101)) == "显示农历与节气"
                 assert text(child(dialog, 102)) == "显示节假日和调休上班标记"
                 send(child(dialog, 101), 0xf5, 0, 0)
                 close(dialog, 1)
@@ -53,6 +55,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-settings-") as temp:
                 send(child(dialog, 102), 0xf5, 0, 0)
                 close(dialog, 1)
             assert text(button).strip() == "2026-10-01"
+            assert "寒露" not in text(term_button)
             doc = json.loads(path.read_text(encoding="utf-8"))
             assert doc == {"search":{"index_roots":[]}, "calendar":{"future":"keep","show_lunar":False,"show_holidays":False}}, doc
             send(tray, 0x111, 2, 0)

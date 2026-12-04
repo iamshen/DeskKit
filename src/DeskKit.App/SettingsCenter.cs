@@ -19,7 +19,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             using var template = new NativeDialogTemplate("设置中心", 204, 103, 5);
             const uint child = 0x50000000, tab = 0x10000;
             template.Item(8, 8, 185, 12, 100, 0x82, "轻办公组件", child);
-            template.Item(8, 26, 185, 16, 101, 0x80, "显示农历日期", child | tab | 3);
+            template.Item(8, 26, 185, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
             template.Item(8, 45, 185, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
             template.Item(94, 77, 49, 18, 1, 0x80, "保存", child | tab | 1);
             template.Item(147, 77, 49, 18, 2, 0x80, "取消", child | tab);
