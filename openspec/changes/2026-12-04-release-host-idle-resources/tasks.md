@@ -20,6 +20,8 @@
 
 [原生进程快照的桌面冲突筛选](../archive/2026-12-04-filter-conflict-process-snapshot/delivery.md)以默认开启扫描，在三对主机安全挂载减少 593,920–905,216 B，三对沙盒实际安装减少 135,168–585,728 B。主机同口径仍超限。
 
+[实际 MSI 四窗的逐窗口页归因](../archive/2026-12-04-attribute-installed-window-pages/delivery.md)记录首次便签取焦编辑后的主要输入系统映像，以及月历显示和搜索关闭后分别约 1.07 MB、1.28 MB 的宿主私有增量。
+
 ## 2. 可见组合复验
 
 App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。

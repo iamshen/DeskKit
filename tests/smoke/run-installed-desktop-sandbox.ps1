@@ -1,7 +1,8 @@
 param(
     [string]$Fixture = 'C:\fixture',
     [string]$Results = 'C:\results',
-    [ValidateRange(2, [int]::MaxValue)][int]$Rounds = 3
+    [ValidateRange(2, [int]::MaxValue)][int]$Rounds = 3,
+    [switch]$WorkingSetPages
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,7 +20,9 @@ try {
     $python = Join-Path $Fixture 'python\python.exe'
     $probe = Join-Path $Fixture 'tests\installed-desktop-performance.py'
     $output = Join-Path $Results 'measurements.jsonl'
-    $runtime = Start-Process -FilePath $python -ArgumentList ('-X utf8 -B "{0}" --output "{1}" --rounds {2}' -f $probe, $output, $Rounds) `
+    $arguments = '-X utf8 -B "{0}" --output "{1}" --rounds {2}' -f $probe, $output, $Rounds
+    if ($WorkingSetPages) { $arguments += ' --working-set-pages' }
+    $runtime = Start-Process -FilePath $python -ArgumentList $arguments `
         -RedirectStandardOutput (Join-Path $Results 'stdout.txt') -RedirectStandardError (Join-Path $Results 'stderr.txt') `
         -WindowStyle Hidden -Wait -PassThru
     if ($runtime.ExitCode -ne 0) { throw "Probe returned $($runtime.ExitCode)." }

@@ -1,13 +1,11 @@
 """Measure one mapped fence and the real recovery guard without widget data."""
 
 import argparse
-from collections import Counter
 from contextlib import contextmanager
 import ctypes as c
 from ctypes import wintypes as w
 from hashlib import sha256
 import json
-import mmap
 import os
 from pathlib import Path
 import runpy
@@ -18,45 +16,12 @@ import tempfile
 import time
 from types import SimpleNamespace
 
+from working_set_pages import pages
+
 
 installed = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("installed-desktop-performance.py"))))
 probe = installed.probe
 title = "↗ M2 正式映射格"
-
-
-class Region(c.Structure):
-    _fields_ = [("base", c.c_void_p), ("allocation", c.c_void_p), ("allocation_protection", w.DWORD),
-                ("partition", w.WORD), ("size", c.c_size_t), ("state", w.DWORD),
-                ("protection", w.DWORD), ("kind", w.DWORD)]
-
-
-query_ws = probe.native(probe.psapi, "QueryWorkingSet", w.BOOL, w.HANDLE, c.c_void_p, w.DWORD)
-query_region = probe.native(probe.kernel, "VirtualQueryEx", c.c_size_t, w.HANDLE, c.c_void_p,
-                            c.POINTER(Region), c.c_size_t)
-mapped_name = probe.native(probe.psapi, "GetMappedFileNameW", w.DWORD, w.HANDLE, c.c_void_p, w.LPWSTR, w.DWORD)
-
-
-def pages(handle):
-    items = (c.c_size_t * 65536)()
-    if not query_ws(handle, items, c.sizeof(items)):
-        raise c.WinError(c.get_last_error())
-    current = Region()
-    totals = Counter()
-    images = Counter()
-    names = {}
-    for address in sorted((value >> 12) * mmap.PAGESIZE for value in items[1:items[0] + 1]):
-        if not current.base or not (current.base <= address < current.base + current.size):
-            if not query_region(handle, address, c.byref(current), c.sizeof(current)):
-                continue
-        kind = {0x1000000: "image", 0x40000: "mapped", 0x20000: "private"}.get(current.kind, "other")
-        totals[kind] += mmap.PAGESIZE
-        if kind == "image":
-            if current.allocation not in names:
-                value = c.create_unicode_buffer(1024)
-                mapped_name(handle, current.allocation, value, len(value))
-                names[current.allocation] = Path(value.value).name or "unknown"
-            images[names[current.allocation].casefold()] += mmap.PAGESIZE
-    return dict(totals=totals, images=images)
 
 
 def seed(data, files, scan):

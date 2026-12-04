@@ -195,14 +195,18 @@ def place_visible(fence, panels):
         placed.append(existing)
 
 
-def visible_widgets(process, guard, tray, fence, settle):
+def visible_widgets(process, guard, tray, fence, settle, on_phase=None):
     note = show_panel(process, tray, 9, "便签", "DeskKit.Note")
     editor = child(note, 302)
     value = c.create_unicode_buffer("测量组合中的可见便签")
     send(editor, 0xC2, 1, c.addressof(value))
     assert send(editor, 0xE, 0, 0) == len(value.value)
+    if on_phase:
+        on_phase("note_open")
     todo = show_panel(process, tray, 7, "待办")
     wait_for(lambda: send(child(todo, 104), 0x18B, 0, 0) > 0, "The visible todo pane was empty")
+    if on_phase:
+        on_phase("todo_open")
     calendar = show_panel(process, tray, 10, "桌面月历")
     upcoming = child(calendar, 8)
     calendar_result = c.c_size_t()
@@ -210,11 +214,21 @@ def visible_widgets(process, guard, tray, fence, settle):
     wait_for(lambda: send(child(calendar, 10), 0x18B, 0, 0) > 0, "The visible calendar preview was empty")
     panels = [note, todo, calendar]
     place_visible(fence, panels)
+    if on_phase:
+        on_phase("calendar_open")
     search = show_panel(process, tray, 11, "桌匣快捷搜索")
     show_search_results(search)
+    if on_phase:
+        on_phase("search_open")
     close_panel(search)
+    if on_phase:
+        on_phase("search_closed")
     settings = show_panel(process, tray, 12, "设置中心")
+    if on_phase:
+        on_phase("settings_open")
     close_panel(settings)
+    if on_phase:
+        on_phase("settings_closed")
     time.sleep(settle)
     assert all(visible(hwnd) for hwnd in [fence, *panels])
     assert all(not overlaps(bounds(hwnd), bounds(peer)) for i, hwnd in enumerate([fence, *panels])

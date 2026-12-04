@@ -185,7 +185,7 @@ def refresh_pixels(view, desktop, baseline):
     return results
 
 
-def measure(app, cli, cache, desktop, terminate):
+def measure(app, cli, cache, desktop, terminate, capture_pages=None):
     original = dict(preference_hidden=False, list_visible=True)
     hidden = dict(preference_hidden=True, list_visible=False)
     icon_list_ready(original)
@@ -211,10 +211,30 @@ def measure(app, cli, cache, desktop, terminate):
                 raise c.WinError(c.get_last_error())
             assert len(list(cache.glob("icon-recovery-*.bin"))) == 1
 
+            page_samples = {}
+
+            def take_pages(phase, working_set=None):
+                if working_set is None:
+                    time.sleep(1.35)
+                    working_set = probe.memory(process, guard)
+                stage = dict(working_set=working_set)
+                for name, handle in (("host", int(process._handle)), ("guard", guard)):
+                    try:
+                        stage[name] = capture_pages(handle, detailed=True)
+                    except OSError as error:
+                        stage[name] = {"error": str(error)}
+                page_samples[phase] = stage
+
             time.sleep(5)
             first_idle = probe.memory(process, guard)
+            if capture_pages:
+                take_pages("first_idle", first_idle)
             probe.close_panel(note)
-            combined = probe.visible_widgets(process, guard, tray, fence, 5)
+            if capture_pages:
+                take_pages("fence_only")
+            combined = probe.visible_widgets(process, guard, tray, fence, 5, take_pages if capture_pages else None)
+            if capture_pages:
+                take_pages("combined_visible", combined)
             assert icon_state() == hidden
             note = probe.owned(process, "DeskKit.Note", "便签", descendants=True)
             todo = probe.owned(process, "#32770", "待办", descendants=True)
@@ -248,6 +268,7 @@ def measure(app, cli, cache, desktop, terminate):
                         usable_observed_ms=round(probe.milliseconds(start, ready), 2),
                         recovery_observed_ms=round(probe.milliseconds(stopping, probe.ticks()), 2),
                         first_idle=first_idle, combined_visible=combined, bounds=geometry, refresh=refresh,
+                        **({'page_samples': page_samples} if capture_pages else {}),
                         work_area=(area.left, area.top, area.right, area.bottom), dpi=dpi,
                         icons_before=original, icons_during=hidden, icons_after=icon_state(),
                         filename_pixels_sha256=sha256(label).hexdigest(), icon_pixels_sha256=sha256(icon).hexdigest())
@@ -266,6 +287,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--working-set-pages", action="store_true")
     args = parser.parse_args()
     if args.rounds < 2:
         parser.error("Use at least two rounds to cover both exit paths")
@@ -285,12 +307,16 @@ def main():
         (desktop / f"z{index:02d}.txt").write_text("DeskKit Windows Sandbox fixture", encoding="utf-8")
     previous_dpi = probe.probe["set_dpi"](w.HANDLE(-4))
     assert previous_dpi
+    capture_pages = None
+    if args.working_set_pages:
+        from working_set_pages import pages
+        capture_pages = pages
     refresh_passed = True
     try:
         with args.output.open("x", encoding="utf-8") as evidence:
             for round_number in range(1, args.rounds + 1):
                 seed(cli, data, desktop)
-                record = measure(app, cli, cache, desktop, terminate=round_number % 2 == 0)
+                record = measure(app, cli, cache, desktop, terminate=round_number % 2 == 0, capture_pages=capture_pages)
                 record.update(round=round_number, desktop_files=12, windows_build=sys.getwindowsversion().build)
                 print(json.dumps(record, ensure_ascii=False), file=evidence, flush=True)
                 refresh = record["refresh"]
