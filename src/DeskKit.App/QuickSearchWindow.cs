@@ -12,7 +12,7 @@ using Microsoft.Data.Sqlite;
 namespace DeskKit.App;
 
 internal sealed class QuickSearchSession(string dataDirectory, string cacheDirectory, TodoPanelSession todos, NoteSession notes,
-    string[]? previewPrograms = null) : IDisposable
+    bool preview = false) : IDisposable
 {
     private QuickSearchWindow? window;
 
@@ -20,7 +20,7 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
     {
         try
         {
-            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, previewPrograms, Open, () => window = null);
+            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, preview, Open, () => window = null);
             window.Show();
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
@@ -49,6 +49,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private const uint LbAddString = 0x180, LbResetContent = 0x184, LbSetCurSel = 0x186, LbGetCurSel = 0x188, LbSetItemHeight = 0x1A0;
     private const int QueryLimit = 256;
     private readonly nint owner;
+    private readonly string cacheDirectory;
     private readonly Action<nint, SearchResult> open;
     private readonly Action closed;
     private readonly QuickSearchRenderer renderer = new();
@@ -65,10 +66,11 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private bool active;
     private bool composing;
 
-    public QuickSearchWindow(nint owner, string dataDirectory, string cacheDirectory, string[]? previewPrograms,
+    public QuickSearchWindow(nint owner, string dataDirectory, string cacheDirectory, bool preview,
         Action<nint, SearchResult> open, Action closed)
     {
         this.owner = owner;
+        this.cacheDirectory = cacheDirectory;
         this.open = open;
         this.closed = closed;
         self = GCHandle.Alloc(this);
@@ -94,7 +96,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             if (SetTimer(hwnd, 1, 25, 0) == 0)
                 throw new Win32Exception();
             CancellationToken token = stopping.Token;
-            building = Task.Run(() => new QuickSearchIndex(PanelDocuments(dataDirectory, previewPrograms, token), token), token);
+            building = Task.Run(() => new QuickSearchIndex(PanelDocuments(dataDirectory, cacheDirectory, preview, token), token), token);
             scanning = Task.Factory.StartNew(() =>
             {
                 Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
@@ -108,17 +110,21 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         }
     }
 
-    private static IEnumerable<SearchDocument> PanelDocuments(string dataDirectory, string[]? previewPrograms, CancellationToken token)
+    private static IEnumerable<SearchDocument> PanelDocuments(string dataDirectory, string cacheDirectory, bool preview, CancellationToken token)
     {
         foreach (var document in WidgetSearchSource.Read(dataDirectory))
             yield return new(document.IsNote ? SearchCategory.Notes : SearchCategory.Todos, document.Id, document.Title, document.Content);
 
-        string[] programs = previewPrograms ??
+        string[] programs = preview ? [Path.Combine(dataDirectory, "Programs"), Path.Combine(dataDirectory, "CommonPrograms")] :
         [
             Environment.GetFolderPath(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.DoNotVerify),
             Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolderOption.DoNotVerify)
         ];
         foreach (var document in ApplicationShortcuts.Read(programs, token))
+            yield return document;
+        string recent = preview ? Path.Combine(dataDirectory, "Recent") :
+            Environment.GetFolderPath(Environment.SpecialFolder.Recent, Environment.SpecialFolderOption.DoNotVerify);
+        foreach (var document in RecentDocumentHistory.Search(cacheDirectory, recent, token))
             yield return document;
     }
 
@@ -313,11 +319,17 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         for (int index = 0; index < Math.Max(widgets.Count, files.Count) && mixed.Count < QuickSearchIndex.ResultLimit; index++)
         {
             if (index < widgets.Count)
-                mixed.Add(widgets[index]);
+                AddUnique(widgets[index]);
             if (index < files.Count && mixed.Count < QuickSearchIndex.ResultLimit)
-                mixed.Add(files[index]);
+                AddUnique(files[index]);
         }
         return mixed;
+
+        void AddUnique(SearchResult result)
+        {
+            if (!result.IsPath || !mixed.Any(item => item.IsPath && item.Id.Equals(result.Id, StringComparison.OrdinalIgnoreCase)))
+                mixed.Add(result);
+        }
     }
 
     private void UpdateResults(IReadOnlyList<SearchResult> matches, string emptyMessage, bool keepSelection = false)
@@ -344,12 +356,12 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
 
     private void ChangeCategory(bool reverse)
     {
-        const int categoryCount = 5;
+        const int categoryCount = 6;
         category = (SearchCategory)(((int)category + (reverse ? categoryCount - 1 : 1)) % categoryCount);
         SetWindowTextW(grouping, category switch
         {
             SearchCategory.Notes => "便签", SearchCategory.Todos => "待办", SearchCategory.Files => "文件",
-            SearchCategory.Applications => "应用", _ => "全部"
+            SearchCategory.Applications => "应用", SearchCategory.Recent => "最近文档", _ => "全部"
         });
         Refresh();
         SetFocus(input);
@@ -379,7 +391,10 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             if (reveal)
                 SearchPathActions.Reveal(result.Id);
             else if (result.IsPath)
+            {
                 SearchPathActions.Open(result.Id);
+                RecentDocumentHistory.Record(cacheDirectory, result.Id);
+            }
             else
                 open(owner, result);
         }
@@ -412,6 +427,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         SearchCategory.Notes => $"便签 · {result.Label}",
         SearchCategory.Todos => $"待办 · {result.Label}",
         SearchCategory.Applications => $"应用 · {result.Label} · {Path.GetDirectoryName(result.Id)}",
+        SearchCategory.Recent => $"最近 · {result.Label} · {Path.GetDirectoryName(result.Id)}",
         _ => $"{result.Label} · {Path.GetDirectoryName(result.Id)}"
     };
 

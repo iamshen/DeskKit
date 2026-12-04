@@ -70,7 +70,7 @@ internal static class Program
                 using var todos = new TodoPanelSession(previewData);
                 using var notes = new NoteSession(previewData);
                 using var search = new QuickSearchSession(previewData, Path.Combine(previewData, "cache"), todos, notes,
-                    [Path.Combine(previewData, "Programs"), Path.Combine(previewData, "CommonPrograms")]);
+                    preview: true);
                 using var tray = new TrayIcon(0, restart: null);
                 tray.ConfigureSearch(search.Show, previewData);
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, previewData, _ => { }, tray);

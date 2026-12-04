@@ -18,9 +18,10 @@ parser.add_argument("--desktop-input", action="store_true", help="Send the real 
 parser.add_argument("--mounted", action="store_true", help="Use the real portable desktop host with an empty fence layout")
 parser.add_argument("--files", action="store_true", help="Also verify file search and Shell operations on a disposable directory")
 parser.add_argument("--apps", action="store_true", help="Verify application shortcuts from the preview's two isolated Programs roots")
+parser.add_argument("--recent", action="store_true", help="Verify isolated Recent shortcuts and DeskKit's disposable cache")
 args = parser.parse_args()
-if args.apps and args.mounted:
-    parser.error("Use the isolated preview for shortcut fixtures.")
+if (args.apps or args.recent) and args.mounted:
+    parser.error("Use the isolated preview for shortcut and Recent fixtures.")
 root = Path(__file__).resolve().parents[2]
 publish = "bin/Release/net11.0-windows/win-x64/publish"
 exe = root / "src/DeskKit.App" / publish / "DeskKit.exe"
@@ -211,6 +212,28 @@ def verify_apps(search_dialog, tray, personal_programs, marker, shadow_marker):
     print("Application shortcuts in All and Apps, precedence, extension filter and native launch passed")
 
 
+def verify_recent(search_dialog, tray, app_history, system_history):
+    assert post(tray, 0x111, 11, 0)
+    panel = wait_for(search_dialog, "Could not open Recent search")
+    edit, listing = get_item(panel, 202), get_item(panel, 205)
+    for _ in range(5):
+        key(edit, 9)
+    wait_for(lambda: text(get_item(panel, 203), 0x0D) == "最近文档", "Recent category missing")
+    wait_for(lambda: len(rows(listing)) == 2, "Recent source merge, stale filtering or deduplication failed")
+    recent_rows = rows(listing)
+    assert recent_rows[0].startswith(f"最近 · {app_history.name}")
+    assert recent_rows[1].startswith(f"最近 · {system_history.name}")
+    set_text(edit, "系统文档")
+    wait_for(lambda: len(rows(listing)) == 1 and system_history.name in rows(listing)[0], "Recent FTS filter did not match the document's name")
+    existing = explorer_windows()
+    assert post(panel, 0x8064, 1, 0)
+    wait_for(lambda: not alive(panel), "Recent path reveal did not close search")
+    located = int(wait_for(lambda: explorer_item(system_history.parent, system_history), "Windows did not select the original document"))
+    if located not in existing:
+        post(located, 0x10, 0, 0)
+    print("Recent Shell links and DeskKit history, recency, deduplication, empty/filter search and original path passed")
+
+
 def verify_file_actions(search_dialog, tray, cache, source_file, shortcut, target):
     def open_query(query):
         assert post(tray, 0x111, 11, 0)
@@ -298,6 +321,20 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         make_shortcut(common_programs / "个人检索应用.lnk", executable, marker_args(shadow_marker))
         make_shortcut(common_programs / "公用检索应用.lnk", executable, marker_args(app_marker))
         (personal_programs / "检索应用排除.txt").touch()
+    app_history = Path(path) / "桌匣文档.md"
+    system_history = Path(path) / "系统文档.txt"
+    if args.recent:
+        app_history.touch()
+        system_history.touch()
+        shortcuts = data / "Recent"
+        make_shortcut(shortcuts / "不同的系统链接标题.lnk", system_history)
+        make_shortcut(shortcuts / "与桌匣重复.lnk", app_history)
+        make_shortcut(shortcuts / "不存在.lnk", Path(path) / "失效文档.docx")
+        cache = data / "cache"
+        cache.mkdir()
+        current_ms = int(time.time() * 1000) + 5000
+        (cache / "recent-search.json").write_text(
+            json.dumps([{"Path": str(app_history), "UnixMilliseconds": current_ms}]), encoding="utf-8")
     (data / "settings.json").write_text(json.dumps({"search": {"index_roots": [str(root_folder)] if args.files else []}}), encoding="utf-8")
     database = data / "deskkit.db"
 
@@ -436,6 +473,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
             verify_file_actions(current_search, tray, cache, source_file, shortcut, target)
         if args.apps:
             verify_apps(current_search, tray, personal_programs, app_marker, shadow_marker)
+        if args.recent:
+            verify_recent(current_search, tray, app_history, system_history)
         assert post(tray, 0x111, 2, 0) and process.wait(timeout=5) == 0
         if verify_registration:
             assert register(None, 77, 0x4001, 0x58) and unregister(None, 77), "Alt+X was not released"

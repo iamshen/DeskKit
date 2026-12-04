@@ -3,13 +3,13 @@ using Microsoft.Data.Sqlite;
 
 namespace DeskKit.Search;
 
-public enum SearchCategory { All, Notes, Todos, Files, Applications }
+public enum SearchCategory { All, Notes, Todos, Files, Applications, Recent }
 
 public readonly record struct SearchDocument(SearchCategory Category, string Id, string Title, string Body);
 
 public readonly record struct SearchResult(SearchCategory Category, string Id, string Label)
 {
-    public bool IsPath => Category is SearchCategory.Files or SearchCategory.Applications;
+    public bool IsPath => Category is SearchCategory.Files or SearchCategory.Applications or SearchCategory.Recent;
 }
 
 public sealed class QuickSearchIndex : IDisposable
@@ -55,14 +55,21 @@ public sealed class QuickSearchIndex : IDisposable
 
     public IReadOnlyList<SearchResult> Find(string query, SearchCategory category)
     {
-        if (!FtsTerm.TryCreate(query, out var term))
+        bool browseRecent = category == SearchCategory.Recent && string.IsNullOrWhiteSpace(query);
+        if (!FtsTerm.TryCreate(query, out var term) && !browseRecent)
             return [];
 
         using var command = database.CreateCommand();
-        command.CommandText = term.IsShort
-            ? "SELECT kind,id,label FROM items WHERE (instr(title,$query)>0 OR instr(body,$query)>0) AND ($kind=0 OR kind=$kind) ORDER BY instr(title,$query)>0 DESC,rowid LIMIT $limit"
-            : "SELECT kind,id,label FROM items WHERE items MATCH $query AND ($kind=0 OR kind=$kind) ORDER BY bm25(items,5,1),rowid LIMIT $limit";
-        command.Parameters.AddWithValue("$query", term.Value);
+        if (browseRecent)
+            command.CommandText = "SELECT kind,id,label FROM items WHERE kind=$kind ORDER BY rowid LIMIT $limit";
+        else
+        {
+            command.CommandText = term.IsShort
+                ? "SELECT kind,id,label FROM items WHERE (instr(title,$query)>0 OR instr(body,$query)>0) AND ($kind=0 OR kind=$kind) ORDER BY CASE WHEN $recent THEN rowid END,instr(title,$query)>0 DESC,rowid LIMIT $limit"
+                : "SELECT kind,id,label FROM items WHERE items MATCH $query AND ($kind=0 OR kind=$kind) ORDER BY CASE WHEN $recent THEN rowid END,bm25(items,5,1),rowid LIMIT $limit";
+            command.Parameters.AddWithValue("$query", term.Value);
+            command.Parameters.AddWithValue("$recent", category == SearchCategory.Recent);
+        }
         command.Parameters.AddWithValue("$kind", (int)category);
         command.Parameters.AddWithValue("$limit", ResultLimit);
         using var rows = command.ExecuteReader();
