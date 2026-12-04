@@ -6,6 +6,7 @@ namespace DeskKit.App;
 internal sealed partial class SettingsCenter
 {
     private const ushort RestoreNativeDesktopId = 149;
+    private const ushort NoteHotkeyLabelId = 151, NoteHotkeyFieldId = 152;
     private const int NavigationId = 112, NavigationLabelId = 113, PageTitleId = 114, DividerId = 115;
     private const int AppearanceThemeId = 116, AppearanceIconSizeId = 117, RulesStateId = 118;
     private const nuint PageSelectionChanged = (1u << 16) | NavigationId; // LBN_SELCHANGE
@@ -21,6 +22,8 @@ internal sealed partial class SettingsCenter
             count++;
         if (tray?.HasDesktopHost == true)
             count++;
+        if (tray?.CanConfigureNoteHotkey == true)
+            count += 2;
         var template = new NativeDialogTemplate("设置中心", 350, 242, (ushort)count);
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
@@ -92,8 +95,15 @@ internal sealed partial class SettingsCenter
 
         if (tray is not null)
         {
-            template.Item(122, 32, 218, 12, 105, 0x82, "快捷搜索组合键", child);
-            template.Item(122, 46, 218, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
+            bool noteHotkey = tray.CanConfigureNoteHotkey;
+            short searchHotkeyWidth = noteHotkey ? (short)104 : (short)218;
+            template.Item(122, 32, searchHotkeyWidth, 12, 105, 0x82, "快捷搜索组合键", child);
+            template.Item(122, 46, searchHotkeyWidth, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
+            if (noteHotkey)
+            {
+                template.Item(236, 32, 104, 12, NoteHotkeyLabelId, 0x82, "新建便签（留空停用）", child);
+                template.Item(236, 46, 104, 15, NoteHotkeyFieldId, 0x81, tray.NewNoteShortcut, child | tab | 0x80, 0x200);
+            }
             template.Item(122, 65, 218, 16, 109, 0x80, "优先使用 Everything", child | tab | 3);
             template.Item(122, 86, 218, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
             template.Item(122, 100, 218, 37, 108, 0x81, string.Join(Environment.NewLine, roots), child | tab | 0x002010c4, 0x200);
@@ -155,7 +165,7 @@ internal sealed partial class SettingsCenter
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
             NoteDefaultSizeId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
-        4 => [105, 106, 109, 107, 108, RebuildId, RebuildStatusId],
+        4 => [105, 106, NoteHotkeyLabelId, NoteHotkeyFieldId, 109, 107, 108, RebuildId, RebuildStatusId],
         _ => []
     };
 

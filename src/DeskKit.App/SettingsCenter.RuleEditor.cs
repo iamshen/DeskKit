@@ -119,10 +119,10 @@ internal sealed unsafe partial class SettingsCenter
         {
             JsonObject rule = original is null ? new() { ["id"] = Guid.NewGuid().ToString("N") } : (JsonObject)original.DeepClone();
             int targetIndex = (int)SendMessageW(GetDlgItem(hwnd, TargetId), GetSelection, 0, 0);
-            string targetText = ReadRuleField(hwnd, TargetId).Trim();
+            string targetText = ReadControlText(hwnd, TargetId).Trim();
             string target = targetIndex >= 0 && targetText == Categories[targetIndex].Label ? Categories[targetIndex].Id : targetText;
             rule["target_fence_id"] = target;
-            string name = ReadRuleField(hwnd, NameId).Trim();
+            string name = ReadControlText(hwnd, NameId).Trim();
             rule["name"] = name.Length == 0 ? LabelFor(target) : name;
             var conditions = (JsonObject?)rule["conditions"] ?? new JsonObject();
             int match = (int)SendMessageW(GetDlgItem(hwnd, MatchId), GetSelection, 0, 0);

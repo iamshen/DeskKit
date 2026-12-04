@@ -188,6 +188,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
 
 `desktop.detect_conflicts` 为可选布尔值，默认在启动时检测同类桌面整理软件。
 
+`shortcuts.new_note` 为可选的 Windows 全局组合键字符串，缺省时停用新建便签快捷键。
+
 ```json
 {
   "calendar": {
@@ -200,6 +202,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
   },
   "desktop": {
     "detect_conflicts": true
+  },
+  "shortcuts": {
+    "new_note": "Ctrl+Alt+Shift+N"
   }
 }
 ```

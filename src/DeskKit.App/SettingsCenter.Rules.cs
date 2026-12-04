@@ -64,7 +64,7 @@ internal sealed unsafe partial class SettingsCenter
         applyRules?.Invoke(classifier);
     }
 
-    private static string ReadRuleField(nint hwnd, int controlId)
+    private static string ReadControlText(nint hwnd, int controlId)
     {
         nint control = GetDlgItem(hwnd, controlId);
         var buffer = new char[GetWindowTextLengthW(control) + 1];
@@ -73,7 +73,7 @@ internal sealed unsafe partial class SettingsCenter
     }
 
     private static string[] ReadRuleLines(nint hwnd, int controlId) =>
-        ReadRuleField(hwnd, controlId).Split('\n').Select(line => line.TrimEnd('\r'))
+        ReadControlText(hwnd, controlId).Split('\n').Select(line => line.TrimEnd('\r'))
             .Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
 
     [DllImport("user32")] private static extern bool IsWindowEnabled(nint window);

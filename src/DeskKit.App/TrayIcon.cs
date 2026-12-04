@@ -78,6 +78,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public void Dispose()
     {
         UnregisterSearchHotKey();
+        UnregisterNoteHotkey();
         desktopMenu?.Dispose();
         desktopMenu = null;
         desktopClicks?.Dispose();
@@ -106,6 +107,11 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             if (message == 0x0312 && self.searchHotKeyRegistered && wParam == (nuint)self.searchHotKeyId)
             {
                 self.Command(SearchCommand);
+                return 0;
+            }
+            if (message == 0x0312 && self.noteHotkeyRegistered && wParam == (nuint)self.noteHotkeyId)
+            {
+                self.Command(NoteCommand);
                 return 0;
             }
             if (message == DesktopMenuWake)
@@ -151,7 +157,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             if (OpenNoteBin is not null)
                 AppendMenuW(menu, 0, 13, "便签回收站");
             if (NewNote is not null)
-                AppendMenuW(menu, 0, NoteCommand, "新建桌面便签");
+                AppendMenuW(menu, 0, NoteCommand, noteHotkeyRegistered ? "新建桌面便签\t" + NewNoteShortcut : "新建桌面便签");
             if (openSearch is not null)
                 AppendMenuW(menu, 0, SearchCommand, searchHotKeyRegistered ? "快捷搜索\t" + SearchShortcut : "快捷搜索");
             if (desktopMenu is not null)

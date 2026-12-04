@@ -73,6 +73,12 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             int length = GetDlgItemTextW(hwnd, 106, buffer, 128);
             string requested = new(buffer, 0, length);
             if (requested != tray.SearchShortcut) tray.ChangeSearchShortcut(directory, requested);
+            if (tray.CanConfigureNoteHotkey)
+            {
+                string noteChord = ReadControlText(hwnd, NoteHotkeyFieldId).Trim();
+                if (noteChord != tray.NewNoteShortcut)
+                    tray.ChangeNoteHotkey(directory, noteChord);
+            }
             bool nextPreference = IsDlgButtonChecked(hwnd, 109) == 1;
             bool rootsChanged = !nextRoots.SequenceEqual(roots, StringComparer.OrdinalIgnoreCase);
             bool preferenceChanged = nextPreference != preferEverything;
