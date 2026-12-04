@@ -29,7 +29,7 @@ internal sealed unsafe partial class FenceDrawing
     internal (int ContentHeight, int Offset) DrawNoteBody(nint dc, int width, int height, uint dpi, NoteColors colors,
         NoteMarkup markup, int fontSize, int offset, bool dark)
     {
-        Prepare(dc, width, height, dpi);
+        Prepare(dc, width, height, dpi, preferHardware: false);
         RECT bounds = new() { right = width, bottom = height };
         target->BindDC(new HDC(dc), &bounds);
         var backdrop = FenceTokens.Color(colors.Body, 1);

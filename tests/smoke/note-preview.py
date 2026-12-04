@@ -25,6 +25,7 @@ get_rect = api("GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
 to_screen = api("ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
 get_window_rect = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
 get_parent = api("GetParent", w.HWND, w.HWND)
+redraw_window = api("RedrawWindow", w.BOOL, w.HWND, c.c_void_p, w.HANDLE, w.UINT)
 print_window = api("PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)
 visible = api("IsWindowVisible", w.BOOL, w.HWND)
 get_dc = api("GetDC", w.HDC, w.HWND)
@@ -40,6 +41,8 @@ delete_dc = gdi_api("DeleteDC", w.BOOL, w.HDC)
 
 
 def snapshot(hwnd):
+    # Synchronize the native child paint before capturing the layered parent.
+    assert redraw_window(hwnd, None, None, 0x101)  # RDW_INVALIDATE | RDW_UPDATENOW
     bounds = w.RECT()
     assert get_rect(hwnd, c.byref(bounds))
     width, height = bounds.right, bounds.bottom
