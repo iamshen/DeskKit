@@ -295,6 +295,7 @@ internal sealed class MountedDesktop : IDisposable
                         recovery?.Dispose();
                         recovery = null;
                     }
+                    DesktopManager.RefreshDesktopInput();
                 }
                 fences.WindowsChanged += UpdateIconOwnership;
                 UpdateIconOwnership();

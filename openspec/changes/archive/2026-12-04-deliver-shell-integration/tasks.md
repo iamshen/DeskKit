@@ -18,5 +18,5 @@ Windows 11 x64 22631，.NET SDK 11.0.100。App 与桌面菜单冒烟发布来源
 
 ## 3. 待验或未交付
 
-- [ ] 3.6 在交互桌面用实际鼠标把格子文件拖入浏览器上传区域，确认浏览器获得正确文件。独立进程的 CF_HDROP 取数已验证。
+- [x] 3.6 [Windows Sandbox 的真实格子到浏览器拖放](../2026-12-04-restore-mounted-fence-hit-testing/tasks.md)。正常便携宿主挂载在来宾 Explorer，Edge 的可信 Drop 事件收到 Unicode 文件名和全部 12 字节；源文件、布局和退出后图标偏好保持一致。来宾为 Windows 11 22H2，24H2+ 未复验。
 - [ ] 3.7 在独立交互桌面启用 Explorer 菜单并点击“新建桌面便签”，确认 Explorer 显示的菜单和宿主效果。当前实测使用私有注册和实际命令。

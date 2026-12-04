@@ -9,7 +9,7 @@ public static unsafe partial class DesktopManager
     private const uint WsChild = 0x40000000;
     private const uint ToolLayeredTransparent = 0x000800A0;
 
-    private readonly record struct Layer(nint Parent, nint Icons, nint Wallpaper);
+    private readonly record struct Layer(nint Parent, nint Icons, nint IconList, nint Wallpaper);
 
     private static Layer? Locate()
     {
@@ -30,15 +30,16 @@ public static unsafe partial class DesktopManager
                 if (icons == 0)
                     continue;
                 GetWindowThreadProcessId(icons, out uint viewPid);
+                nint iconList = FindWindowExW(icons, 0, "SysListView32", null);
                 if (result.HasValue || viewPid != explorer || GetParent(icons) != candidate ||
                     FindWindowExW(candidate, icons, "SHELLDLL_DefView", null) != 0 ||
-                    FindWindowExW(icons, 0, "SysListView32", null) == 0)
+                    iconList == 0)
                     return null;
                 nint wallpaper = FindWindowExW(candidate, 0, "WorkerW", null);
                 if (wallpaper != 0 && (!Above(icons, wallpaper) ||
                     FindWindowExW(candidate, wallpaper, "WorkerW", null) != 0))
                     return null;
-                result = new(candidate, icons, wallpaper);
+                result = new(candidate, icons, iconList, wallpaper);
             }
         }
         return result;
@@ -113,7 +114,9 @@ public static unsafe partial class DesktopManager
                 if (_observer == 0)
                     return 3;
                 _icons = layer.Icons;
+                _iconList = layer.IconList;
                 _wallpaper = layer.Wallpaper;
+                _childInputAboveIcons = NativeIconListHidden();
                 if (SetTimer(_observer, 1, 250, 0) == 0)
                     return 3;
                 if (CheckForClose())
@@ -162,7 +165,8 @@ public static unsafe partial class DesktopManager
 
     private static bool _changingParent, closeRequested, pumpingMessages;
     private static long _invalidLayerSince;
-    private static nint _observer, _below, _icons, _wallpaper;
+    private static nint _observer, _below, _icons, _iconList, _wallpaper;
+    private static bool _childInputAboveIcons;
 
     private static readonly List<nint> DesktopWindows = [];
 
@@ -177,22 +181,49 @@ public static unsafe partial class DesktopManager
 
     private static bool UpdateDesktopWindowParent(nint window)
     {
+        const uint KeepSizeAndActivation = 0x11; // SWP_NOSIZE | SWP_NOACTIVATE.
         nint layer = GetParent(mountedWindow);
         if (layer == 0)
             return false;
-        if (GetParent(window) != layer)
+        bool reparenting = GetParent(window) != layer;
+        Point origin = default;
+        if (reparenting)
         {
             if (!GetWindowRect(window, out Rect bounds))
                 return false;
-            Point origin = new() { X = bounds.Left, Y = bounds.Top };
+            origin = new() { X = bounds.Left, Y = bounds.Top };
             if (!ScreenToClient(layer, ref origin))
                 return false;
             SetParent(window, layer);
-            return GetParent(window) == layer && SetWindowPos(window, _icons, origin.X, origin.Y, 0, 0, 0x11);
+            if (GetParent(window) != layer)
+                return false;
         }
 
-        return Above(_icons, window) && Above(window, mountedWindow) ||
-            SetWindowPos(window, _icons, 0, 0, 0, 0, 0x13); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+        bool placed = _childInputAboveIcons ? Above(window, _icons) :
+            Above(_icons, window) && Above(window, mountedWindow);
+        if (placed)
+            return !reparenting || SetWindowPos(window, 0, origin.X, origin.Y, 0, 0, KeepSizeAndActivation | 4);
+
+        // Explorer's empty DefView still receives mouse input. Put only our own
+        // interactive children directly ahead of it while its actual icon list is hidden.
+        nint after = _childInputAboveIcons ? GetWindow(_icons, 3) : _icons; // GW_HWNDPREV, or HWND_TOP.
+        return SetWindowPos(window, after, origin.X, origin.Y, 0, 0, KeepSizeAndActivation | (reparenting ? 0u : 2u));
+    }
+
+    private static bool NativeIconListHidden()
+    {
+        const int Visible = 0x10000000;
+        int style = GetWindowLongW(_iconList, -16); // GWL_STYLE; ancestor visibility can change on Win+D.
+        return style != 0 && (style & Visible) == 0;
+    }
+
+    public static void RefreshDesktopInput()
+    {
+        bool hidden = NativeIconListHidden();
+        if (hidden == _childInputAboveIcons)
+            return;
+        _childInputAboveIcons = hidden;
+        RefreshDesktopWindows(false);
     }
 
     private static void RefreshDesktopWindows(bool themeChanged)
@@ -214,12 +245,14 @@ public static unsafe partial class DesktopManager
         if (mountedWindow == 0)
             return;
         nint parent = GetParent(mountedWindow);
-        if (parent != 0 && GetParent(_icons) == parent)
+        if (parent != 0 && GetParent(_icons) == parent && GetParent(_iconList) == _icons)
         {
             _invalidLayerSince = 0;
             if (!FitsParent(parent) || !Above(_icons, mountedWindow) ||
                 (_wallpaper != 0 && IsWindow(_wallpaper) && !Above(mountedWindow, _wallpaper)))
                 ResizeToParent();
+            else
+                RefreshDesktopInput();
             return;
         }
         if (Locate() is not Layer target)
@@ -233,6 +266,7 @@ public static unsafe partial class DesktopManager
         _invalidLayerSince = 0;
         _below = target.Wallpaper == 0 ? 1 : target.Icons;
         _wallpaper = target.Wallpaper;
+        _iconList = target.IconList;
         if (GetParent(mountedWindow) == target.Parent)
         {
             _icons = target.Icons;
@@ -280,6 +314,7 @@ public static unsafe partial class DesktopManager
 
     private static void ResizeToParent()
     {
+        _childInputAboveIcons = NativeIconListHidden();
         nint parent = GetParent(mountedWindow);
         if (parent != 0 && GetClientRect(parent, out Rect rect) && rect.Right > 0 && rect.Bottom > 0)
             SetWindowPos(mountedWindow, _below, 0, 0, rect.Right, rect.Bottom, 0x10);
@@ -357,6 +392,7 @@ public static unsafe partial class DesktopManager
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool UnregisterClassW(string name, nint module);
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint CreateWindowExW(uint ex, string name, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint module, nint param);
     [DllImport("user32")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32", ExactSpelling = true)] private static extern int GetWindowLongW(nint hwnd, int index);
     [DllImport("user32")] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
     [DllImport("user32", ExactSpelling = true)] private static extern int GetMessageW(out Message message, nint hwnd, uint min, uint max);
     [DllImport("user32")] private static extern bool TranslateMessage(ref Message message);
