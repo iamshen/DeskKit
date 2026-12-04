@@ -1,0 +1,35 @@
+{
+  "resolved_production_bodies": 18101,
+  "total_production_bodies": 18101,
+  "ordered_names_resolved": 2933,
+  "sample_count": 17,
+  "stages": {
+    "initial": {
+      "resident_text_pages": 418,
+      "with_ordered_body": 147,
+      "with_unordered_body": 213,
+      "without_any_ordered_body": 212,
+      "with_unordered_generic_candidate": 154,
+      "unordered_only_and_contains_generic_candidate": 154,
+      "no_method_symbol": 59
+    },
+    "final_closed": {
+      "resident_text_pages": 529,
+      "with_ordered_body": 178,
+      "with_unordered_body": 272,
+      "without_any_ordered_body": 271,
+      "with_unordered_generic_candidate": 179,
+      "unordered_only_and_contains_generic_candidate": 179,
+      "no_method_symbol": 80
+    },
+    "four_visible": {
+      "resident_text_pages": 546,
+      "with_ordered_body": 178,
+      "with_unordered_body": 289,
+      "without_any_ordered_body": 288,
+      "with_unordered_generic_candidate": 183,
+      "unordered_only_and_contains_generic_candidate": 183,
+      "no_method_symbol": 80
+    }
+  }
+}
