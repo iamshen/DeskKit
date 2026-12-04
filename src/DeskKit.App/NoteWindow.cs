@@ -607,6 +607,10 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             return 0;
         if (note.HandleBodyPreview(hwnd, message, wp))
             return 0;
-        return DefSubclassProc(hwnd, message, wp, lp);
+        nint result = DefSubclassProc(hwnd, message, wp, lp);
+        // Recheck on release because Explorer may finish switching its active window during the press.
+        if (message is 0x201 or 0x202 && note.embedded && hwnd == note.editor && GetFocus() != hwnd)
+            SetFocus(hwnd);
+        return result;
     }
 }

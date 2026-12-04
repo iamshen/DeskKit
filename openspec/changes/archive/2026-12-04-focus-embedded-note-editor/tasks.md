@@ -1,0 +1,3 @@
+- [x] 从正式 64f6568 MSI 无参数运行后恢复的嵌入便签复现。物理点击命中 EDIT，却由 Explorer 图标列表持有键盘焦点。同一编辑控件在独立置顶状态可输入和写回 SQLite。[原始安装对照](../2026-12-04-measure-installed-desktop-host/note-focus-64f6568.json)
+- [x] 候选 win-x64 Native AOT、真实 MSI 安装、双便签点击与物理输入、离开并回到便签、置顶切回、Win+D 与重启后再次编辑通过。[通过记录](focus-pass-22621.json)
+- [ ] 现代微软拼音的嵌入提交。来宾中文模式可启动组合，但空格和数字候选选择均未生成提交消息；同一 EDIT 在独立置顶模式提交“你好”。恢复 EDIT 的默认 IMM 上下文的同源安装对照也未改善。[拼音对照](pinyin-comparison-22621.json)及[临时诊断构建的原始消息](pinyin-messages-22621.txt)。
