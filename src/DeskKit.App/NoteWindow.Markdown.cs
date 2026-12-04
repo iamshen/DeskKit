@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using DeskKit.Core.Notes;
 
 namespace DeskKit.App;
 
@@ -8,6 +9,8 @@ internal sealed unsafe partial class NoteWindow
     private const uint BoldCommand = 0x3000, ItalicCommand = 0x3010, StrikeCommand = 0x3020;
 
     private const uint BulletCommand = 0x3030, NumberCommand = 0x3040, ChecklistCommand = 0x3050, ToggleCheckCommand = 0x3060;
+    private const uint HighlightCommand = 0x3470;
+    private delegate bool MatchesInlineOpening(ReadOnlySpan<char> opening);
 
     private void AddFormatMenu()
     {
@@ -24,7 +27,8 @@ internal sealed unsafe partial class NoteWindow
                 !AppendMenuW(menu, 0, ToggleCheckCommand, "切换勾选状态"))
                 throw new Win32Exception();
             AppendForegroundMenu(menu);
-            if (!AppendMenuW(GetSystemMenu(window, false), 0x10, (nuint)menu, "正文格式"))
+            if (!AppendMenuW(menu, 0, HighlightCommand, "切换高亮") ||
+                !AppendMenuW(GetSystemMenu(window, false), 0x10, (nuint)menu, "正文格式"))
                 throw new Win32Exception();
         }
         catch { DestroyMenu(menu); throw; }
@@ -60,6 +64,61 @@ internal sealed unsafe partial class NoteWindow
         SetFocus(editor);
         SendMessageW(editor, 0xb1, (nuint)start, end);
     }
+
+    private void ToggleHighlight() =>
+        EditInlineMarkup(NoteMarkdown.HighlightOpen, NoteMarkdown.HighlightClose, NoteMarkdown.HighlightOpen.Length,
+            static tag => tag.Equals(NoteMarkdown.HighlightOpen, StringComparison.OrdinalIgnoreCase), toggle: true);
+
+    private void EditInlineMarkup(string opening, string closing, int openingLength, MatchesInlineOpening matches, bool toggle = false)
+    {
+        SetBodyPreview(false);
+        if (enlarged) Command(ImageId);
+        int start = 0, end = 0;
+        SendMessageW(editor, 0xb0, (nuint)(&start), (nint)(&end)); // EM_GETSEL
+        string source = ReadBody();
+        if (start < 0 || end < start || end > source.Length) return;
+
+        int editStart = start, editEnd = end;
+        int tail = closing.Length;
+        bool tagged = true;
+        if (start >= openingLength && source.Length - end >= tail &&
+            matches(source.AsSpan(start - openingLength, openingLength)) && IsInlineEnd(source, end, closing))
+        {
+            editStart -= openingLength;
+            editEnd += tail;
+        }
+        else if (end - start >= openingLength + tail &&
+            matches(source.AsSpan(start, openingLength)) && IsInlineEnd(source, end - tail, closing))
+        {
+            start += openingLength;
+            end -= tail;
+        }
+        else
+        {
+            tagged = false;
+            if (opening.Length == 0) return;
+            if (start == 0 || source[start - 1] == '\n')
+            {
+                ReadOnlySpan<char> selected = source.AsSpan(start, end - start);
+                int indent = selected.Length - selected.TrimStart(" \t").Length;
+                selected = selected[indent..];
+                int prefix = ListPrefixLength(selected);
+                if (selected.StartsWith("- [ ] ") || selected.StartsWith("- [x] ", StringComparison.OrdinalIgnoreCase))
+                    prefix = 6;
+                if (prefix > 0)
+                    start = editStart += indent + prefix;
+            }
+        }
+
+        if (opening.Length == 0 || (tagged && toggle))
+            opening = closing = string.Empty;
+        SendMessageW(editor, 0xb1, (nuint)editStart, editEnd);
+        int newStart = editStart + opening.Length;
+        ReplaceSelection(opening + source[start..end] + closing, newStart, newStart + end - start);
+    }
+
+    private static bool IsInlineEnd(string source, int start, string closing) =>
+        source.AsSpan(start).StartsWith(closing, StringComparison.OrdinalIgnoreCase);
 
     private void ApplyList(uint command, string text, int start, int end)
     {

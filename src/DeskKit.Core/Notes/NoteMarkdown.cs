@@ -6,7 +6,7 @@ namespace DeskKit.Core.Notes;
 [Flags]
 public enum NoteEmphasis { None = 0, Bold = 1, Italic = 2, Strike = 4 }
 
-public readonly record struct NoteTextRange(int Start, int Length, NoteEmphasis Emphasis, uint? Foreground = null);
+public readonly record struct NoteTextRange(int Start, int Length, NoteEmphasis Emphasis, uint? Foreground = null, bool Highlight = false);
 
 public sealed record NoteMarkup(string Text, IReadOnlyList<NoteTextRange> Ranges);
 
@@ -14,7 +14,9 @@ public static class NoteMarkdown
 {
     private const string ForegroundPrefix = "<span style=\"color:#";
     public const string ForegroundClose = "</span>";
+    public const string HighlightOpen = "<mark>", HighlightClose = "</mark>";
     public static int ForegroundOpeningLength => ForegroundPrefix.Length + 8;
+    private const char ForegroundTag = 'c', HighlightTag = 'h';
 
     private readonly record struct Marker(int Position, int Length, NoteEmphasis Emphasis, char Symbol, bool Opens, uint? Foreground = null);
 
@@ -70,7 +72,6 @@ public static class NoteMarkdown
     {
         var paired = new Dictionary<int, Marker>();
         var opening = new Stack<Marker>();
-        int foregroundDepth = 0;
         for (int index = 0; index < line.Length;)
         {
             if (IsEscape(line, index))
@@ -79,29 +80,22 @@ public static class NoteMarkdown
                 continue;
             }
             char symbol = line[index];
-            if (symbol == '<')
+            if (symbol == '<' && TryReadTag(line[index..], index, out Marker tag))
             {
-                ReadOnlySpan<char> tag = line[index..];
-                if (TryReadForeground(tag, out uint color))
+                if (tag.Opens)
                 {
-                    opening.Push(new(index, ForegroundOpeningLength, NoteEmphasis.None, '<', true, color));
-                    foregroundDepth++;
-                    index += ForegroundOpeningLength;
-                    continue;
+                    opening.Push(tag);
                 }
-                if (foregroundDepth > 0 && tag.StartsWith(ForegroundClose, StringComparison.OrdinalIgnoreCase))
+                else if (TryFindOpeningTag(opening, tag.Symbol, out Marker start))
                 {
-                    while (opening.Peek().Symbol != '<') opening.Pop();
-                    Marker foreground = opening.Pop();
-                    paired.Add(foreground.Position, foreground);
-                    paired.Add(index, new(index, ForegroundClose.Length, NoteEmphasis.None, '<', false));
-                    foregroundDepth--;
-                    index += ForegroundClose.Length;
-                    continue;
+                    paired.Add(start.Position, start);
+                    paired.Add(index, tag);
                 }
+                index += tag.Length;
+                continue;
             }
             if (symbol == '\n')
-                while (opening.TryPeek(out Marker unfinished) && unfinished.Symbol != '<') opening.Pop();
+                while (opening.TryPeek(out Marker unfinished) && !IsTag(unfinished.Symbol)) opening.Pop();
             int length = 1;
             if (symbol is '*' or '_' or '~')
                 while (index + length < line.Length && line[index + length] == symbol) length++;
@@ -133,6 +127,42 @@ public static class NoteMarkdown
         return paired;
     }
 
+    private static bool TryReadTag(ReadOnlySpan<char> text, int index, out Marker tag)
+    {
+        if (TryReadForeground(text, out uint color))
+            tag = new(index, ForegroundOpeningLength, NoteEmphasis.None, ForegroundTag, true, color);
+        else if (text.StartsWith(ForegroundClose, StringComparison.OrdinalIgnoreCase))
+            tag = new(index, ForegroundClose.Length, NoteEmphasis.None, ForegroundTag, false);
+        else if (text.StartsWith(HighlightOpen, StringComparison.OrdinalIgnoreCase))
+            tag = new(index, HighlightOpen.Length, NoteEmphasis.None, HighlightTag, true);
+        else if (text.StartsWith(HighlightClose, StringComparison.OrdinalIgnoreCase))
+            tag = new(index, HighlightClose.Length, NoteEmphasis.None, HighlightTag, false);
+        else
+        {
+            tag = default;
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryFindOpeningTag(Stack<Marker> opening, char symbol, out Marker marker)
+    {
+        // A pending unmatched emphasis marker is literal if its containing HTML tag closes.
+        marker = default;
+        foreach (Marker candidate in opening)
+        {
+            if (!IsTag(candidate.Symbol)) continue;
+            if (candidate.Symbol == symbol) marker = candidate;
+            break;
+        }
+        if (marker == default) return false;
+        while (opening.Peek() != marker) opening.Pop();
+        opening.Pop();
+        return true;
+    }
+
+    private static bool IsTag(char symbol) => symbol is ForegroundTag or HighlightTag;
+
     private static void AppendInline(ReadOnlySpan<char> line, StringBuilder output, List<NoteTextRange> ranges)
     {
         if (line.IndexOfAny("*_~\\<".AsSpan()) < 0)
@@ -141,24 +171,26 @@ public static class NoteMarkdown
             return;
         }
         var markers = FindMarkers(line);
-        var styles = new Stack<(NoteEmphasis, uint?)>();
+        var styles = new Stack<(NoteEmphasis, uint?, bool)>();
         NoteEmphasis current = NoteEmphasis.None;
         uint? foreground = null;
+        bool highlight = false;
         int start = output.Length;
         for (int index = 0; index < line.Length;)
         {
             if (markers.TryGetValue(index, out Marker marker))
             {
-                if ((current != NoteEmphasis.None || foreground.HasValue) && output.Length > start)
-                    ranges.Add(new(start, output.Length - start, current, foreground));
+                if ((current != NoteEmphasis.None || foreground.HasValue || highlight) && output.Length > start)
+                    ranges.Add(new(start, output.Length - start, current, foreground, highlight));
                 if (marker.Opens)
                 {
-                    styles.Push((current, foreground));
+                    styles.Push((current, foreground, highlight));
                     current |= marker.Emphasis;
                     foreground = marker.Foreground ?? foreground;
+                    highlight |= marker.Symbol == HighlightTag;
                 }
                 else
-                    (current, foreground) = styles.Pop();
+                    (current, foreground, highlight) = styles.Pop();
                 start = output.Length;
                 index += marker.Length;
             }

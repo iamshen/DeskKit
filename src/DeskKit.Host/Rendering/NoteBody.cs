@@ -71,10 +71,15 @@ internal sealed unsafe partial class FenceDrawing
                 {
                     var clip = Rect(0, 0, width * 96f / dpi, height * 96f / dpi);
                     target->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
-                    SetColor(FenceTokens.Color(colors.Text, 1));
-                    target->DrawTextLayout(new D2D_POINT_2F { y = -offset * 96f / dpi }, layout,
-                        (ID2D1Brush*)brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_NONE);
-                    target->PopAxisAlignedClip();
+                    try
+                    {
+                        float top = -offset * 96f / dpi;
+                        DrawNoteHighlights(layout, markup.Ranges, top, NoteColors.Resolve(NoteColorPresets.WarmYellow, dark).Header);
+                        SetColor(FenceTokens.Color(colors.Text, 1));
+                        target->DrawTextLayout(new D2D_POINT_2F { y = top }, layout,
+                            (ID2D1Brush*)brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_NONE);
+                    }
+                    finally { target->PopAxisAlignedClip(); }
                 }
             }
             finally
@@ -102,5 +107,40 @@ internal sealed unsafe partial class FenceDrawing
         target->CreateSolidColorBrush(&color, null, &effect);
         try { layout->SetDrawingEffect((IUnknown*)effect, range); }
         finally { effect->Release(); }
+    }
+
+    private void DrawNoteHighlights(IDWriteTextLayout* layout, IReadOnlyList<NoteTextRange> ranges, float top, uint rgb)
+    {
+        const int BufferTooSmall = unchecked((int)0x8007007A);
+        const int InitialCapacity = 16;
+        DWRITE_HIT_TEST_METRICS* initial = stackalloc DWRITE_HIT_TEST_METRICS[InitialCapacity];
+        SetColor(FenceTokens.Color(rgb, 1));
+        foreach (NoteTextRange range in ranges)
+        {
+            if (!range.Highlight) continue;
+            uint count = 0;
+            try
+            {
+                layout->HitTestTextRange((uint)range.Start, (uint)range.Length, 0, top, initial, InitialCapacity, &count);
+                FillNoteHighlight(new(initial, (int)count));
+            }
+            catch (Exception error) when (error.HResult == BufferTooSmall && count > InitialCapacity)
+            {
+                var expanded = new DWRITE_HIT_TEST_METRICS[count];
+                fixed (DWRITE_HIT_TEST_METRICS* metrics = expanded)
+                    layout->HitTestTextRange((uint)range.Start, (uint)range.Length, 0, top, metrics, count, &count);
+                FillNoteHighlight(expanded.AsSpan(0, (int)count));
+            }
+        }
+    }
+
+    private void FillNoteHighlight(ReadOnlySpan<DWRITE_HIT_TEST_METRICS> rectangles)
+    {
+        foreach (DWRITE_HIT_TEST_METRICS item in rectangles)
+        {
+            if (item.width <= 0 || item.height <= 0) continue;
+            var bounds = Rect(item.left, item.top, item.left + item.width, item.top + item.height);
+            target->FillRectangle(&bounds, (ID2D1Brush*)brush);
+        }
     }
 }

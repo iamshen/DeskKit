@@ -43,4 +43,17 @@ public sealed class NoteMarkdownTests
         Assert.Equal("**仍有颜色", literal.Text);
         Assert.Equal(outer, Assert.Single(literal.Ranges).Foreground);
     }
+
+    [Fact]
+    public void CombinesHighlightAndColorAcrossLinesAndPreservesEscapedTags()
+    {
+        const uint blue = 0x1E3454;
+        var result = NoteMarkdown.Render($"<mark>首行\n{NoteMarkdown.OpenForeground(blue)}**重点**</span>末行</mark> \\<mark>原样</mark>");
+        Assert.Equal("首行\n重点末行 <mark>原样</mark>", result.Text);
+        Assert.Collection(result.Ranges,
+            range => Assert.Equal(new(0, 3, NoteEmphasis.None, null, true), range),
+            range => Assert.Equal(new(3, 2, NoteEmphasis.Bold, blue, true), range),
+            range => Assert.Equal(new(5, 2, NoteEmphasis.None, null, true), range));
+        Assert.Empty(NoteMarkdown.Render("<mark>未闭合").Ranges);
+    }
 }

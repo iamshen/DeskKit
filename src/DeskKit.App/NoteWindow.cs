@@ -414,6 +414,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x112 when (wp & 0xfff0) is >= ForegroundDefaultCommand and <= LastForegroundCommand:
                 Try(hwnd, () => note.ApplyForeground((uint)wp & 0xfff0));
                 return 0;
+            case 0x112 when (wp & 0xfff0) == HighlightCommand:
+                Try(hwnd, note.ToggleHighlight);
+                return 0;
             case 0x112 when (wp & 0xfff0) is CollapseCommand or EdgeAutoHideCommand:
                 Try(hwnd, () => note.ChangeRollup((uint)wp & 0xfff0));
                 return 0;
