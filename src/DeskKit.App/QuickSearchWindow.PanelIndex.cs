@@ -17,7 +17,7 @@ internal sealed partial class QuickSearchWindow
     private static IEnumerable<SearchDocument> PanelDocuments(string dataDirectory, string cacheDirectory, bool preview,
         RecentDocument[] fromWindows, CancellationToken token)
     {
-        foreach (var document in WidgetSearchSource.Read(dataDirectory))
+        foreach (var document in WidgetSearchSource.Read(dataDirectory, token))
             yield return new(document.IsNote ? SearchCategory.Notes : SearchCategory.Todos, document.Id, document.Title, document.Content);
 
         string[] programs = preview ? [Path.Combine(dataDirectory, "Programs"), Path.Combine(dataDirectory, "CommonPrograms")] :

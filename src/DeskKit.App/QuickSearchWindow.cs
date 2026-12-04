@@ -78,6 +78,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private IReadOnlyList<SearchResult> results = [];
     private SearchCategory category;
     private Task<QuickSearchIndex>? building;
+    private CancellationTokenSource? widgetBuildCancellation;
     private QuickSearchIndex? search;
     private Task<LocalFileIndex>? scanning;
     private LocalFileIndex? files;
@@ -131,11 +132,12 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     {
         if (SetTimer(hwnd, 1, 25, 0) == 0)
             throw new Win32Exception();
-        ReleaseWhenReady(building);
+        CancelWidgetBuild();
         search?.Dispose();
         search = null;
         widgetSearchFailed = false;
-        CancellationToken token = stopping.Token;
+        widgetBuildCancellation = new();
+        CancellationToken token = widgetBuildCancellation.Token;
         building = Task.Run(() => BuildPanelIndex(dataDirectory, cacheDirectory, preview, token), token);
     }
 
@@ -155,9 +157,9 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         if (window != 0)
             DestroyWindow(window);
         CancelPathQuery();
+        CancelWidgetBuild();
         stopping.Cancel();
         stopping.Dispose();
-        ReleaseWhenReady(building);
         ReleaseWhenReady(scanning);
         search?.Dispose();
         files?.Dispose();
@@ -169,18 +171,35 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         closed();
     }
 
-    private static void ReleaseWhenReady<T>(Task<T>? pending) where T : IDisposable
+    private void CancelWidgetBuild()
     {
-        if (pending is not null)
+        var cancellation = widgetBuildCancellation;
+        widgetBuildCancellation = null;
+        cancellation?.Cancel();
+        ReleaseWhenReady(building, cancellation);
+        building = null;
+    }
+
+    private static void ReleaseWhenReady<T>(Task<T>? pending, CancellationTokenSource? cancellation = null)
+        where T : IDisposable
+    {
+        if (pending is null)
         {
-            _ = pending.ContinueWith(static task =>
+            cancellation?.Dispose();
+            return;
+        }
+
+        _ = pending.ContinueWith(static (task, state) =>
+        {
+            try
             {
                 if (task.IsCompletedSuccessfully)
                     task.Result.Dispose();
                 else
                     _ = task.Exception;
-            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-        }
+            }
+            finally { ((CancellationTokenSource?)state)?.Dispose(); }
+        }, cancellation, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
     private static byte[] DialogTemplate()
@@ -278,6 +297,11 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private void FinishLoading()
     {
         bool updatedWidgets = Complete(ref building, ref search, ref widgetSearchFailed);
+        if (updatedWidgets)
+        {
+            widgetBuildCancellation?.Dispose();
+            widgetBuildCancellation = null;
+        }
         bool updatedFiles = Complete(ref scanning, ref files, ref fileSearchFailed);
         bool updatedEverything = FinishEverything();
         if (building is null && scanning is null && queryingFiles is null)

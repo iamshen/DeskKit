@@ -19,6 +19,7 @@ public sealed class QuickSearchIndex : IDisposable
 
     public QuickSearchIndex(IEnumerable<SearchDocument> documents, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         database = new SqliteConnection("Data Source=:memory:;Pooling=False");
         try
         {
@@ -44,6 +45,7 @@ public sealed class QuickSearchIndex : IDisposable
                 id.Value = document.Id;
                 command.ExecuteNonQuery();
             }
+            cancellationToken.ThrowIfCancellationRequested();
             transaction.Commit();
         }
         catch
