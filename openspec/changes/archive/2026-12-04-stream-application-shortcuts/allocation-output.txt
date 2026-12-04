@@ -1,0 +1,17 @@
+{"scenario":"known_folders","pair":1,"variant":"baseline","items":233,"bytes":149848,"checksum":-2085194846}
+{"scenario":"known_folders","pair":1,"variant":"candidate","items":233,"bytes":123096,"checksum":-2085194846}
+{"scenario":"known_folders","pair":2,"variant":"candidate","items":233,"bytes":122968,"checksum":-2085194846}
+{"scenario":"known_folders","pair":2,"variant":"baseline","items":233,"bytes":149680,"checksum":-2085194846}
+{"scenario":"known_folders","pair":3,"variant":"baseline","items":233,"bytes":149680,"checksum":-2085194846}
+{"scenario":"known_folders","pair":3,"variant":"candidate","items":233,"bytes":122968,"checksum":-2085194846}
+{"scenario":"known_folders","pair":4,"variant":"candidate","items":233,"bytes":122968,"checksum":-2085194846}
+{"scenario":"known_folders","pair":4,"variant":"baseline","items":233,"bytes":149680,"checksum":-2085194846}
+{"scenario":"isolated","pair":1,"variant":"baseline","items":259,"bytes":236920,"checksum":1987506747}
+{"scenario":"isolated","pair":1,"variant":"candidate","items":259,"bytes":121768,"checksum":1987506747}
+{"scenario":"isolated","pair":2,"variant":"candidate","items":259,"bytes":121768,"checksum":1987506747}
+{"scenario":"isolated","pair":2,"variant":"baseline","items":259,"bytes":236920,"checksum":1987506747}
+{"scenario":"isolated","pair":3,"variant":"baseline","items":259,"bytes":236920,"checksum":1987506747}
+{"scenario":"isolated","pair":3,"variant":"candidate","items":259,"bytes":121768,"checksum":1987506747}
+{"scenario":"isolated","pair":4,"variant":"candidate","items":259,"bytes":121768,"checksum":1987506747}
+{"scenario":"isolated","pair":4,"variant":"baseline","items":259,"bytes":236920,"checksum":1987506747}
+PASS ordered equality, personal duplicate precedence, relative/absolute paths, ignored extensions, mid-enumeration cancellation
