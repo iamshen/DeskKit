@@ -27,6 +27,14 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
         Open(owner, id);
     });
 
+    public void ShowBin(nint owner) => NoteWindow.Try(owner, () =>
+    {
+        var deleted = store.List(deleted: true);
+        int selected = NoteRecycleBin.Select(owner, deleted);
+        if (selected >= 0 && selected < deleted.Count && store.SetDeleted(deleted[selected].Id, false))
+            Open(owner, deleted[selected].Id);
+    });
+
     public void Open(nint owner, string id) => NoteWindow.Try(owner, () =>
     {
         if (windows.TryGetValue(id, out var window))

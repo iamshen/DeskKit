@@ -26,6 +26,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public Action? ToggleFences { private get; set; }
     public Action<nint>? OpenCalendar { private get; set; }
     public Action<nint>? OpenTodos { private get; set; }
+    public Action<nint>? OpenNoteBin { private get; set; }
     public Action<nint>? NewNote { private get; set; }
     public nint Handle => window;
     private DesktopClickInput? desktopClicks;
@@ -143,6 +144,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 AppendMenuW(menu, 0, CalendarCommand, "月历");
             if (OpenTodos is not null)
                 AppendMenuW(menu, 0, TodoCommand, "待办");
+            if (OpenNoteBin is not null)
+                AppendMenuW(menu, 0, 13, "便签回收站");
             if (NewNote is not null)
                 AppendMenuW(menu, 0, NoteCommand, "新建桌面便签");
             if (openSearch is not null)
@@ -172,6 +175,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 break;
             case CalendarCommand:
                 OpenCalendar?.Invoke(window);
+                break;
+            case 13:
+                OpenNoteBin?.Invoke(window);
                 break;
             case NoteCommand:
                 NewNote?.Invoke(window);

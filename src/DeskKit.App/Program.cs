@@ -55,6 +55,7 @@ internal static class Program
                 using var notes = new NoteSession(Path.GetFullPath(args[1]), args.Length == 3
                     ? () => NoteClipboard.ReadFixture(args[2]) : null);
                 tray.NewNote = notes.Create;
+                tray.OpenNoteBin = notes.ShowBin;
                 notes.Restore(tray.Handle);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
@@ -200,6 +201,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, dataDirectory);
                 tray.NewNote = notes.Create;
+                tray.OpenNoteBin = notes.ShowBin;
                 tray.AttachDesktopMenu(menu);
                 if (fences.HasWindows)
                 {

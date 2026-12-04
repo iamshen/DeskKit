@@ -63,6 +63,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             if (window == 0)
                 throw new Win32Exception();
 
+            if (!AppendMenuW(GetSystemMenu(window, false), 0, 0x1100, "移入便签回收站"))
+                throw new Win32Exception();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
             editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
             // The accessibility proxy labels standard controls from the preceding static sibling.
@@ -88,6 +90,10 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             throw;
         }
     }
+
+    [DllImport("user32")] private static extern nint GetSystemMenu(nint window, bool revert);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern bool AppendMenuW(nint menu, uint flags, nuint id, string title);
 
     public void Show(bool activate)
     {
@@ -317,6 +323,14 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             return DefWindowProcW(hwnd, message, wp, lp);
         switch (message)
         {
+            case 0x112 when (wp & 0xfff0) == 0x1100:
+                Try(hwnd, () =>
+                {
+                    note.Flush();
+                    if (note.store.SetDeleted(note.note.Id, true))
+                        note.Dispose();
+                });
+                return 0;
             case 0x10: // WM_CLOSE
                 note.Dispose();
                 return 0;
