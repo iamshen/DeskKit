@@ -64,6 +64,22 @@ public static class NoteSmoke
         return String.Format("{0},{1},{2},{3}", bounds.Left, bounds.Top, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top);
     }
 
+    public static Color NotePixel(IntPtr window, int y)
+    {
+        Rect bounds;
+        var origin = new Point();
+        if (!GetWindowRect(window, out bounds) || !ClientToScreen(window, ref origin))
+            throw new InvalidOperationException("Cannot locate note client area");
+        using (var bitmap = new Bitmap(bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            IntPtr dc = graphics.GetHdc();
+            try { if (!PrintWindow(window, dc, 0)) throw new InvalidOperationException("PrintWindow failed"); }
+            finally { graphics.ReleaseHdc(dc); }
+            return bitmap.GetPixel(origin.X - bounds.Left + 2, origin.Y - bounds.Top + y);
+        }
+    }
+
     public static Color Picture(IntPtr window, IntPtr picture)
     {
         Rect bounds, client;
@@ -119,6 +135,21 @@ function Assert-Picture($note, $picture) {
     "WIC preview pixel=$($color.R),$($color.G),$($color.B)"
 }
 
+$dark = (Get-ItemPropertyValue 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Themes/Personalize' 'AppsUseLightTheme' -ErrorAction SilentlyContinue) -eq 0
+$paletteNames = @('暖鹅黄', '薄荷绿', '晴空蓝', '樱花粉', '薰衣草紫', $(if ($dark) { '石墨灰' } else { '极简白' }))
+$headerColors = if ($dark) { @(0x5C4D1F, 0x1F513E, 0x1E3F6B, 0x66294A, 0x463573, 0x32363E) } else { @(0xFDE68A, 0xA7F3D0, 0xBFDBFE, 0xFBCFE8, 0xDDD6FE, 0xE5E7EB) }
+$bodyColors = if ($dark) { @(0x2B2618, 0x182922, 0x182334, 0x2E1B26, 0x231E33, 0x202227) } else { @(0xFFFBEB, 0xECFDF5, 0xEFF6FF, 0xFDF2F8, 0xF5F3FF, 0xFFFFFF) }
+
+function Assert-Palette($note, $index) {
+    $button = [NoteSmoke]::GetDlgItem($note, 307)
+    if ([NoteSmoke]::Name($button) -cne "切换配色 $($paletteNames[$index])") { throw "Unexpected accessible palette name at index $index" }
+    $header = [NoteSmoke]::NotePixel($note, 8).ToArgb() -band 0xFFFFFF
+    $body = [NoteSmoke]::NotePixel($note, 44).ToArgb() -band 0xFFFFFF
+    if ($header -ne $headerColors[$index] -or $body -ne $bodyColors[$index]) {
+        throw ('Palette {0} header 0x{1:X6} body 0x{2:X6}' -f $index, $header, $body)
+    }
+}
+
 try {
     [void][NoteSmoke]::SetThreadDpiAwarenessContext([IntPtr](-4))
     $data = Join-Path $testFolder 'data'
@@ -152,6 +183,16 @@ try {
     if ([NoteSmoke]::Name($editor) -cne '便签正文') { throw ('Incorrect editor accessibility name: ' + [NoteSmoke]::Name($editor)) }
     [void][NoteSmoke]::SetText($editor, 0xC2, [IntPtr]1, "第一张便签`r`nsecond line")
     [void][NoteSmoke]::SetText([NoteSmoke]::GetDlgItem($second, 302), 0xC2, [IntPtr]1, '第二张便签')
+    Assert-Palette $first 0
+    foreach ($index in 1..5) {
+        [void][NoteSmoke]::SendMessage([NoteSmoke]::GetDlgItem($first, 307), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        Assert-Palette $first $index
+    }
+    [void][NoteSmoke]::SendMessage([NoteSmoke]::GetDlgItem($first, 307), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Palette $first 0
+    [void][NoteSmoke]::SendMessage([NoteSmoke]::GetDlgItem($first, 307), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-Palette $first 1
+    Assert-Palette $second 0
     [void][NoteSmoke]::SetWindowPos($first, [IntPtr]::Zero, 54, 62, 366, 288, 0x14)
     [void][NoteSmoke]::SendMessage($first, 0x232, [IntPtr]::Zero, [IntPtr]::Zero)
     $firstPosition = [NoteSmoke]::Position($first)
@@ -186,6 +227,9 @@ try {
         $observed = $restored.GetEnumerator() | ForEach-Object { "[$($_.Key)] @ $([NoteSmoke]::Position($_.Value))" }
         throw "Expected both notes at $firstPosition and $secondPosition. Observed: $($observed -join '; ')"
     }
+    Assert-Palette $first 1
+    Assert-Palette $second 0
+    "palette_cycle=6; wrap=True; independent_notes=True; persisted_on_restart=True; dark=$dark"
     Assert-Picture $first ([NoteSmoke]::GetDlgItem($first, 303))
     Exit-Preview
 

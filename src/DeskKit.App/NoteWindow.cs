@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using DeskKit.Core.Notes;
 using DeskKit.Host.Rendering;
 using DeskKit.Widgets;
 using Microsoft.Data.Sqlite;
@@ -11,12 +12,12 @@ namespace DeskKit.App;
 internal sealed unsafe partial class NoteWindow : IDisposable
 {
     private const string WindowClass = "DeskKit.Note";
-    private const int BodyId = 302, ImageId = 303, PreviousId = 304, NextId = 305, SaveImageId = 306;
+    private const int BodyId = 302, ImageId = 303, PreviousId = 304, NextId = 305, SaveImageId = 306, ColorPresetId = 307;
     private const uint VisibleChild = 0x50000000;
     private const uint Paste = 0x0302;
     private const int SaveTimer = 1;
     private readonly NoteStore store;
-    private readonly DesktopNote note;
+    private DesktopNote note;
     private readonly string directory;
     private readonly Func<NoteImage?>? previewImage;
     private readonly Action closed;
@@ -25,7 +26,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private readonly nint module = GetModuleHandleW(null);
     private static int windowCount;
     private GCHandle self;
-    private nint window, label, editor, image, previous, next, saveImage, background, stripe, font;
+    private nint window, label, editor, image, previous, next, saveImage, colorPreset, background, stripe, font;
     private uint fontDpi;
     private NoteColors colors;
     private bool dirty, hasClass, enlarged;
@@ -73,7 +74,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             previous = Child("BUTTON", "上一张", 0x40010000, PreviousId);
             next = Child("BUTTON", "下一张", 0x40010000, NextId);
             saveImage = Child("BUTTON", "另存原图", 0x40010000, SaveImageId);
-            foreach (nint control in new[] { editor, image, previous, next, saveImage })
+            colorPreset = Child("BUTTON", "", VisibleChild | 0x10000, ColorPresetId);
+            foreach (nint control in new[] { editor, image, previous, next, saveImage, colorPreset })
             {
                 if (!SetWindowSubclass(control, &ControlProc, 1, (nuint)GCHandle.ToIntPtr(self)))
                     throw new Win32Exception();
@@ -150,7 +152,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 
     private void ApplyPalette()
     {
-        colors = NoteColors.Resolve(note.ColorPreset);
+        bool dark = NoteColors.UsesDarkTheme;
+        colors = NoteColors.Resolve(note.ColorPreset, dark);
+        SetWindowTextW(colorPreset, "切换配色 " + NoteColorPresets.Name(note.ColorPreset, dark));
         if (background != 0) DeleteObject(background);
         if (stripe != 0) DeleteObject(stripe);
         background = CreateSolidBrush(ColorRef(colors.Body));
@@ -177,6 +181,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             SendMessageW(previous, 0x30, (nuint)font, 1);
             SendMessageW(saveImage, 0x30, (nuint)font, 1);
             SendMessageW(next, 0x30, (nuint)font, 1);
+            SendMessageW(colorPreset, 0x30, (nuint)font, 1);
             if (previousFont != 0) DeleteObject(previousFont);
             fontDpi = dpi;
         }
@@ -187,7 +192,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         int editorHeight = images.Count == 0 ? height : Math.Max(1, height - imageHeight - padding);
         bool navigation = images.Count > 1;
         int buttons = navigation || enlarged ? Dip(28) : 0;
-        MoveWindow(label, Dip(10), Dip(6), width, Dip(20), true);
+        int colorWidth = Math.Min(width, Dip(128));
+        MoveWindow(label, Dip(10), Dip(6), Math.Max(1, width - colorWidth - padding), Dip(20), true);
+        MoveWindow(colorPreset, bounds.Right - padding - colorWidth, Dip(3), colorWidth, Dip(26), true);
         MoveWindow(editor, padding, contentTop, width, editorHeight, true);
         ShowWindow(editor, enlarged ? 0 : 8);
         if (imageHeight > 0)
@@ -258,6 +265,17 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         {
             case SaveImageId when enlarged && images.Count > 0:
                 Try(window, () => NoteImageExport.Save(window, OriginalPath()));
+                break;
+            case ColorPresetId:
+                Try(window, () =>
+                {
+                    string nextPreset = NoteColorPresets.Next(note.ColorPreset);
+                    if (store.SetColorPreset(note.Id, nextPreset))
+                    {
+                        note = note with { ColorPreset = nextPreset };
+                        ApplyPalette();
+                    }
+                });
                 break;
             case ImageId:
                 enlarged = !enlarged;
@@ -406,8 +424,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         var note = (NoteWindow)GCHandle.FromIntPtr((nint)reference).Target!;
         if (message == 0x100 && wp == 9)
         {
-            Span<nint> order = stackalloc nint[4];
+            Span<nint> order = stackalloc nint[5];
             int count = 0;
+            order[count++] = note.colorPreset;
             if (!note.enlarged) order[count++] = note.editor;
             if (note.images.Count > 0) order[count++] = note.image;
             if (note.images.Count > 1)
@@ -415,6 +434,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 order[count++] = note.previous;
                 order[count++] = note.next;
             }
+            if (note.enlarged && note.images.Count > 0) order[count++] = note.saveImage;
             int current = order[..count].IndexOf(hwnd);
             SetFocus(order[(current + count + (GetKeyState(0x10) < 0 ? -1 : 1)) % count]);
             return 0;

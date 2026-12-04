@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DeskKit.Core.Notes;
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 
@@ -44,6 +45,15 @@ public sealed class NoteStore(string dataDirectory)
             WHERE id=$id AND coalesce(is_deleted,0)=0
             """, id, ("$display", (object?)bounds.Display ?? DBNull.Value), ("$x", bounds.X), ("$y", bounds.Y),
             ("$w", bounds.Width), ("$h", bounds.Height));
+    }
+
+    public bool SetColorPreset(string id, string preset)
+    {
+        if (!NoteColorPresets.Contains(preset))
+            throw new ArgumentException("未知的便签配色。", nameof(preset));
+
+        return Change("UPDATE notes SET color_preset=$preset, updated_at=unixepoch() WHERE id=$id AND coalesce(is_deleted,0)=0",
+            id, ("$preset", preset));
     }
 
     public bool SetDeleted(string id, bool deleted) => Change(

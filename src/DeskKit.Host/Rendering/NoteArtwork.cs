@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using DeskKit.Core.Notes;
 using Microsoft.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Direct2D.Common;
@@ -9,26 +10,24 @@ namespace DeskKit.Host.Rendering;
 
 public readonly record struct NoteColors(uint Body, uint Header, uint Text)
 {
-    public static NoteColors Resolve(string preset)
+    public static bool UsesDarkTheme => Registry.GetValue(
+        @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
+
+    public static NoteColors Resolve(string preset, bool dark) => (preset, dark) switch
     {
-        bool dark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-            "AppsUseLightTheme", 1) is 0;
-        return (preset, dark) switch
-        {
-            ("mint_green", false) => new(0xECFDF5, 0xA7F3D0, 0x1C3D31),
-            ("mint_green", true) => new(0x182922, 0x1F513E, 0xD1FAE5),
-            ("sky_blue", false) => new(0xEFF6FF, 0xBFDBFE, 0x1E3454),
-            ("sky_blue", true) => new(0x182334, 0x1E3F6B, 0xDBEAFE),
-            ("cherry_pink", false) => new(0xFDF2F8, 0xFBCFE8, 0x4C2238),
-            ("cherry_pink", true) => new(0x2E1B26, 0x66294A, 0xFCE7F3),
-            ("lavender", false) => new(0xF5F3FF, 0xDDD6FE, 0x332559),
-            ("lavender", true) => new(0x231E33, 0x463573, 0xEDE9FE),
-            ("monochrome", false) => new(0xFFFFFF, 0xE5E7EB, 0x1F2937),
-            ("monochrome", true) => new(0x202227, 0x32363E, 0xE5E7EB),
-            (_, true) => new(0x2B2618, 0x5C4D1F, 0xFEF3C7),
-            _ => new(0xFFFBEB, 0xFDE68A, 0x3F341D)
-        };
-    }
+        (NoteColorPresets.MintGreen, false) => new(0xECFDF5, 0xA7F3D0, 0x1C3D31),
+        (NoteColorPresets.MintGreen, true) => new(0x182922, 0x1F513E, 0xD1FAE5),
+        (NoteColorPresets.SkyBlue, false) => new(0xEFF6FF, 0xBFDBFE, 0x1E3454),
+        (NoteColorPresets.SkyBlue, true) => new(0x182334, 0x1E3F6B, 0xDBEAFE),
+        (NoteColorPresets.CherryPink, false) => new(0xFDF2F8, 0xFBCFE8, 0x4C2238),
+        (NoteColorPresets.CherryPink, true) => new(0x2E1B26, 0x66294A, 0xFCE7F3),
+        (NoteColorPresets.Lavender, false) => new(0xF5F3FF, 0xDDD6FE, 0x332559),
+        (NoteColorPresets.Lavender, true) => new(0x231E33, 0x463573, 0xEDE9FE),
+        (NoteColorPresets.Monochrome, false) => new(0xFFFFFF, 0xE5E7EB, 0x1F2937),
+        (NoteColorPresets.Monochrome, true) => new(0x202227, 0x32363E, 0xE5E7EB),
+        (_, true) => new(0x2B2618, 0x5C4D1F, 0xFEF3C7),
+        _ => new(0xFFFBEB, 0xFDE68A, 0x3F341D)
+    };
 }
 
 public sealed record NotePicture(int Width, int Height, byte[] Bgra)
