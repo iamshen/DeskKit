@@ -83,6 +83,12 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint DateKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
     {
+        if ((message == 0x203 || (message == 0x100 && key == 13)) &&
+            GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel editorOwner)
+        {
+            editorOwner.NewEvent();
+            return 0;
+        }
         if (message == 0x100 && GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel panel)
         {
             DateTime date = panel.selected;
@@ -127,6 +133,7 @@ internal sealed unsafe partial class CalendarPanel(string directory) : IDisposab
                     if (id == 1 && panel.selected.Year > 1) panel.SelectDate(panel.selected.AddMonths(-1));
                     else if (id == 2 && panel.selected.Year < 9999) panel.SelectDate(panel.selected.AddMonths(1));
                     else if (id == 3) panel.SelectDate(DateTime.Today);
+                    else if (id == 7) panel.NewEvent();
                     else if (id is >= 100 and < 142) panel.SelectDate(panel.firstCell.AddDays(id - 100));
                     return 1;
                 case 0x2B:

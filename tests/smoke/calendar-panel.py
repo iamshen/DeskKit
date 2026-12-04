@@ -3,6 +3,7 @@ import ctypes as c
 from ctypes import wintypes as w
 from datetime import datetime, timedelta
 from pathlib import Path
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -82,12 +83,56 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-ui-") as data:
     proc = subprocess.Popen([root / "DeskKit.App" / publish / "DeskKit.exe", "--preview-calendar", data])
     try:
         tray = owned(proc, "DeskKit.Tray")
-        for _ in range(2):
+        post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
+        def enter(editor, field, value):
+            buffer = c.create_unicode_buffer(value)
+            send(child(editor, field), 0xc, 0, c.addressof(buffer))
+        for attempt in range(2):
             send(tray, 0x111, 10, 0)
             panel = owned(proc, "#32770", "桌面月历")
             names = [text(child(panel, i)) for i in range(100, 142)]
             assert len(set(names)) == 42 and any("今天 已选择" in name for name in names), names
             selected = next(i for i, name in enumerate(names) if "今天 已选择" in name)
+            if attempt == 0:
+                button = child(panel, 100 + selected)
+                assert post(button, 0x203, 1, 0)
+                editor = owned(proc, "#32770", "新建日程")
+                send(child(editor, 1), 0xf5, 0, 0)
+                assert text(child(editor, 207)) == "请输入标题。"
+                enter(editor, 200, "应取消")
+                send(child(editor, 2), 0xf5, 0, 0)
+                until = time.monotonic() + 2
+                while is_window(editor) and time.monotonic() < until:
+                    time.sleep(.01)
+                assert not is_window(editor)
+                assert post(button, 0x100, 13, 0)
+                editor = owned(proc, "#32770", "新建日程")
+                enter(editor, 200, "窗口会议")
+                enter(editor, 201, f"{today} 23:45")
+                enter(editor, 202, f"{today} 22:45")
+                send(child(editor, 1), 0xf5, 0, 0)
+                assert "结束" in text(child(editor, 207))
+                enter(editor, 202, f"{today + timedelta(days=1)} 00:30")
+                enter(editor, 203, "30")
+                for field, index in [(204, 1), (205, 2), (206, 2)]:
+                    send(child(editor, field), 0x14e, index, 0)
+                send(child(editor, 1), 0xf5, 0, 0)
+                until = time.monotonic() + 2
+                while is_window(editor) and time.monotonic() < until:
+                    time.sleep(.01)
+                assert not is_window(editor)
+                with sqlite3.connect(Path(data) / "deskkit.db") as db:
+                    row = db.execute("SELECT title, remind_before_minutes, remind_type, repeat_rule, color_tag "
+                                     "FROM calendar_events WHERE title != '跨月会议'").fetchall()
+                    assert row == [("窗口会议", 30, "dialog", "weekly", "meeting")], row
+                db.close()
+            items = child(panel, 6)
+            visible = []
+            for row_index in range(send(items, 0x18b, 0, 0)):
+                row_text = c.create_unicode_buffer(256)
+                send(items, 0x189, row_index, c.addressof(row_text))
+                visible.append(row_text.value)
+            assert any("窗口会议" in row for row in visible), visible
             ring = count_today_ring(child(panel, 100 + selected))
             assert ring > 15, ring
             print(f'today ring blue pixels: {ring}')
@@ -95,6 +140,12 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-ui-") as data:
             tomorrow = (today + timedelta(days=1)).isoformat()
             assert any(name.startswith(tomorrow) and "已选择" in name
                        for name in (text(child(panel, i)) for i in range(100, 142)))
+            visible = []
+            for row_index in range(send(items, 0x18b, 0, 0)):
+                row_text = c.create_unicode_buffer(256)
+                send(items, 0x189, row_index, c.addressof(row_text))
+                visible.append(row_text.value)
+            assert any("窗口会议" in row for row in visible), visible
             send(child(panel, 3), 0xf5, 0, 0)
             send(child(panel, 2), 0xf5, 0, 0)
             names = [text(child(panel, i)) for i in range(100, 142)]
@@ -102,18 +153,25 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-ui-") as data:
             assert len(names[index].split()) >= 2
             send(child(panel, 100 + index), 0xf5, 0, 0)
             items = child(panel, 6)
-            assert send(items, 0x18b, 0, 0) == 1
             buffer = c.create_unicode_buffer(256)
-            send(items, 0x189, 0, c.addressof(buffer))
-            assert "跨月会议" in buffer.value, buffer.value
+            titles = []
+            for j in range(send(items, 0x18b, 0, 0)):
+                send(items, 0x189, j, c.addressof(buffer))
+                titles.append(buffer.value)
+            assert any("跨月会议" in title for title in titles), titles
             send(child(panel, 3), 0xf5, 0, 0)
             assert any("今天 已选择" in text(child(panel, i)) for i in range(100, 142))
             send(panel, 0x10, 0, 0)
             assert not is_window(panel)
+            if attempt == 0:
+                send(tray, 0x111, 2, 0)
+                assert proc.wait(timeout=5) == 0
+                proc = subprocess.Popen([root / "DeskKit.App" / publish / "DeskKit.exe", "--preview-calendar", data])
+                tray = owned(proc, "DeskKit.Tray")
         send(tray, 0x111, 2, 0)
         assert proc.wait(timeout=5) == 0
     finally:
         if proc.poll() is None:
             proc.kill()
             proc.wait()
-print("PASS: tray, 42 named date buttons, lunar labels, today, navigation, cross-month event, close/reopen")
+print("PASS: tray, 42 named date buttons, lunar labels, today, navigation, cross-month event, double-click and Enter editor, cancel, validation, cross-midnight save and restart")
