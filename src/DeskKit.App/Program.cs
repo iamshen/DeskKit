@@ -21,6 +21,13 @@ try
 
     while (true)
     {
+        string[] conflicts = ConflictDetector.Detect();
+        if (conflicts.Length != 0)
+        {
+            StartupDialog.ShowConflicts(conflicts);
+            return 10;
+        }
+
         bool restart = false;
         using var stopping = new CancellationTokenSource();
         Task? listener = null;
@@ -52,6 +59,12 @@ catch (Exception exception) when (exception is Win32Exception or IOException or 
 internal static partial class StartupDialog
 {
     public static void ShowError(string message) => MessageBox(0, message, "DeskKit 无法启动", 0x10);
+
+    public static void ShowConflicts(string[] products)
+    {
+        string message = $"检测到正在运行的桌面整理工具。请退出以下工具后重新打开桌匣。{Environment.NewLine}{Environment.NewLine}{string.Join(Environment.NewLine, products)}";
+        MessageBox(0, message, "桌匣 · 桌面工具冲突", 0x30);
+    }
 
     [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int MessageBox(nint owner, string message, string caption, uint type);

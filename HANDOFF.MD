@@ -8,3 +8,5 @@
 - 常规与便携路径在主程序启动时初始化。目录存在仍可能因 ACL 无法写入；探测文件使用独占创建和关闭时删除，在 Windows 临时目录对缓存目录用 `icacls /deny '*S-1-1-0:(WD)'` 复验，原生程序提示后退出 1。当前验收机内部版本 22631，M1 的 24H2+ 交互须在符合版本的系统上复验。
 - PRD §9.3 的 notes DDL 混入 ℹ。归档保持原字节；可执行定义使用 openspec/specs/data-schemas.md，已通过 Python json.loads 和 SQLite 内存库 executescript（含 FTS5）验证。
 - Win11 22631 上，只有 PerMonitorV2 清单时，WS_EX_LAYERED 子窗口创建失败且 GetLastError 为 0。向清单加入 Windows 10/11 supportedOS 后重新 AOT 发布，mount.ps1 已从真实 EXE 读回 Progman 父层、正确 Z 序并正常关闭。
+
+- Windows PowerShell 5.1 无 BOM 时可能用系统代码页解析 UTF-8 源码。含中文对话框标题、产品名或版本资源的 smoke 脚本保留 UTF-8 BOM，使用 powershell.exe -NoProfile -File tests/smoke/conflicts.ps1 复验真实标题与产品名。
