@@ -1,0 +1,17 @@
+--- a/tests/smoke/mounted-host-performance.py
++++ b/tests/smoke/mounted-host-performance.py
+@@ -224,0 +225,9 @@
++        from calendar_window import text
++        today=next(index for index in range(100,141) if "今天" in text(child(calendar,index)))
++        target=child(calendar,today+1)
++        target_date=text(target).split()[0]
++        assert respond(calendar,0x111,today+1,target,2,2000,c.byref(calendar_result))
++        assert any(target_date in value and "已选择" in value for value in
++                   (text(child(calendar,index)) for index in range(100,142)))
++        assert send(child(calendar,6),0x18B,0,0)>0 and send(child(calendar,10),0x18B,0,0)>0
++        on_phase("calendar_after_date_selection")
+--- a/tests/smoke/paired-installed-desktop.py
++++ b/tests/smoke/paired-installed-desktop.py
+@@ -41 +41 @@
+-                                capture_pages=pages, capture_window_phases=False)
++                                capture_pages=pages, capture_window_phases=True)

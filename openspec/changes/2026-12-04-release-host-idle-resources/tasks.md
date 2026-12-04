@@ -22,6 +22,8 @@
 
 [实际 MSI 四窗的逐窗口页归因](../archive/2026-12-04-attribute-installed-window-pages/delivery.md)记录首次便签取焦编辑后的主要输入系统映像，以及月历显示和搜索关闭后分别约 1.07 MB、1.28 MB 的宿主私有增量。
 
+[月历同次读路径复用对照](../archive/2026-12-04-reuse-calendar-read-snapshot/delivery.md)三对安装态打开月历的私有增量均上升，四窗合计方向不一致，保留现有读取路径。
+
 [实际安装原生编辑焦点顺序对照](../archive/2026-12-04-isolate-input-focus-residency/delivery.md)分别验证便签、搜索、设置首先触达同一输入映像组，失焦闭窗后仍驻留。后续切片转向月历及搜索私有分配。
 
 [月历同月日期重绘对照](../archive/2026-12-04-reduce-calendar-day-redraw/delivery.md)中，同月单次方向键从 86 次日期绘制和 178 个布局降为 6 和 12。独立月历交互后静置三对工作集少 684,032–1,089,536 B，初次显示与四窗静置仍按原口径跟踪。
