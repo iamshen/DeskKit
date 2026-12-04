@@ -22,7 +22,7 @@ public sealed record LayoutDisplay(string DeviceId, int Width, int Height, doubl
 
 public sealed record FenceTab(string Id, string Name, string TargetPath, bool IsMappedFolder);
 
-public sealed record LayoutTheme(string? Mode = null, string? Preset = null, double? Opacity = null, int? IconSize = null, int? CornerRadius = null, int? TextSize = null);
+public sealed record LayoutTheme(string? Mode = null, string? Preset = null, double? Opacity = null, int? IconSize = null, int? CornerRadius = null, int? TextSize = null, string? FontFamily = null);
 
 public sealed record FencePlacement(string Id, string Title, LayoutRect Bounds, bool IsCollapsed, bool IsPinned,
     bool IsLocked, double? Opacity, string ViewMode, IReadOnlyList<FenceTab> Tabs, LayoutTheme? Theme = null, int? IconSizeOverride = null)

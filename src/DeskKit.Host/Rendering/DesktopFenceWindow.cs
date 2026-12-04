@@ -150,7 +150,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     public void SetAppearance(FenceAppearance value)
     {
         if (appearance == value) return;
-        if (appearance.TextSize != value.TextSize)
+        if (appearance.TextSize != value.TextSize || appearance.FontFamily != value.FontFamily)
             ReleaseDrawingResources();
         appearance = value;
         Redraw();
@@ -252,7 +252,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         try
         {
             SetSurfaceSize();
-            drawing = new FenceDrawing(textSize: appearance.TextSize);
+            drawing = new FenceDrawing(textSize: appearance.TextSize, fontFamily: appearance.FontFamily);
             drawing.Prepare(dc, width, height, dpi);
             SetGraphicsIdleTimer();
         }
@@ -280,7 +280,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
 
-        drawing ??= new FenceDrawing(textSize: appearance.TextSize);
+        drawing ??= new FenceDrawing(textSize: appearance.TextSize, fontFamily: appearance.FontFamily);
         try { Draw(waitForIcons); }
         catch (COMException error) when (error.HResult == unchecked((int)0x8899000C))
         {

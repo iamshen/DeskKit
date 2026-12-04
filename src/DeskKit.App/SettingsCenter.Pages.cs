@@ -16,7 +16,7 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         bool canRebuild = tray is not null && search is not null;
-        int count = tray is null ? 57 : canRebuild ? 64 : 62;
+        int count = tray is null ? 59 : canRebuild ? 66 : 64;
         if (tray?.HasDesktopMenu == true)
             count++;
         if (tray?.HasDesktopHost == true)
@@ -56,8 +56,10 @@ internal sealed partial class SettingsCenter
         template.Item(192, 139, 34, 15, CornerRadiusId, 0x81, "", child | tab | 0x2080, 0x200);
         template.Item(232, 142, 62, 14, 251, 0x82, "贴边触发距离", child);
         template.Item(294, 139, 46, 64, EdgeDistanceId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 184, 65, 14, 253, 0x82, "格子字号", child);
-        template.Item(192, 181, 100, 64, TextSizeId, 0x85, "", child | tab | 0x200003);
+        template.Item(122, 184, 42, 14, 253, 0x82, "格子字号", child);
+        template.Item(165, 181, 48, 64, TextSizeId, 0x85, "", child | tab | 0x200003);
+        template.Item(218, 184, 42, 14, 255, 0x82, "格子字体", child);
+        template.Item(261, 181, 79, 64, FontFamilyId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 162, 68, 12, 249, 0x82, "自动折叠延迟", child);
         template.Item(192, 158, 100, 65, DelayId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
@@ -145,7 +147,7 @@ internal sealed partial class SettingsCenter
     {
         0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId,
             DesktopMenuSettingId, ConflictDetectionSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
-        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId],
+        1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId, 255, FontFamilyId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
@@ -172,6 +174,9 @@ internal sealed partial class SettingsCenter
     private int originalEdgeDistance;
     private const int TextSizeId = 254;
     private static readonly int[] TextSizes = [12, 14, 16];
+    private const int FontFamilyId = 256;
+    private static readonly string[] FontFamilies = ["default", "Microsoft YaHei UI", "Consolas"];
+    private int originalFontIndex;
     private int originalTextSize;
     private int originalDelay;
     private int originalRadius;
@@ -210,7 +215,9 @@ internal sealed partial class SettingsCenter
         int sizeIndex = (int)SendMessageW(GetDlgItem(hwnd, TextSizeId), 0x147, 0, 0);
         if ((uint)sizeIndex >= TextSizes.Length) throw new InvalidDataException("请选择格子字号。");
         int textSize = TextSizes[sizeIndex];
-        if (textSize == originalTextSize && edge == originalEdgeDistance && delay == originalDelay && radius == originalRadius && text == originalOpacityText && mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
+        int fontIndex = (int)SendMessageW(GetDlgItem(hwnd, FontFamilyId), 0x147, 0, 0);
+        if ((uint)fontIndex >= FontFamilies.Length) throw new InvalidDataException("请选择格子字体。");
+        if (fontIndex == originalFontIndex && textSize == originalTextSize && edge == originalEdgeDistance && delay == originalDelay && radius == originalRadius && text == originalOpacityText && mode == originalMode && iconSize == originalIconSize && palette == originalPalette) return;
         double? value = null;
         if (text.Length != 0)
         {
@@ -225,6 +232,7 @@ internal sealed partial class SettingsCenter
         if (iconSize != originalIconSize) next.SetGlobalIconSize(iconSize);
         if (palette != originalPalette) next.SetGlobalPalette(Palettes[palette].Key);
         if (radius != originalRadius) next.SetCornerRadius(radius);
+        if (fontIndex != originalFontIndex) next.SetFontFamily(FontFamilies[fontIndex]);
         if (textSize != originalTextSize) next.SetTextSize(textSize);
         if (edge != originalEdgeDistance) next.SetEdgeDistance(edge);
         if (delay != originalDelay) next.SetGlobalCollapseDelay(delay);
@@ -235,6 +243,7 @@ internal sealed partial class SettingsCenter
         originalIconSize = iconSize;
         originalPalette = palette;
         originalRadius = radius;
+        originalFontIndex = fontIndex;
         originalTextSize = textSize;
         originalEdgeDistance = edge;
         originalDelay = delay;
@@ -263,6 +272,10 @@ internal sealed partial class SettingsCenter
                 foreach (var preset in Palettes) SendListText(presets, 0x143, 0, preset.Name);
                 originalPalette = Math.Max(0, Array.FindIndex(Palettes, preset => string.Equals(preset.Key, theme.Preset, StringComparison.OrdinalIgnoreCase)));
                 SendMessageW(presets, 0x14e, (nuint)originalPalette, 0);
+                nint families = GetDlgItem(hwnd, FontFamilyId);
+                foreach (string label in new[] { "设计默认", "微软雅黑", "等宽（Consolas）" }) SendListText(families, 0x143, 0, label);
+                originalFontIndex = Array.IndexOf(FontFamilies, theme.FontFamily ?? "default");
+                SendMessageW(families, 0x14e, (nuint)originalFontIndex, 0);
                 nint textSizes = GetDlgItem(hwnd, TextSizeId);
                 foreach (int size in TextSizes) SendListText(textSizes, 0x143, 0, $"{size} DIP");
                 originalTextSize = theme.TextSize ?? 12;

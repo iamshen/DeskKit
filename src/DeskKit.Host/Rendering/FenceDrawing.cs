@@ -33,7 +33,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     internal bool HardwareTarget { get; private set; }
 
-    internal FenceDrawing(bool drawText = true, bool fenceFormats = true, int textSize = 12)
+    internal FenceDrawing(bool drawText = true, bool fenceFormats = true, int textSize = 12, string fontFamily = "default")
     {
         try
         {
@@ -54,8 +54,13 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             Marshal.ThrowExceptionForHR(createWrite(DWRITE_FACTORY_TYPE.DWRITE_FACTORY_TYPE_ISOLATED, &iid, (void**)&writer));
             write = writer;
 
-            westernFamily = FindFamily("Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI");
             chineseFamily = FindFamily("Microsoft YaHei UI", "Microsoft YaHei");
+            westernFamily = fontFamily switch
+            {
+                "Microsoft YaHei UI" => chineseFamily,
+                "Consolas" => FindFamily("Consolas", "Courier New"),
+                _ => FindFamily("Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI")
+            };
             if (!fenceFormats)
                 return;
             titleText = CreateFormat(westernFamily, textSize + 1, 600, false, false);

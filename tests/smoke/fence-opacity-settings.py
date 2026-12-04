@@ -48,11 +48,11 @@ with tempfile.TemporaryDirectory() as tmp:
                "tabs": [{"tab_id": "files", "target_path": str(desktop), "is_mapped_folder": True}]} for i in (0, 1)]
     fences[1]["icon_size_override"] = 24
     fences[1]["opacity"] = .6
-    fences[1]["theme_override"] = {"mode": "dark", "preset": "indigo", "corner_radius": 8, "text_size": 12}
+    fences[1]["theme_override"] = {"mode": "dark", "preset": "indigo", "corner_radius": 8, "text_size": 12, "font_family": "default"}
     layout = profile / "layout.json"
     layout.write_text(json.dumps({"version": 2, "theme": {"global_opacity": 1, "future": 7, "mode": "light"}, "displays": [
         {"device_id": "fixture", "resolution": {"width": 1920, "height": 1080}, "fences": fences}]}), encoding="utf8")
-    def change(proc, tray, value, button, mode=None, size=None, palette=None, radius=None, text_size=None):
+    def change(proc, tray, value, button, mode=None, size=None, palette=None, radius=None, text_size=None, family=None):
         assert rules.post(tray, 0x111, 12, 0)
         dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(rules.SETTINGS))
         select_page(dialog, APPEARANCE)
@@ -64,6 +64,8 @@ with tempfile.TemporaryDirectory() as tmp:
             send(child(dialog, 243), 0x14e, size, 0)
         if palette is not None:
             send(child(dialog, 245), 0x14e, palette, 0)
+        if family is not None:
+            send(child(dialog, 256), 0x14e, family, 0)
         if text_size is not None:
             send(child(dialog, 254), 0x14e, text_size, 0)
         if radius is not None:
@@ -193,6 +195,27 @@ with tempfile.TemporaryDirectory() as tmp:
     def recovered_font(proc, tray):
         assert [body(h, title=True) for h in handles(proc)] == final_titles
     rules.run(profile, desktop, recovered_font)
+    def families(proc, tray):
+        global final_family
+        hwnds = handles(proc)
+        def titles():
+            return [body(h, title=True) for h in hwnds]
+        original = titles()
+        change(proc, tray, "", 2, family=2)
+        assert titles() == original
+        seen = [original[0]]
+        for index, name in [(1, "Microsoft YaHei UI"), (2, "Consolas")]:
+            change(proc, tray, "", 1, family=index)
+            final_family = titles()
+            assert final_family[1] == original[1] and handles(proc) == hwnds
+            assert json.loads(layout.read_text(encoding="utf8"))["theme"]["font_family"] == name
+            seen.append(final_family[0])
+        assert len(set(seen)) == 3
+    rules.run(profile, desktop, families)
+    def recovered_family(proc, tray):
+        assert [body(h, title=True) for h in handles(proc)] == final_family
+    rules.run(profile, desktop, recovered_family)
+    print("Three distinct DirectWrite fonts, override, cancel and restart passed")
     print("Three distinct title renders, local override, cancel and restart passed")
     print("Square, 8 and 20 DIP corners, per-fence override and native restart passed")
     print("Six preset colors, overridden fence, restart, cancel and reset passed")

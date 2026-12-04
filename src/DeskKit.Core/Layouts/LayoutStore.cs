@@ -60,6 +60,12 @@ public sealed partial class LayoutStore
         EditableTheme()["auto_collapse_delay_ms"] = delay;
     }
 
+    public void SetFontFamily(string family)
+    {
+        if (family is not ("default" or "Microsoft YaHei UI" or "Consolas")) throw new ArgumentOutOfRangeException(nameof(family));
+        EditableTheme()["font_family"] = family;
+    }
+
     public void SetTextSize(int size)
     {
         if (size is not (12 or 14 or 16)) throw new ArgumentOutOfRangeException(nameof(size));
@@ -425,7 +431,8 @@ public sealed partial class LayoutStore
             double.IsFinite(value) && value is >= 0 and <= 1 ? value : null;
         return new(ThemeText(theme["mode"]), ThemeText(theme["preset"]), opacity, ReadIconSize(theme["icon_size"]),
             theme["corner_radius"] is JsonValue number && number.TryGetValue<int>(out int radius) && radius >= 0 ? radius : null,
-            theme["text_size"] is JsonValue font && font.TryGetValue<int>(out int size) && size is 12 or 14 or 16 ? size : null);
+            theme["text_size"] is JsonValue font && font.TryGetValue<int>(out int size) && size is 12 or 14 or 16 ? size : null,
+            ThemeText(theme["font_family"]) is string family && family is "default" or "Microsoft YaHei UI" or "Consolas" ? family : null);
     }
 
     private static string? ThemeText(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
