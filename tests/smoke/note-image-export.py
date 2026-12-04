@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
         note = owned(proc, "DeskKit.Note")
         assert api("GetPropW", w.HANDLE, w.HWND, w.LPCWSTR)(note, "OleDropTargetInterface")
         send(child(note, 302), 0x302, 0, 0)
-        body = "**刚输入的中文**\r\n- [x] 检查"
+        body = '<span style="color:#1E3454">**刚输入的中文**</span>\r\n- [x] 检查'
         if markdown:
             inserted = c.create_unicode_buffer(body)
             send(child(note, 302), 0xc2, 1, c.addressof(inserted))

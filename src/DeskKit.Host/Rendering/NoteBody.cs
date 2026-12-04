@@ -5,6 +5,7 @@ using Windows.Win32.Graphics.Direct2D;
 using Windows.Win32.Graphics.Direct2D.Common;
 using Windows.Win32.Graphics.DirectWrite;
 using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.System.Com;
 
 namespace DeskKit.Host.Rendering;
 
@@ -13,11 +14,11 @@ public sealed class NoteBody : IDisposable
     private FenceDrawing? drawing;
 
     public (int ContentHeight, int Offset) Draw(nint dc, int width, int height, uint dpi, NoteColors colors,
-        NoteMarkup markup, int fontSize, int offset)
+        NoteMarkup markup, int fontSize, int offset, bool dark)
     {
         if (width <= 0 || height <= 0)
             return (0, 0);
-        return (drawing ??= new(fenceFormats: false)).DrawNoteBody(dc, width, height, dpi, colors, markup, fontSize, offset);
+        return (drawing ??= new(fenceFormats: false)).DrawNoteBody(dc, width, height, dpi, colors, markup, fontSize, offset, dark);
     }
 
     public void Dispose() => drawing?.Dispose();
@@ -26,7 +27,7 @@ public sealed class NoteBody : IDisposable
 internal sealed unsafe partial class FenceDrawing
 {
     internal (int ContentHeight, int Offset) DrawNoteBody(nint dc, int width, int height, uint dpi, NoteColors colors,
-        NoteMarkup markup, int fontSize, int offset)
+        NoteMarkup markup, int fontSize, int offset, bool dark)
     {
         Prepare(dc, width, height, dpi);
         RECT bounds = new() { right = width, bottom = height };
@@ -53,6 +54,8 @@ internal sealed unsafe partial class FenceDrawing
                         layout->SetFontStyle(DWRITE_FONT_STYLE.DWRITE_FONT_STYLE_ITALIC, range);
                     if ((style.Emphasis & NoteEmphasis.Strike) != 0)
                         layout->SetStrikethrough(true, range);
+                    if (style.Foreground is uint foreground)
+                        ApplyNoteForeground(layout, range, NoteColors.ResolveForeground(foreground, dark));
                 }
                 DWRITE_TEXT_METRICS metrics;
                 layout->GetMetrics(&metrics);
@@ -90,5 +93,14 @@ internal sealed unsafe partial class FenceDrawing
             if (layout != null) layout->Release();
             if (format != null) format->Release();
         }
+    }
+
+    private void ApplyNoteForeground(IDWriteTextLayout* layout, DWRITE_TEXT_RANGE range, uint rgb)
+    {
+        D2D1_COLOR_F color = FenceTokens.Color(rgb, 1);
+        ID2D1SolidColorBrush* effect = null;
+        target->CreateSolidColorBrush(&color, null, &effect);
+        try { layout->SetDrawingEffect((IUnknown*)effect, range); }
+        finally { effect->Release(); }
     }
 }

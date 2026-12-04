@@ -13,18 +13,21 @@ internal sealed unsafe partial class NoteWindow
     {
         nint menu = CreatePopupMenu();
         if (menu == 0) throw new Win32Exception();
-        if (AppendMenuW(menu, 0, BoldCommand, "加粗") &&
-            AppendMenuW(menu, 0, ItalicCommand, "斜体") &&
-            AppendMenuW(menu, 0, StrikeCommand, "删除线") &&
-            AppendMenuW(menu, 0, BulletCommand, "无序列表") &&
-            AppendMenuW(menu, 0, NumberCommand, "编号列表") &&
-            AppendMenuW(menu, 0, ChecklistCommand, "勾选清单") &&
-            AppendMenuW(menu, 0, ToggleCheckCommand, "切换勾选状态") &&
-            AppendMenuW(GetSystemMenu(window, false), 0x10, (nuint)menu, "正文格式"))
-            return;
-        var failure = new Win32Exception();
-        DestroyMenu(menu);
-        throw failure;
+        try
+        {
+            if (!AppendMenuW(menu, 0, BoldCommand, "加粗") ||
+                !AppendMenuW(menu, 0, ItalicCommand, "斜体") ||
+                !AppendMenuW(menu, 0, StrikeCommand, "删除线") ||
+                !AppendMenuW(menu, 0, BulletCommand, "无序列表") ||
+                !AppendMenuW(menu, 0, NumberCommand, "编号列表") ||
+                !AppendMenuW(menu, 0, ChecklistCommand, "勾选清单") ||
+                !AppendMenuW(menu, 0, ToggleCheckCommand, "切换勾选状态"))
+                throw new Win32Exception();
+            AppendForegroundMenu(menu);
+            if (!AppendMenuW(GetSystemMenu(window, false), 0x10, (nuint)menu, "正文格式"))
+                throw new Win32Exception();
+        }
+        catch { DestroyMenu(menu); throw; }
     }
 
     private void ApplyFormat(uint command)
@@ -101,13 +104,13 @@ internal sealed unsafe partial class NoteWindow
         ReplaceSelection(replacement, start == end ? caret : first, start == end ? caret : first + replacement.Length);
     }
 
-    private static int ListPrefixLength(string text)
+    private static int ListPrefixLength(ReadOnlySpan<char> text)
     {
         if (text.StartsWith("- ", StringComparison.Ordinal) || text.StartsWith("* ", StringComparison.Ordinal) ||
             text.StartsWith("+ ", StringComparison.Ordinal)) return 2;
         int digits = 0;
         while (digits < text.Length && char.IsAsciiDigit(text[digits])) digits++;
-        return digits > 0 && text.AsSpan(digits).StartsWith(". ", StringComparison.Ordinal) ? digits + 2 : 0;
+        return digits > 0 && text[digits..].StartsWith(". ", StringComparison.Ordinal) ? digits + 2 : 0;
     }
 
     [DllImport("user32", SetLastError = true)] private static extern nint CreatePopupMenu();

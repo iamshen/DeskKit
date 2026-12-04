@@ -73,7 +73,7 @@ internal sealed unsafe partial class NoteWindow
         try
         {
             var (contentHeight, offset) = (bodyDrawing ??= new()).Draw(dc, bounds.Right, bounds.Bottom, GetDpiForWindow(window),
-                colors, bodyMarkup, Math.Clamp(note.FontSize, 12, 20), previewOffset);
+                colors, bodyMarkup, Math.Clamp(note.FontSize, 12, 20), previewOffset, darkPalette);
             previewOffset = offset;
             previewLimit = Math.Max(0, contentHeight - bounds.Bottom);
             ScrollInfo info = new() { Size = (uint)sizeof(ScrollInfo), Mask = 0xF, Maximum = Math.Max(0, contentHeight - 1),

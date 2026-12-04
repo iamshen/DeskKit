@@ -12,6 +12,8 @@ public static class NoteColorPresets
     private static readonly string[] Ordered =
         [WarmYellow, MintGreen, SkyBlue, CherryPink, Lavender, Monochrome];
 
+    public static ReadOnlySpan<string> All => Ordered;
+
     public static bool Contains(string preset) => Array.IndexOf(Ordered, preset) >= 0;
 
     public static string Next(string current)

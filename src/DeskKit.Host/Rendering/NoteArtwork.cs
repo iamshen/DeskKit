@@ -13,6 +13,16 @@ public readonly record struct NoteColors(uint Body, uint Header, uint Text)
     public static bool UsesDarkTheme => Registry.GetValue(
         @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
+    public static uint ResolveForeground(uint source, bool dark)
+    {
+        foreach (string preset in NoteColorPresets.All)
+        {
+            if (source == Resolve(preset, false).Text || source == Resolve(preset, true).Text)
+                return Resolve(preset, dark).Text;
+        }
+        return source;
+    }
+
     public static NoteColors Resolve(string preset, bool dark) => (preset, dark) switch
     {
         (NoteColorPresets.MintGreen, false) => new(0xECFDF5, 0xA7F3D0, 0x1C3D31),

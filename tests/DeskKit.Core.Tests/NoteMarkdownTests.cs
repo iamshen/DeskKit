@@ -25,4 +25,22 @@ public sealed class NoteMarkdownTests
         Assert.Equal("  • 中文\r\n1. 编号\r\n ☑ 完成\n☐ 未完成", result.Text);
         Assert.Equal(new(4, 2, NoteEmphasis.Bold), Assert.Single(result.Ranges));
     }
+
+    [Fact]
+    public void ExplicitColorsSpanLinesAndComposeWithEmphasisAndOtherColors()
+    {
+        const uint outer = 0x1E3454, inner = 0x332559;
+        var result = NoteMarkdown.Render($"- [x] {NoteMarkdown.OpenForeground(outer)}**甲**\r\n{NoteMarkdown.OpenForeground(inner)}乙</span>丙</span>");
+        Assert.Equal("☑ 甲\r\n乙丙", result.Text);
+        Assert.Collection(result.Ranges,
+            range => Assert.Equal(new(2, 1, NoteEmphasis.Bold, outer), range),
+            range => Assert.Equal(new(3, 2, NoteEmphasis.None, outer), range),
+            range => Assert.Equal(new(5, 1, NoteEmphasis.None, inner), range),
+            range => Assert.Equal(new(6, 1, NoteEmphasis.None, outer), range));
+        Assert.Equal("<span style=\"color:#FFFFFF\">", NoteMarkdown.OpenForeground(0xFFFFFF));
+        Assert.Empty(NoteMarkdown.Render("<span style=\"color:#xxxxxx\">不支持</span>").Ranges);
+        var literal = NoteMarkdown.Render(NoteMarkdown.OpenForeground(outer) + "**仍有颜色</span>");
+        Assert.Equal("**仍有颜色", literal.Text);
+        Assert.Equal(outer, Assert.Single(literal.Ranges).Foreground);
+    }
 }

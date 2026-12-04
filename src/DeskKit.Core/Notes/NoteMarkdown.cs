@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace DeskKit.Core.Notes;
@@ -5,46 +6,63 @@ namespace DeskKit.Core.Notes;
 [Flags]
 public enum NoteEmphasis { None = 0, Bold = 1, Italic = 2, Strike = 4 }
 
-public readonly record struct NoteTextRange(int Start, int Length, NoteEmphasis Emphasis);
+public readonly record struct NoteTextRange(int Start, int Length, NoteEmphasis Emphasis, uint? Foreground = null);
 
 public sealed record NoteMarkup(string Text, IReadOnlyList<NoteTextRange> Ranges);
 
 public static class NoteMarkdown
 {
-    private readonly record struct Marker(int Position, int Length, NoteEmphasis Emphasis, char Symbol, bool Opens);
+    private const string ForegroundPrefix = "<span style=\"color:#";
+    public const string ForegroundClose = "</span>";
+    public static int ForegroundOpeningLength => ForegroundPrefix.Length + 8;
+
+    private readonly record struct Marker(int Position, int Length, NoteEmphasis Emphasis, char Symbol, bool Opens, uint? Foreground = null);
+
+    public static string OpenForeground(uint rgb) => FormattableString.Invariant($"{ForegroundPrefix}{rgb:X6}\">");
+
+    public static bool TryReadForeground(ReadOnlySpan<char> tag, out uint rgb)
+    {
+        rgb = 0;
+        return tag.Length >= ForegroundOpeningLength &&
+            tag.StartsWith(ForegroundPrefix, StringComparison.OrdinalIgnoreCase) &&
+            tag.Slice(ForegroundPrefix.Length + 6, 2).SequenceEqual("\">") &&
+            uint.TryParse(tag.Slice(ForegroundPrefix.Length, 6), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out rgb);
+    }
 
     public static NoteMarkup Render(string source)
     {
-        var output = new StringBuilder(source.Length);
-        var ranges = new List<NoteTextRange>();
+        var projected = new StringBuilder(source.Length);
         bool first = true;
         foreach (string line in source.Split('\n'))
         {
-            if (!first) output.Append('\n');
+            if (!first) projected.Append('\n');
             first = false;
             ReadOnlySpan<char> body = line.AsSpan();
             int indent = 0;
             while (indent < body.Length && body[indent] is ' ' or '\t') indent++;
-            output.Append(body[..indent]);
+            projected.Append(body[..indent]);
             body = body[indent..];
 
             if (body.StartsWith("- [x] ", StringComparison.OrdinalIgnoreCase))
             {
-                output.Append("☑ ");
+                projected.Append("☑ ");
                 body = body[6..];
             }
             else if (body.StartsWith("- [ ] ", StringComparison.Ordinal))
             {
-                output.Append("☐ ");
+                projected.Append("☐ ");
                 body = body[6..];
             }
             else if (body.StartsWith("- ") || body.StartsWith("+ ") || body.StartsWith("* "))
             {
-                output.Append("• ");
+                projected.Append("• ");
                 body = body[2..];
             }
-            AppendInline(body, output, ranges);
+            projected.Append(body);
         }
+        var output = new StringBuilder(projected.Length);
+        var ranges = new List<NoteTextRange>();
+        AppendInline(projected.ToString(), output, ranges);
         return new(output.ToString(), ranges);
     }
 
@@ -52,6 +70,7 @@ public static class NoteMarkdown
     {
         var paired = new Dictionary<int, Marker>();
         var opening = new Stack<Marker>();
+        int foregroundDepth = 0;
         for (int index = 0; index < line.Length;)
         {
             if (IsEscape(line, index))
@@ -60,6 +79,29 @@ public static class NoteMarkdown
                 continue;
             }
             char symbol = line[index];
+            if (symbol == '<')
+            {
+                ReadOnlySpan<char> tag = line[index..];
+                if (TryReadForeground(tag, out uint color))
+                {
+                    opening.Push(new(index, ForegroundOpeningLength, NoteEmphasis.None, '<', true, color));
+                    foregroundDepth++;
+                    index += ForegroundOpeningLength;
+                    continue;
+                }
+                if (foregroundDepth > 0 && tag.StartsWith(ForegroundClose, StringComparison.OrdinalIgnoreCase))
+                {
+                    while (opening.Peek().Symbol != '<') opening.Pop();
+                    Marker foreground = opening.Pop();
+                    paired.Add(foreground.Position, foreground);
+                    paired.Add(index, new(index, ForegroundClose.Length, NoteEmphasis.None, '<', false));
+                    foregroundDepth--;
+                    index += ForegroundClose.Length;
+                    continue;
+                }
+            }
+            if (symbol == '\n')
+                while (opening.TryPeek(out Marker unfinished) && unfinished.Symbol != '<') opening.Pop();
             int length = 1;
             if (symbol is '*' or '_' or '~')
                 while (index + length < line.Length && line[index + length] == symbol) length++;
@@ -93,28 +135,30 @@ public static class NoteMarkdown
 
     private static void AppendInline(ReadOnlySpan<char> line, StringBuilder output, List<NoteTextRange> ranges)
     {
-        if (line.IndexOfAny("*_~\\".AsSpan()) < 0)
+        if (line.IndexOfAny("*_~\\<".AsSpan()) < 0)
         {
             output.Append(line);
             return;
         }
         var markers = FindMarkers(line);
-        var styles = new Stack<NoteEmphasis>();
+        var styles = new Stack<(NoteEmphasis, uint?)>();
         NoteEmphasis current = NoteEmphasis.None;
+        uint? foreground = null;
         int start = output.Length;
         for (int index = 0; index < line.Length;)
         {
             if (markers.TryGetValue(index, out Marker marker))
             {
-                if (current != NoteEmphasis.None && output.Length > start)
-                    ranges.Add(new(start, output.Length - start, current));
+                if ((current != NoteEmphasis.None || foreground.HasValue) && output.Length > start)
+                    ranges.Add(new(start, output.Length - start, current, foreground));
                 if (marker.Opens)
                 {
-                    styles.Push(current);
+                    styles.Push((current, foreground));
                     current |= marker.Emphasis;
+                    foreground = marker.Foreground ?? foreground;
                 }
                 else
-                    current = styles.Pop();
+                    (current, foreground) = styles.Pop();
                 start = output.Length;
                 index += marker.Length;
             }
@@ -127,5 +171,5 @@ public static class NoteMarkdown
     }
 
     private static bool IsEscape(ReadOnlySpan<char> line, int index) =>
-        line[index] == '\\' && index + 1 < line.Length && line[index + 1] is '\\' or '*' or '_' or '~';
+        line[index] == '\\' && index + 1 < line.Length && line[index + 1] is '\\' or '*' or '_' or '~' or '<';
 }

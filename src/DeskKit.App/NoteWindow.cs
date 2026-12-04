@@ -31,6 +31,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private uint fontDpi;
     private nint bodyFont, fontSizeMenu;
     private NoteColors colors;
+    private bool darkPalette;
     private bool dirty, hasClass, enlarged;
     private bool disposed;
     private int imageIndex;
@@ -172,9 +173,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 
     private void ApplyPalette()
     {
-        bool dark = NoteColors.UsesDarkTheme;
-        colors = NoteColors.Resolve(note.ColorPreset, dark);
-        SetWindowTextW(colorPreset, "切换配色 " + NoteColorPresets.Name(note.ColorPreset, dark));
+        darkPalette = NoteColors.UsesDarkTheme;
+        colors = NoteColors.Resolve(note.ColorPreset, darkPalette);
+        SetWindowTextW(colorPreset, "切换配色 " + NoteColorPresets.Name(note.ColorPreset, darkPalette));
         if (background != 0) DeleteObject(background);
         if (stripe != 0) DeleteObject(stripe);
         background = CreateSolidBrush(ColorRef(colors.Body));
@@ -409,6 +410,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 return 0;
             case 0x112 when (wp & 0xfff0) == PreviewBodyCommand:
                 Try(hwnd, () => note.SetBodyPreview(note.bodyMarkup is null));
+                return 0;
+            case 0x112 when (wp & 0xfff0) is >= ForegroundDefaultCommand and <= LastForegroundCommand:
+                Try(hwnd, () => note.ApplyForeground((uint)wp & 0xfff0));
                 return 0;
             case 0x112 when (wp & 0xfff0) is CollapseCommand or EdgeAutoHideCommand:
                 Try(hwnd, () => note.ChangeRollup((uint)wp & 0xfff0));

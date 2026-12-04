@@ -7,6 +7,7 @@ import struct
 import subprocess
 import tempfile
 import time
+import winreg
 import zlib
 
 from calendar_window import api, child, owned, publish, root, send
@@ -122,13 +123,45 @@ def png_chunk(name, value):
     return struct.pack(">I", len(value)) + name + value + struct.pack(">I", zlib.crc32(name + value))
 
 
+def check_text_colors(note, editor):
+    plain = "大号 Color MMM"
+    green = '<span style="color:#1C3D31">' + plain + '</span>'
+    blue = '<span style="color:#1E3454">' + plain + '</span>'
+    menu = get_menu(note, False)
+    assert all(menu_state(menu, command, 0) != 0xffffffff for command in range(0x3400, 0x3470, 16))
+    edit_source(editor, plain)
+    send(editor, 0xB1, 0, -1)
+    send(note, 0x112, 0x3420, 0)
+    assert window_text(editor) == green
+    send(note, 0x112, 0x3430, 0)
+    assert window_text(editor) == blue
+    assert send(editor, 0xC7, 0, 0) and window_text(editor) == green
+    send(editor, 0xB1, 0, -1)
+    send(note, 0x112, 0x3400, 0)
+    assert window_text(editor) == plain
+    send(editor, 0xB1, 0, -1)
+    send(note, 0x112, 0x3430, 0)
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+        dark = winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0
+    rgb = 0xDBEAFE if dark else 0x1E3454
+    target = (rgb & 0xff, (rgb >> 8) & 0xff, rgb >> 16)
+    send(note, 0x112, 0x3280, 0)  # 20 DIP
+    send(note, 0x112, 0x3300, 0)
+    preview = child(note, 308)
+    assert window_text(preview) == plain
+    assert target in snapshot(preview), (rgb, len(set(snapshot(preview))))
+    send(preview, 0x100, 0x73, 0)
+    send(note, 0x112, 0x3220, 0)  # Restore 14 DIP for the subsequent font size check.
+
+
 with tempfile.TemporaryDirectory(prefix="DeskKit-note-preview-") as tmp:
     folder = Path(tmp)
     fixture = folder / "fixture.png"
     fixture.write_bytes(b"\x89PNG\r\n\x1a\n" +
         png_chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 2, 0, 0, 0)) +
         png_chunk(b"IDAT", zlib.compress((b"\0" + b"\x12\x35\x80" * 4) * 4)) + png_chunk(b"IEND", b""))
-    saved = "**重点**\r\n- 列表\r\n- [x] 完成\r\n- [ ] 检查\r\n1. 编号" + "\r\n长正文继续滚动" * 50
+    saved = '<span style="color:#1E3454">**重点**</span>\r\n- 列表\r\n- [x] 完成\r\n- [ ] 检查\r\n1. 编号' + "\r\n长正文继续滚动" * 50
     projected = "重点\r\n• 列表\r\n☑ 完成\r\n☐ 检查\r\n1. 编号" + "\r\n长正文继续滚动" * 50
     for restart in (False, True):
         proc = subprocess.Popen([root / "DeskKit.App" / publish / "DeskKit.exe", "--preview-notes", folder, fixture])
@@ -157,6 +190,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-note-preview-") as tmp:
                 assert len(set(pixels[""])) > 10
                 assert all(pixels[marker] != pixels[""] for marker in ("**", "_", "~~"))
                 assert pixels["**"] != pixels["~~"]
+                check_text_colors(note, editor)
                 edit_source(editor, saved)
                 send(editor, 0x302, 0, 0)
             assert window_text(editor) == saved
@@ -184,4 +218,4 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-note-preview-") as tmp:
                 proc.kill()
                 proc.wait()
 
-print("PASS: native DirectWrite emphasis, list projection, MSAA name, scrolling, font size, attachment view, and Markdown restart")
+print("PASS: DirectWrite emphasis and color pixels, list projection, MSAA, scroll, font, attachment, color undo/reset and Markdown restart")
