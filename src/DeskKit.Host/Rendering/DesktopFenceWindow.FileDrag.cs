@@ -5,17 +5,20 @@ namespace DeskKit.Host.Rendering;
 public sealed unsafe partial class DesktopFenceWindow
 {
     public event Action<string>? FileDragRequested;
+    public event Action<IReadOnlyList<string>>? ManualOrderCommitted;
     private string? dragFile;
     private int pressX, pressY;
+    private bool fileDragStarted;
 
     private void ArmFileDrag(int index, nint point)
     {
-        if (FileDragRequested is null || index < 0)
+        if ((FileDragRequested is null && ManualOrderCommitted is null) || index < 0)
             return;
         SetCapture(Hwnd);
         if (GetCapture() != Hwnd)
             return;
         dragFile = items[index].FullPath;
+        fileDragStarted = false;
         pressX = unchecked((short)point);
         pressY = unchecked((short)(point >> 16));
     }
@@ -27,23 +30,47 @@ public sealed unsafe partial class DesktopFenceWindow
         switch (message)
         {
             case 0x0200 when (keys & 1) != 0:
-                if (Math.Abs(unchecked((short)point) - pressX) < GetSystemMetricsForDpi(68, dpi) &&
-                    Math.Abs(unchecked((short)(point >> 16)) - pressY) < GetSystemMetricsForDpi(69, dpi))
+                Point pointer = MousePoint(point);
+                if (!fileDragStarted && Math.Abs(pointer.X - pressX) < GetSystemMetricsForDpi(68, dpi) &&
+                    Math.Abs(pointer.Y - pressY) < GetSystemMetricsForDpi(69, dpi))
+                    return false;
+                fileDragStarted = true;
+                if (ManualOrderCommitted is not null &&
+                    (uint)pointer.X < (uint)width && (uint)pointer.Y < (uint)height)
                     return false;
                 EndFilePress();
                 FileDragRequested?.Invoke(path);
                 return true;
+            case 0x0202: // WM_LBUTTONUP
+                bool reorder = fileDragStarted && ManualOrderCommitted is not null;
+                EndFilePress();
+                if (reorder)
+                    CommitManualOrder(path, FileSlot(MousePoint(point), allowGap: true));
+                return reorder;
             case 0x0215: // WM_CAPTURECHANGED
                 dragFile = null;
                 break;
             case 0x001F: // WM_CANCELMODE
-            case 0x0202: // WM_LBUTTONUP
             case 0x0200: // left button no longer down
             case 0x0100 when keys == 27:
                 EndFilePress();
                 break;
         }
         return false;
+    }
+
+    private void CommitManualOrder(string path, int slot)
+    {
+        if (slot < 0 || items.Count < 2)
+            return;
+        var order = items.Select(item => item.FullPath).ToList();
+        int source = order.FindIndex(item => StringComparer.OrdinalIgnoreCase.Equals(item, path));
+        int target = Math.Min(slot, order.Count - 1);
+        if (source < 0 || source == target)
+            return;
+        order.RemoveAt(source);
+        order.Insert(target, path);
+        ManualOrderCommitted?.Invoke(order);
     }
 
     private void EndFilePress()

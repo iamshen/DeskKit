@@ -21,6 +21,14 @@ public sealed class DirectoryEntryOrderTests
         Assert.Equal(expected, string.Join(",", DirectoryEntryOrder.Sort(files, order, descending).Select(entry => entry.Name)));
     }
 
+    [Fact]
+    public void ManualSortKeepsKnownPathsAndAppendsNewNames()
+    {
+        var files = new[] { Item("D.txt", 1, 1), Item("c.txt", 1, 1), Item("A.txt", 1, 1), Item("B.txt", 1, 1) };
+        var ordered = DirectoryEntryOrder.Sort(files, FenceSort.Manual, true, ["C.TXT", "gone.txt", "A.txt"]);
+        Assert.Equal(["c.txt", "A.txt", "B.txt", "D.txt"], ordered.Select(item => item.Name));
+    }
+
     private static DirectoryEntry Item(string name, long length, int day) =>
         new(name, name, FileAttributes.Normal) { Length = length, LastWriteTimeUtc = DateTime.UnixEpoch.AddDays(day) };
 }

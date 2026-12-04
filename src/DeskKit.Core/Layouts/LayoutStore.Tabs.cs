@@ -83,6 +83,8 @@ public sealed partial class LayoutStore
             if (FindFence(snapshot, fenceId)?["tabs"] is not JsonArray tabs) continue;
             int index = FindTabIndex(tabs, tabId);
             if (index < 0 || tabs[index] is not JsonObject tab || !ValueOr(tab["is_mapped_folder"], false, "映射状态")) continue;
+            if (!StringComparer.OrdinalIgnoreCase.Equals(RequiredString(tab["target_path"], "标签页路径"), path))
+                tab.Remove(ManualOrderProperty);
             tab["target_path"] = path;
             changed = true;
         }

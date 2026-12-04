@@ -20,7 +20,10 @@ public readonly record struct LayoutRect(double X, double Y, double Width, doubl
 // Resolution is in physical pixels. WorkArea is relative to the monitor's 96 DPI origin.
 public sealed record LayoutDisplay(string DeviceId, int Width, int Height, double DpiScale, LayoutRect WorkArea, bool IsPrimary = false);
 
-public sealed record FenceTab(string Id, string Name, string TargetPath, bool IsMappedFolder);
+public sealed record FenceTab(string Id, string Name, string TargetPath, bool IsMappedFolder)
+{
+    public IReadOnlyList<string> ManualOrder { get; init; } = [];
+}
 
 public sealed record LayoutTheme(string? Mode = null, string? Preset = null, double? Opacity = null, int? IconSize = null,
     int? CornerRadius = null, int? TextSize = null, string? FontFamily = null, string? Material = null);

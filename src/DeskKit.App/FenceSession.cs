@@ -15,7 +15,7 @@ internal sealed partial class FenceSession : IDisposable
     {
         public DesktopFenceWindow Window { get; } = window;
         public LayoutDisplay Display { get; } = display;
-        public FencePlacement Placement { get; } = placement;
+        public FencePlacement Placement { get; set; } = placement;
         public DirectorySource[] Sources { get; set; } = sources;
         public string? MappedRoot { get; } = mappedRoot;
         public bool CanGoBack => MappedRoot is not null && Sources.Length != 0 &&
@@ -150,7 +150,14 @@ internal sealed partial class FenceSession : IDisposable
             window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse);
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(window, fence.Display, placement);
-            window.FileDragRequested += path => RunCommand(window.Hwnd, () => ShellFileDrag.Start(window.Hwnd, path));
+            window.FileDragRequested += path => RunCommand(window.Hwnd, () =>
+            {
+                if (preview && traceFrames) Console.WriteLine("ole file drag started");
+                bool dropped = ShellFileDrag.Start(window.Hwnd, path);
+                if (preview && traceFrames) Console.WriteLine($"ole file drag dropped={dropped}");
+            });
+            if (placement.SortBy == FenceSort.Manual)
+                window.ManualOrderCommitted += order => SaveManualFileOrder(view, order);
             window.ItemInvoked += path => OpenItem(view, path);
             window.ItemMenuRequested += (path, screenX, screenY) => RunCommand(window.Hwnd,
                 () => FileContextMenu.Show(window.Hwnd, path, screenX, screenY));
@@ -291,7 +298,8 @@ internal sealed partial class FenceSession : IDisposable
                 // One unavailable root does not hide items from other desktop roots.
             }
         }
-        return DirectoryEntryOrder.Sort(items, placement?.SortBy ?? FenceSort.Name, placement?.Descending ?? false)
+        return DirectoryEntryOrder.Sort(items, placement?.SortBy ?? FenceSort.Name, placement?.Descending ?? false,
+                placement?.ActiveTab?.ManualOrder)
             .Select(entry => new FenceItem(entry.Name, entry.FullPath)).ToArray();
     }
 

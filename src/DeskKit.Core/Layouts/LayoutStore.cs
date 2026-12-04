@@ -421,6 +421,7 @@ public sealed partial class LayoutStore
                 "time" => Desktop.FenceSort.Time,
                 "size" => Desktop.FenceSort.Size,
                 "type" => Desktop.FenceSort.Type,
+                "manual" => Desktop.FenceSort.Manual,
                 _ => Desktop.FenceSort.Name
             },
             Descending = ValueOr(fence["sort_order"], "asc", "排序方向") == "desc",
@@ -450,7 +451,10 @@ public sealed partial class LayoutStore
 
     private static FenceTab ReadTab(JsonObject tab) => new(RequiredString(tab["tab_id"], "标签页 ID"),
         ValueOr(tab["name"], string.Empty, "标签页名称"), RequiredString(tab["target_path"], "标签页路径"),
-        ValueOr(tab["is_mapped_folder"], false, "映射状态"));
+        ValueOr(tab["is_mapped_folder"], false, "映射状态"))
+    {
+        ManualOrder = ReadManualOrder(tab)
+    };
 
     private static void ValidateDisplay(LayoutDisplay display)
     {

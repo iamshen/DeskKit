@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using DeskKit.Core.Desktop;
 using DeskKit.Core.Layouts;
 using Xunit;
 
@@ -97,6 +98,27 @@ public sealed class FenceTabsTests : IDisposable
         Assert.Equal(4, store.Resolve([Display, newMonitor]).Count(item => item.Display == Display));
         var detached = store.Resolve([resized, newMonitor]).Single(item => item.Display == newMonitor).Fence;
         Assert.Equal("desktop://legacy", detached.ActiveTab?.TargetPath);
+    }
+
+    [Fact]
+    public void ManualOrderFollowsTheTabAcrossDirectoriesAndClearsWhenRetargeting()
+    {
+        var store = Load();
+        string root = Path.Combine(directory.FullName, "mapped"), child = Path.Combine(root, "child");
+        string rootA = Path.Combine(root, "a.txt"), rootB = Path.Combine(root, "b.txt");
+        string childA = Path.Combine(child, "a.txt"), childB = Path.Combine(child, "b.txt");
+        Assert.True(store.SetViewOption("first", FenceViewOption.Manual));
+        Assert.True(store.SetManualFileOrder("first", "main", [root], [rootB, rootA]));
+        Assert.True(store.SetManualFileOrder("first", "main", [child], [childB, childA]));
+        Assert.True(store.SetManualFileOrder("first", "main", [root], [rootA, rootB]));
+        store.Save();
+
+        store = LayoutStore.Load(directory.FullName);
+        Assert.Equal(FenceSort.Manual, Fence(store, "first").SortBy);
+        Assert.Equal([childB, childA, rootA, rootB], Fence(store, "first").ActiveTab!.ManualOrder);
+        Assert.Empty(Fence(store, "second").ActiveTab!.ManualOrder);
+        Assert.True(store.RetargetMappedTab("first", "main", root));
+        Assert.Empty(Fence(store, "first").ActiveTab!.ManualOrder);
     }
 
     private LayoutStore Load()

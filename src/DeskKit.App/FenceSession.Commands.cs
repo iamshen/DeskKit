@@ -196,6 +196,28 @@ internal sealed partial class FenceSession
             ? next.AddFence(view.Display, view.Placement.Bounds, view.Placement.Title).Id
             : view.Placement.Id;
 
+    private void SaveManualFileOrder(View view, IReadOnlyList<string> order) => RunCommand(view.Window.Hwnd, () =>
+    {
+        var next = LayoutStore.Load(dataDirectory);
+        if (!next.SetManualFileOrder(view.Placement.Id, view.Placement.ActiveTab?.Id, view.Sources.Select(source => source.Path), order))
+            return;
+        next.Save();
+
+        StopWatching();
+        try
+        {
+            layout = next;
+            foreach (View current in views.Where(candidate => candidate.Placement.Id == view.Placement.Id))
+            {
+                var updated = next.Resolve([current.Display]).FirstOrDefault(candidate => candidate.Fence.Id == current.Placement.Id);
+                if (updated is null) continue;
+                current.Placement = updated.Fence;
+                current.Window.QueueItems(ReadViewItems(current.Sources, current.Placement));
+            }
+        }
+        finally { StartWatching(); }
+    });
+
     private bool EditLayout(Func<LayoutStore, bool> edit, View? resetDirectory = null)
     {
         var next = LayoutStore.Load(dataDirectory);

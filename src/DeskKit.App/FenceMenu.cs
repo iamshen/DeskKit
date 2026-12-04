@@ -1,3 +1,4 @@
+using DeskKit.Core.Desktop;
 using DeskKit.Core.Layouts;
 using System.Runtime.InteropServices;
 
@@ -45,8 +46,10 @@ internal static partial class FenceMenu
                 iconSize switch { 24 => 0, 48 => 2, 64 => 3, _ => 1 });
             if (placement.ViewMode != "list")
                 AddOptions(menu, "网格间距", (uint)FenceViewOption.SpacingDefault, ["默认", "增加 4 DIP", "增加 8 DIP"], placement.GridSpacing / 4);
-            AddOptions(menu, "排序方式", (uint)FenceViewOption.Name, ["名称", "修改时间", "类型", "大小"], (int)placement.SortBy);
-            AddOptions(menu, "排序方向", (uint)FenceViewOption.Ascending, ["升序", "降序"], placement.Descending ? 1 : 0);
+            AddOptions(menu, "排序方式", (uint)FenceViewOption.Name, ["名称", "修改时间", "类型", "大小", "手动拖拽"],
+                (int)placement.SortBy, finalCommand: (uint)FenceViewOption.Manual);
+            if (placement.SortBy != FenceSort.Manual)
+                AddOptions(menu, "排序方向", (uint)FenceViewOption.Ascending, ["升序", "降序"], placement.Descending ? 1 : 0);
             int preset = Array.FindIndex(Palettes, item => string.Equals(item.Key, placement.Theme?.Preset, StringComparison.OrdinalIgnoreCase));
             AddOptions(menu, "格子配色", FirstPaletteCommand, Palettes.Select(item => item.Key is null ? "跟随全局" : item.Name).ToArray(), preset);
             AppendMenu(menu, 0, (nuint)FenceMenuCommand.EditOpacity, "格子不透明度…");
@@ -88,13 +91,16 @@ internal static partial class FenceMenu
             DestroyMenu(submenu);
     }
 
-    private static void AddOptions(nint menu, string title, uint first, string[] labels, int selected)
+    private static void AddOptions(nint menu, string title, uint first, string[] labels, int selected, uint? finalCommand = null)
     {
         nint child = CreatePopupMenu();
         if (child == 0)
             return;
         for (int index = 0; index < labels.Length; index++)
-            AppendMenu(child, index == selected ? 8u : 0u, (nuint)(first + (uint)index), labels[index]);
+        {
+            uint command = index == labels.Length - 1 && finalCommand.HasValue ? finalCommand.Value : first + (uint)index;
+            AppendMenu(child, index == selected ? 8u : 0u, command, labels[index]);
+        }
         if (!AppendMenu(menu, 0x10, (nuint)child, title))
             DestroyMenu(child);
     }

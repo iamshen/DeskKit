@@ -415,17 +415,23 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     private int Hit(Point point)
     {
+        int index = FileSlot(point);
+        return index < items.Count ? index : -1;
+    }
+
+    private int FileSlot(Point point, bool allowGap = false)
+    {
         if (collapsed || dpi == 0)
             return -1;
         var layout = Cells();
         float x = point.X * 96f / dpi - FenceTokens.Padding;
         float y = point.Y * 96f / dpi - layout.Top;
-        if (x < 0 || y < 0 || x >= layout.ColumnStride * layout.Columns || x % layout.ColumnStride >= layout.Width || y + layout.Top >= height * 96f / dpi - FenceTokens.Padding)
+        if (x < 0 || y < 0 || x >= layout.ColumnStride * layout.Columns || y + layout.Top >= height * 96f / dpi - FenceTokens.Padding)
             return -1;
         y += scroll;
-        if (y % layout.RowStride >= layout.Height) return -1;
-        int index = (int)(y / layout.RowStride) * layout.Columns + (int)(x / layout.ColumnStride);
-        return index < items.Count ? index : -1;
+        if (!allowGap && (x % layout.ColumnStride >= layout.Width || y % layout.RowStride >= layout.Height))
+            return -1;
+        return (int)(y / layout.RowStride) * layout.Columns + (int)(x / layout.ColumnStride);
     }
 
     private void Redraw()

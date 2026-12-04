@@ -4,7 +4,8 @@ namespace DeskKit.Core.Layouts;
 
 public enum FenceViewOption : uint
 {
-    Grid = 100, List, Small, Medium, Large, ExtraLarge, Name, Time, Type, Size, Ascending, Descending, SpacingDefault, SpacingFour, SpacingEight
+    Grid = 100, List, Small, Medium, Large, ExtraLarge, Name, Time, Type, Size, Ascending, Descending,
+    SpacingDefault, SpacingFour, SpacingEight, Manual = 150
 }
 
 public sealed partial class LayoutStore
@@ -73,6 +74,7 @@ public sealed partial class LayoutStore
                 case FenceViewOption.Time: fence["sort_by"] = "time"; break;
                 case FenceViewOption.Type: fence["sort_by"] = "type"; break;
                 case FenceViewOption.Size: fence["sort_by"] = "size"; break;
+                case FenceViewOption.Manual: fence["sort_by"] = "manual"; break;
                 case FenceViewOption.Ascending: fence["sort_order"] = "asc"; break;
                 case FenceViewOption.Descending: fence["sort_order"] = "desc"; break;
                 default: throw new ArgumentOutOfRangeException(nameof(option));
