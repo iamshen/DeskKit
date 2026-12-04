@@ -51,6 +51,7 @@ def read_text(hwnd):
 def sound_option(process, tray):
     assert post(tray, 0x111, 12, 0)
     dialog = owned(process, "#32770", "设置中心")
+    wait_for(lambda: visible(dialog))
     pages = control(dialog, 112)
     send(pages, 0x186, 3, 0)
     send(dialog, 0x111, 0x10070, pages)
@@ -72,8 +73,8 @@ def receipts(data, table):
 
 def assert_quiet_dialog(process, title, body, data, table):
     dialog = owned(process, "#32770", title)
+    wait_for(lambda: visible(control(dialog, 200)))
     message = control(dialog, 200)
-    wait_for(lambda: visible(message))
     assert body in read_text(message)
     assert get_style(message, -16) & 0x0800  # ES_READONLY
     assert receipts(data, table) < 2
