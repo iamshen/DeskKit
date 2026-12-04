@@ -5,7 +5,7 @@ using DeskKit.Widgets;
 
 namespace DeskKit.App;
 
-internal sealed class NoteSession(string directory, Func<NoteImage?>? previewImage = null) : IDisposable
+internal sealed class NoteSession(string directory, Func<NoteImage?>? previewImage = null, bool desktopHosted = false) : IDisposable
 {
     private readonly NoteStore store = new(directory);
     private readonly Dictionary<string, NoteWindow> windows = [];
@@ -17,7 +17,7 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
         NoteWindow.Try(owner, () =>
         {
             foreach (var note in store.List())
-                NoteWindow.Try(owner, () => Show(owner, note, false));
+                NoteWindow.Try(owner, () => Show(note, false));
         });
     }
 
@@ -40,10 +40,10 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
         if (windows.TryGetValue(id, out var window))
             window.Show(true);
         else if (store.List().FirstOrDefault(note => note.Id == id) is DesktopNote note)
-            Show(owner, note, true);
+            Show(note, true);
     });
 
-    private void Show(nint owner, DesktopNote note, bool activate)
+    private void Show(DesktopNote note, bool activate)
     {
         FenceMonitor[] monitors = FenceMonitors.Read();
         if (monitors.Length == 0)
@@ -66,7 +66,7 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
         (int left, int top) = monitor.ToScreen(logical);
         var bounds = new Rectangle(left, top, (int)Math.Round(width * monitor.Display.DpiScale),
             (int)Math.Round(height * monitor.Display.DpiScale));
-        var window = new NoteWindow(owner, note, bounds, directory, store, previewImage, () => windows.Remove(note.Id));
+        var window = new NoteWindow(note, bounds, directory, store, previewImage, desktopHosted, () => windows.Remove(note.Id));
         windows.Add(note.Id, window);
         if (note.Bounds.Display is null && activate)
             window.SaveBounds();

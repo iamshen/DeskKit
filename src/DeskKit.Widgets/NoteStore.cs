@@ -72,6 +72,10 @@ public sealed class NoteStore(string dataDirectory)
             id, ("$opacity", opacity));
     }
 
+    public bool SetTopmost(string id, bool topmost) => Change(
+        "UPDATE notes SET is_topmost=$topmost,updated_at=unixepoch() WHERE id=$id AND coalesce(is_deleted,0)=0",
+        id, ("$topmost", topmost));
+
     public bool SetRollup(string id, bool collapsed, bool edgeAutoHide) => Change("""
         UPDATE notes SET is_collapsed=$collapsed,edge_auto_hide=$edge,updated_at=unixepoch()
         WHERE id=$id AND coalesce(is_deleted,0)=0

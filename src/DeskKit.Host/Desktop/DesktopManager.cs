@@ -164,18 +164,18 @@ public static unsafe partial class DesktopManager
     private static long _invalidLayerSince;
     private static nint _observer, _below, _icons, _wallpaper;
 
-    private static readonly List<nint> FenceWindows = [];
+    private static readonly List<nint> DesktopWindows = [];
 
-    internal static void AttachFenceWindow(nint window)
+    public static void AttachDesktopWindow(nint window)
     {
-        FenceWindows.Add(window);
-        if (!UpdateFenceParent(window))
-            throw new InvalidOperationException("无法把格子附着到桌面图标层下方。");
+        if (!UpdateDesktopWindowParent(window))
+            throw new InvalidOperationException("无法把窗口附着到桌面图标层下方。");
+        DesktopWindows.Add(window);
     }
 
-    internal static void DetachFenceWindow(nint window) => FenceWindows.Remove(window);
+    public static void DetachDesktopWindow(nint window) => DesktopWindows.Remove(window);
 
-    private static bool UpdateFenceParent(nint window)
+    private static bool UpdateDesktopWindowParent(nint window)
     {
         nint layer = GetParent(mountedWindow);
         if (layer == 0)
@@ -195,11 +195,11 @@ public static unsafe partial class DesktopManager
             SetWindowPos(window, _icons, 0, 0, 0, 0, 0x13); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
     }
 
-    private static void RefreshFences(bool themeChanged)
+    private static void RefreshDesktopWindows(bool themeChanged)
     {
-        foreach (nint window in FenceWindows)
+        foreach (nint window in DesktopWindows)
         {
-            if (!UpdateFenceParent(window))
+            if (!UpdateDesktopWindowParent(window))
                 PostQuitMessage(3);
             if (themeChanged)
                 PostMessageW(window, 0x001A, 0, 0); // WM_SETTINGCHANGE
@@ -283,7 +283,7 @@ public static unsafe partial class DesktopManager
         nint parent = GetParent(mountedWindow);
         if (parent != 0 && GetClientRect(parent, out Rect rect) && rect.Right > 0 && rect.Bottom > 0)
             SetWindowPos(mountedWindow, _below, 0, 0, rect.Right, rect.Bottom, 0x10);
-        RefreshFences(false);
+        RefreshDesktopWindows(false);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -302,7 +302,7 @@ public static unsafe partial class DesktopManager
         {
             ResizeToParent();
             if (hwnd == _observer && message == 0x001A)
-                RefreshFences(true);
+                RefreshDesktopWindows(true);
         }
         if (hwnd != _observer && message == 0x10)
         {

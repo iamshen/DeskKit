@@ -29,7 +29,7 @@ def measure(target, restore):
         tray_ms = (time.perf_counter_ns() - started) / 1e6
         note_ms = None
         if restore:
-            note = owned(proc, "DeskKit.Note", "启动验证")
+            note = owned(proc, "DeskKit.Note", "启动验证", descendants=True)
             assert respond(note, 0, 0, 0, 2, 5000, c.byref(result)), "Restored note did not respond"
             note_ms = (time.perf_counter_ns() - started) / 1e6
         reply = json.loads(subprocess.check_output([cli, "--ping-host"], encoding="utf-8", timeout=5))

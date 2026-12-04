@@ -80,7 +80,7 @@ def notes(process):
     while window := find(None, window, "DeskKit.Note", None):
         pid = w.DWORD()
         owner(window, c.byref(pid))
-        if pid.value == process.pid:
+        if pid.value == process.pid and visible(window):
             result.append(window)
     return result
 

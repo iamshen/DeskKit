@@ -26,9 +26,36 @@ def text(hwnd):
     get_text(hwnd, buffer, len(buffer))
     return buffer.value
 
-def owned(process, kind, title=None):
+window_callback = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+enum_child_windows = api("EnumChildWindows", w.BOOL, w.HWND, window_callback, w.LPARAM)
+get_class_name = api("GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
+
+def process_windows(pid, kind, title=None, parent=None):
+    matches = []
+    class_name = c.create_unicode_buffer(256)
+
+    @window_callback
+    def visit(hwnd, _):
+        actual = w.DWORD()
+        owner(hwnd, c.byref(actual))
+        if actual.value == pid and get_class_name(hwnd, class_name, len(class_name)):
+            if class_name.value == kind and (title is None or text(hwnd) == title):
+                matches.append(hwnd)
+        elif parent is None:
+            # EnumChildWindows(NULL) enumerates top-level windows only.
+            enum_child_windows(hwnd, visit, 0)
+        return True
+
+    enum_child_windows(parent, visit, 0)
+    return matches
+
+def owned(process, kind, title=None, descendants=False):
     until = time.monotonic() + 5
     while time.monotonic() < until:
+        if descendants:
+            matches = process_windows(process.pid, kind, title)
+            if matches:
+                return matches[0]
         hwnd = None
         while hwnd := find(None, hwnd, kind, title):
             pid = w.DWORD()

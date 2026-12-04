@@ -210,7 +210,7 @@ internal sealed class MountedDesktop : IDisposable
         fences = new FenceSession(hwnd, dataDirectory);
         todos = new TodoPanelSession(dataDirectory);
         calendar = new CalendarPanel(dataDirectory);
-        notes = new NoteSession(dataDirectory);
+        notes = new NoteSession(dataDirectory, desktopHosted: true);
         widgetMonitor = new WidgetSyncMonitor(dataDirectory);
         search = new QuickSearchSession(dataDirectory, cacheDirectory, todos, notes);
         try

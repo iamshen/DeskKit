@@ -15,6 +15,8 @@ from threading import Event, Thread
 import time
 import uuid
 
+from calendar_window import process_windows
+
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--desktop-input", action="store_true", help="Send the real system-wide Alt+X chord")
@@ -534,7 +536,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         wait_for(selected_todo, "Opening a result did not focus its todo")
 
         if args.mounted:
-            restored = wait_for(lambda: owned(process.pid, "DeskKit.Note", "出发记录"), "Host did not restore the fixture note")
+            restored = wait_for(lambda: next(iter(process_windows(process.pid, "DeskKit.Note", "出发记录")), None), "Host did not restore the fixture note")
             assert post(restored, 0x10, 0, 0)
             wait_for(lambda: not alive(restored), "The restored fixture note did not close")
         assert post(tray, 0x111, 11, 0)
@@ -543,7 +545,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         set_text(edit, '"yes"')
         wait_for(lambda: rows(listing) == ["便签 · 出发记录"], "The fixture note was not found")
         key(edit, 13)
-        note_window = wait_for(lambda: owned(process.pid, "DeskKit.Note", "出发记录"), "Enter did not open the selected note")
+        note_window = wait_for(lambda: next(iter(process_windows(process.pid, "DeskKit.Note", "出发记录")), None), "Enter did not open the selected note")
         assert '"yes"' in text(get_item(note_window, 302), 0x0D)
         assert not alive(panel)
         assert post(note_window, 0x10, 0, 0)

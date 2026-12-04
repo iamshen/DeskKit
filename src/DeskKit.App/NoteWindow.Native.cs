@@ -49,13 +49,13 @@ internal sealed unsafe partial class NoteWindow
         nint parent, nint id, nint module, nint param);
     [DllImport("user32", ExactSpelling = true)] private static extern nint DefWindowProcW(nint window, uint message, nuint wp, nint lp);
     [DllImport("user32", ExactSpelling = true)] private static extern nint GetWindowLongPtrW(nint window, int index);
-    [DllImport("user32", ExactSpelling = true)] private static extern nint SetWindowLongPtrW(nint window, int index, nint value);
+    [DllImport("user32", ExactSpelling = true, SetLastError = true)] private static extern nint SetWindowLongPtrW(nint window, int index, nint value);
     [DllImport("user32")] private static extern bool ShowWindow(nint window, int command);
     [DllImport("user32")] private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32")] private static extern nint SetFocus(nint window);
     [DllImport("user32")] private static extern bool DestroyWindow(nint window);
     [DllImport("user32")] private static extern bool MoveWindow(nint window, int x, int y, int width, int height, bool repaint);
-    [DllImport("user32")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32", SetLastError = true)] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
     [DllImport("user32")] private static extern uint GetDpiForWindow(nint window);
     [DllImport("user32")] private static extern bool GetClientRect(nint window, out Rect bounds);
     [DllImport("user32")] private static extern bool GetWindowRect(nint window, out Rect bounds);

@@ -37,10 +37,11 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private NotePicture? picture;
     private ShellFileDrop? fileDrop;
 
-    public NoteWindow(nint owner, DesktopNote note, Rectangle bounds, string directory, NoteStore store,
-        Func<NoteImage?>? previewImage, Action closed)
+    public NoteWindow(DesktopNote note, Rectangle bounds, string directory, NoteStore store,
+        Func<NoteImage?>? previewImage, bool desktopHosted, Action closed)
     {
         this.directory = directory;
+        this.desktopHosted = desktopHosted;
         this.note = note;
         this.store = store;
         this.previewImage = previewImage;
@@ -63,7 +64,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             hasClass = true;
             self = GCHandle.Alloc(this);
             window = CreateWindowExW(0x00080080, WindowClass, string.IsNullOrWhiteSpace(note.Title) ? "便签" : note.Title,
-                0x80CC0000, bounds.X, bounds.Y, bounds.Width, bounds.Height, owner, 0, module, GCHandle.ToIntPtr(self));
+                0x80CC0000, bounds.X, bounds.Y, bounds.Width, bounds.Height, 0, 0, module, GCHandle.ToIntPtr(self));
             if (window == 0)
                 throw new Win32Exception();
 
@@ -77,6 +78,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             AddFontSizeMenu();
 
             AddRollupMenu();
+            AddLayerMenu();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
             editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
             // The accessibility proxy labels standard controls from the preceding static sibling.
@@ -92,8 +94,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                     throw new Win32Exception();
             }
             ApplyOpacity(note.Opacity);
-            if (note.Topmost)
-                SetWindowPos(window, (nint)(-1), 0, 0, 0, 0, 0x13);
+            if (desktopHosted && !note.Topmost)
+                ApplyLayer(false);
             fileDrop = ShellFileDrop.TryRegister(window, path => NoteStore.IsImageExtension(Path.GetExtension(path)), ImportImages);
             ApplyPalette();
             Layout();
@@ -115,6 +117,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         if (activate)
             rollup.Reset(window);
         ShowWindow(window, activate ? 5 : 8);
+        if (note.Topmost && !SetWindowPos(window, -1, 0, 0, 0, 0, 0x13))
+            throw new Win32Exception();
         ResumeEdgeHide(activate);
         if (activate)
         {
@@ -377,6 +381,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         fileDrop?.Dispose();
         if (window != 0)
         {
+            if (embedded)
+                DeskKit.Host.Desktop.DesktopManager.DetachDesktopWindow(window);
             rollup.Reset(window);
             Try(window, Flush);
             DestroyWindow(window);
@@ -408,6 +414,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 return 0;
             case 0x112 when (wp & 0xfff0) is CollapseCommand or EdgeAutoHideCommand:
                 Try(hwnd, () => note.ChangeRollup((uint)wp & 0xfff0));
+                return 0;
+            case 0x112 when (wp & 0xfff0) == LayerCommand:
+                Try(hwnd, note.ChangeLayer);
                 return 0;
             case 0x112 when (wp & 0xfff0) == OpacityCommand:
                 note.ChangeOpacity();
@@ -455,6 +464,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x02A2: // WM_NCMOUSELEAVE
                 note.TrackEdgePointer(hwnd, message);
                 break;
+            case 0x00A5 when note.embedded && wp == 2: // WM_NCRBUTTONUP, HTCAPTION
+                note.ShowEmbeddedSystemMenu(lp);
+                return 0;
             case 0x0084 when note.rollup.IsClipped: // WM_NCHITTEST
                 return 1; // Let the strip receive hover without becoming a resize handle.
             case 0x232: // WM_EXITSIZEMOVE
@@ -508,6 +520,12 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private static nint ControlProc(nint hwnd, uint message, nuint wp, nint lp, nuint id, nuint reference)
     {
         var note = (NoteWindow)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (note.embedded && ((message == 0x104 && wp == 32) ||
+            (message == 0x7B && (lp == -1 || hwnd == note.colorPreset))))
+        {
+            note.ShowEmbeddedSystemMenu(lp == -1 || message == 0x104 ? -1 : lp);
+            return 0;
+        }
         if (message is 0x0200 or 0x02A3)
             note.TrackEdgePointer(hwnd, message);
         if (message == 0x100 && wp == 9 && note.note.Collapsed)

@@ -119,7 +119,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             Windows.Add(Hwnd, this);
             Render(waitForIcons: true);
             if (!standalone)
-                DesktopManager.AttachFenceWindow(Hwnd);
+                DesktopManager.AttachDesktopWindow(Hwnd);
             if (initiallyVisible)
                 ShowWindow(Hwnd, 4); // SW_SHOWNOACTIVATE
             if (initiallyVisible && appearance.Opacity == 0)
@@ -380,7 +380,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (window != 0)
         {
             rollup.Reset(window);
-            DesktopManager.DetachFenceWindow(window);
+            DesktopManager.DetachDesktopWindow(window);
             DestroyWindow(window);
             Windows.Remove(window);
             Hwnd = 0;

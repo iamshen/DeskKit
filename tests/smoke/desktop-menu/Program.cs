@@ -239,22 +239,34 @@ internal static unsafe partial class Native
     internal static int CountNotes(uint owner)
     {
         var windows = new Notes { Owner = owner };
-        EnumWindows(&CountNoteWindow, (nint)(&windows));
+        EnumWindows(&CountRoot, (nint)(&windows));
         return windows.Count;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static int CountRoot(nint window, nint context)
+    {
+        CountNote(window, (Notes*)context);
+        EnumChildWindows(window, &CountNoteWindow, context);
+        return 1;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int CountNoteWindow(nint window, nint context)
     {
-        var notes = (Notes*)context;
+        CountNote(window, (Notes*)context);
+        return 1;
+    }
+
+    private static void CountNote(nint window, Notes* notes)
+    {
         GetWindowThreadProcessId(window, out uint owner);
         if (owner != notes->Owner || !IsWindowVisible(window))
-            return 1;
+            return;
         char* name = stackalloc char[64];
         int length = GetClassNameW(window, name, 64);
         if (new ReadOnlySpan<char>(name, length).SequenceEqual("DeskKit.Note"))
             notes->Count++;
-        return 1;
     }
 
     private struct Notes
@@ -265,6 +277,8 @@ internal static unsafe partial class Native
 
     [DllImport("user32.dll")]
     private static extern bool EnumWindows(delegate* unmanaged[Stdcall]<nint, nint, int> callback, nint context);
+    [DllImport("user32.dll")]
+    private static extern bool EnumChildWindows(nint parent, delegate* unmanaged[Stdcall]<nint, nint, int> callback, nint context);
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(nint window, out uint owner);
     [DllImport("user32.dll")]
