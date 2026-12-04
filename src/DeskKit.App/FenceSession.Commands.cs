@@ -16,14 +16,18 @@ internal sealed partial class FenceSession
     public void MapFolder(nint owner) => RunCommand(owner, () =>
     {
         string? initial = preview ? Path.GetDirectoryName(dataDirectory) : null;
-        if (FolderPicker.Pick(owner, initial) is not { } selected)
-            return;
-
-        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(selected));
-        var source = new DirectorySource(DirectorySourceKind.Mapped, path);
-        ReadItems([source], tolerateUnavailable: false);
-        CreateFence(DirectoryLabel(path), path);
+        if (PickMappedDirectory(owner, initial, "映射文件夹") is { } path)
+            CreateFence(DirectoryLabel(path), path);
     });
+
+    private string? PickMappedDirectory(nint owner, string? initial, string title)
+    {
+        if (FolderPicker.Pick(owner, initial, title) is not { } selected)
+            return null;
+        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(selected));
+        ReadItems([new DirectorySource(DirectorySourceKind.Mapped, path)], tolerateUnavailable: false);
+        return path;
+    }
 
     private void CreateFence(string title, string? mappedDirectory)
     {
@@ -135,14 +139,14 @@ internal sealed partial class FenceSession
                 if (!Directory.Exists(root)) throw new DirectoryNotFoundException("原映射文件夹不存在或无法访问。");
                 SearchPathActions.Open(root);
             });
+        else if ((FenceMenuCommand)command == FenceMenuCommand.NewTab)
+            RunCommand(view.Window.Hwnd, () => AddMappedTab(view));
         else if ((FenceMenuCommand)command == FenceMenuCommand.Retarget && view.Placement.ActiveTab is { IsMappedFolder: true } mapped)
             RunCommand(view.Window.Hwnd, () =>
             {
                 string? current = view.Sources.FirstOrDefault()?.Path;
-                if (FolderPicker.Pick(view.Window.Hwnd, Directory.Exists(current) ? current : null, "更改映射路径") is not { } selected) return;
-                string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(selected));
-                ReadItems([new DirectorySource(DirectorySourceKind.Mapped, path)], tolerateUnavailable: false);
-                EditLayout(next => next.RetargetMappedTab(view.Placement.Id, mapped.Id, path), view);
+                if (PickMappedDirectory(view.Window.Hwnd, Directory.Exists(current) ? current : null, "更改映射路径") is { } path)
+                    EditLayout(next => next.RetargetMappedTab(view.Placement.Id, mapped.Id, path), view);
             });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Unmap && view.MappedRoot is not null)
             RunCommand(view.Window.Hwnd, () =>

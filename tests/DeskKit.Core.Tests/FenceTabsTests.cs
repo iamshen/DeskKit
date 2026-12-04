@@ -101,6 +101,55 @@ public sealed class FenceTabsTests : IDisposable
     }
 
     [Fact]
+    public void AppendsAndActivatesMappedTabWithoutDroppingLegacyOrExistingLayout()
+    {
+        var store = Load();
+        string path = Path.Combine(directory.FullName, "incoming");
+        Assert.False(store.AddMappedTab(Display, "missing", "Incoming", path));
+        Assert.Equal(1, store.SnapshotCount);
+        Assert.True(store.AddMappedTab(Display, "first", "Incoming", path));
+        Assert.True(store.AddMappedTab(Display, "legacy", "Incoming", path));
+        store.Save();
+
+        store = LayoutStore.Load(directory.FullName);
+        FencePlacement target = Fence(store, "first");
+        Assert.Equal(4, store.Resolve([Display]).Count);
+        Assert.Equal(new LayoutRect(80, 60, 320, 250), target.Bounds);
+        Assert.Collection(target.Tabs,
+            first => Assert.Equal("D:/docs", first.TargetPath),
+            second => Assert.Equal(path, second.TargetPath));
+        Assert.True(target.ActiveTab!.IsMappedFolder);
+        Assert.Equal(target.Tabs[1].Id, target.ActiveTab.Id);
+        Assert.Equal("desktop://legacy", Fence(store, "legacy").Tabs[0].TargetPath);
+        Assert.Equal(path, Fence(store, "legacy").ActiveTab!.TargetPath);
+
+        JsonNode raw = JsonNode.Parse(File.ReadAllText(FilePath))!["displays"]![0]!["fences"]![0]!;
+        Assert.Equal("retain", raw["appearance_extension"]!.GetValue<string>());
+        Assert.Equal(7, raw["tabs"]![0]!["tab_extension"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void AppendsAndSelectsTabsInTheOriginalSnapshotOfAnOfflineFence()
+    {
+        var store = Load();
+        var connected = new LayoutDisplay("Connected", 1920, 1080, 1, new(0, 0, 1920, 1000), true);
+        var fallback = store.Resolve([connected]).Single(item => item.Fence.Id == "first");
+        Assert.Equal(connected, fallback.Display);
+        Assert.Equal(Display.DeviceId, fallback.StoredDisplay.DeviceId);
+        Assert.Equal(Display.Width, fallback.StoredDisplay.Width);
+
+        string path = Path.Combine(directory.FullName, "fallback");
+        Assert.True(store.AddMappedTab(fallback.StoredDisplay, fallback.Fence.Id, "Incoming", path));
+        Assert.True(store.SetActiveTab(fallback.StoredDisplay, fallback.Fence.Id, "main"));
+        store.Save();
+
+        store = LayoutStore.Load(directory.FullName);
+        Assert.Equal(1, store.SnapshotCount);
+        Assert.Equal("main", Fence(store, "first").ActiveTab!.Id);
+        Assert.Equal(path, Fence(store, "first").Tabs[1].TargetPath);
+    }
+
+    [Fact]
     public void ManualOrderFollowsTheTabAcrossDirectoriesAndClearsWhenRetargeting()
     {
         var store = Load();

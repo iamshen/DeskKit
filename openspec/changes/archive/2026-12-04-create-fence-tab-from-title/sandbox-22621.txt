@@ -1,0 +1,5 @@
+PASS on Windows build 22621
+Physical title right-click opened the native menu and picker
+Cancelling the real chooser preserved layout bytes/mtime
+Confirmed new directory tab in the original display snapshot
+PASS physical right click; real menu and picker; cancel preserves bytes/mtime; tab switch and restart; original files and Explorer recovered

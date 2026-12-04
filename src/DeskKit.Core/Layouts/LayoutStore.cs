@@ -181,11 +181,13 @@ public sealed partial class LayoutStore
                 continue;
 
             Snapshot snapshot = FindNearest(device, primary.Width, primary.Height)!;
+            LayoutDisplay storedDisplay = primary with { DeviceId = device, Width = snapshot.Width, Height = snapshot.Height };
             foreach (JsonNode? node in snapshot.Fences)
             {
                 FencePlacement fence = ReadFence((JsonObject)node!);
                 if (visibleIds.Add(fence.Id))
-                    results.Add(new(primary, fence with { Bounds = fence.Bounds.ClampTo(primary.WorkArea) }));
+                    results.Add(new(primary, fence with { Bounds = fence.Bounds.ClampTo(primary.WorkArea) })
+                        { StoredDisplay = storedDisplay });
             }
         }
 

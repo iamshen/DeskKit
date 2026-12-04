@@ -10,12 +10,13 @@ internal sealed partial class FenceSession : IDisposable
 {
     private const string InitialDesktopId = "desktop";
 
-    private sealed class View(DesktopFenceWindow window, LayoutDisplay display, FencePlacement placement,
+    private sealed class View(DesktopFenceWindow window, ResolvedFence resolved,
         DirectorySource[] sources, string? mappedRoot) : IDisposable
     {
         public DesktopFenceWindow Window { get; } = window;
-        public LayoutDisplay Display { get; } = display;
-        public FencePlacement Placement { get; set; } = placement;
+        public LayoutDisplay Display { get; } = resolved.Display;
+        public LayoutDisplay StoredDisplay { get; } = resolved.StoredDisplay;
+        public FencePlacement Placement { get; set; } = resolved.Fence;
         public DirectorySource[] Sources { get; set; } = sources;
         public string? MappedRoot { get; } = mappedRoot;
         public bool CanGoBack => MappedRoot is not null && Sources.Length != 0 &&
@@ -99,7 +100,7 @@ internal sealed partial class FenceSession : IDisposable
         }
     }
 
-    private void BuildViews(Dictionary<(string Display, string Fence), DirectorySource>? previous = null)
+    private void BuildViews(Dictionary<(string Display, string Fence, string Tab), DirectorySource>? previous = null)
     {
         FenceMonitor[] monitors = FenceMonitors.Read();
         if (monitors.Length == 0)
@@ -129,10 +130,10 @@ internal sealed partial class FenceSession : IDisposable
                 ? [new(DirectorySourceKind.Mapped, mappedRoot)]
                 : tab is { IsMappedFolder: true } ? [] : desktop;
             string? currentDirectory = null;
-            if (mappedRoot is not null && previous is not null)
+            if (mappedRoot is not null && tab is not null && previous is not null)
             {
-                var current = previous.GetValueOrDefault((fence.Display.DeviceId, placement.Id)) ??
-                    previous.FirstOrDefault(item => item.Key.Fence == placement.Id).Value;
+                var current = previous.GetValueOrDefault((fence.Display.DeviceId, placement.Id, tab.Id)) ??
+                    previous.FirstOrDefault(item => item.Key.Fence == placement.Id && item.Key.Tab == tab.Id).Value;
                 if (current is not null && IsBelow(mappedRoot, current.Path) && Directory.Exists(current.Path))
                 {
                     roots = [current];
@@ -146,14 +147,14 @@ internal sealed partial class FenceSession : IDisposable
                 ReadViewItems(roots, placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
                 placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible, previewWallpaper: previewWallpaper,
                 framePresented: traceFrames ? TraceFrame : null, headerActions: true);
-            var view = new View(window, fence.Display, placement, roots, mappedRoot);
+            var view = new View(window, fence, roots, mappedRoot);
             views.Add(view);
             window.IsLocked = placement.IsLocked;
             window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, CollapseDelay(placement), layout.EdgeDistance);
             window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse,
                 restoreCollapseFocus: window.CollapseActionFocused);
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
-            WireTabs(window, fence.Display, placement);
+            WireTabs(view);
             window.FileDragRequested += path => RunCommand(window.Hwnd, () =>
             {
                 if (preview && traceFrames) Console.WriteLine("ole file drag started");
@@ -207,11 +208,11 @@ internal sealed partial class FenceSession : IDisposable
     private void ReloadViews(LayoutStore next, View? resetDirectory = null)
     {
         StopWatching();
-        var previous = new Dictionary<(string Display, string Fence), DirectorySource>();
+        var previous = new Dictionary<(string Display, string Fence, string Tab), DirectorySource>();
         foreach (View view in views)
         {
-            if (view != resetDirectory && view.CanGoBack)
-                previous[(view.Display.DeviceId, view.Placement.Id)] = view.Sources[0];
+            if (view != resetDirectory && view.CanGoBack && view.Placement.ActiveTab is { } tab)
+                previous[(view.Display.DeviceId, view.Placement.Id, tab.Id)] = view.Sources[0];
             view.Dispose();
         }
 

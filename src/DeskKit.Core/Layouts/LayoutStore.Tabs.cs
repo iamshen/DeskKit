@@ -7,6 +7,28 @@ public sealed partial class LayoutStore
     private const string ActiveTabProperty = "active_tab_id";
     private const string DetachOriginProperty = "detach_origin";
 
+    public bool AddMappedTab(LayoutDisplay display, string fenceId, string name, string path)
+    {
+        ValidateDisplay(display);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!Path.IsPathFullyQualified(path))
+            throw new ArgumentException("映射文件夹需要绝对路径。", nameof(path));
+        if (FindAtResolution(display, fenceId) is null)
+            return false;
+
+        JsonObject fence = FindFence(GetWritableSnapshotForTabs(display), fenceId)!;
+        string id = Guid.NewGuid().ToString("N");
+        EnsureTabs(fence).Add((JsonNode)new JsonObject
+        {
+            ["tab_id"] = id,
+            ["name"] = name,
+            ["target_path"] = path,
+            ["is_mapped_folder"] = true
+        });
+        fence[ActiveTabProperty] = id;
+        return true;
+    }
+
     public bool SetActiveTab(LayoutDisplay display, string fenceId, string tabId)
     {
         ValidateDisplay(display);

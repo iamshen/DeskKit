@@ -44,4 +44,7 @@ public sealed record FencePlacement(string Id, string Title, LayoutRect Bounds, 
     public FenceTab? ActiveTab => Tabs.FirstOrDefault(tab => tab.Id == ActiveTabId) ?? Tabs.FirstOrDefault();
 }
 
-public sealed record ResolvedFence(LayoutDisplay Display, FencePlacement Fence);
+public sealed record ResolvedFence(LayoutDisplay Display, FencePlacement Fence)
+{
+    public LayoutDisplay StoredDisplay { get; init; } = Display;
+}

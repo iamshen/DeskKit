@@ -6,19 +6,39 @@ namespace DeskKit.App;
 
 internal sealed partial class FenceSession
 {
-    private void WireTabs(DesktopFenceWindow window, LayoutDisplay display, FencePlacement placement)
+    private void WireTabs(View view)
     {
+        DesktopFenceWindow window = view.Window;
+        LayoutDisplay display = view.Display;
+        FencePlacement placement = view.Placement;
         window.ConfigureTabs(placement,
-            tabId => RunCommand(window.Hwnd, () => SelectTab(display, placement.Id, tabId)),
+            tabId => RunCommand(window.Hwnd, () => SelectTab(view, tabId)),
             (tabId, point) => RunCommand(window.Hwnd, () => DetachTab(display, placement, tabId, point)));
         window.TryDropTitle = point => TryMergeTitle(window, display, placement.Id, point);
     }
 
-    private void SelectTab(LayoutDisplay display, string fenceId, string tabId)
+    private void SelectTab(View view, string tabId)
     {
-        if (EditLayout(next => next.SetActiveTab(display, fenceId, tabId)))
-            views.FirstOrDefault(view => view.Display.DeviceId == display.DeviceId && view.Placement.Id == fenceId)?.Window.FocusTabs();
+        if (EditLayout(next => next.SetActiveTab(view.StoredDisplay, view.Placement.Id, tabId)))
+            FocusFenceTabs(view.Display, view.Placement.Id);
     }
+
+    private void AddMappedTab(View view)
+    {
+        string? initial = Directory.Exists(view.MappedRoot) ? view.MappedRoot : null;
+        if (PickMappedDirectory(view.Window.Hwnd, initial, "选择标签页文件夹") is not { } path)
+            return;
+        string id = view.Placement.Id;
+        if (EditLayout(next =>
+        {
+            id = EnsureStoredFence(next, view);
+            return next.AddMappedTab(view.StoredDisplay, id, DirectoryLabel(path), path);
+        }))
+            FocusFenceTabs(view.Display, id);
+    }
+
+    private void FocusFenceTabs(LayoutDisplay display, string fenceId) =>
+        views.FirstOrDefault(view => view.Display.DeviceId == display.DeviceId && view.Placement.Id == fenceId)?.Window.FocusTabs();
 
     private bool TryMergeTitle(DesktopFenceWindow source, LayoutDisplay display, string fenceId, Point drop)
     {
