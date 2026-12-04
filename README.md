@@ -17,3 +17,5 @@ dotnet publish src/DeskKit.App -c Release -r win-x64
 发布目录为 src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/。便携标记放在 DeskKit.exe 旁，约定见 portable.flag.example。规格原稿存档见 docs/specs/DeskKit-PRD-v1.md，M1 实测结果见[桌面宿主基座验收记录](openspec/changes/archive/2026-12-04-m1-desktop-host-foundation/tasks.md)。
 
 开发机在仓库根目录运行 `python scripts/package-portable.py` 可生成 `publish/DeskKit-win-x64-portable.zip`。将 ZIP 解压到可写目录后启动 DeskKit.exe，同目录的 portable.flag 会让程序使用旁边的 data 和 cache 文件夹。解压包包含命令行、恢复守护和 SQLite 原生库。
+
+当前用户安装包使用 WiX 4 构建。运行 `python scripts/package-installer.py --version 1.0.0` 可生成 `publish/DeskKit-win-x64.msi`，其中版本号应取实际发布版本。安装目录为 `%LOCALAPPDATA%\Programs\DeskKit`，开始菜单提供「桌匣」入口。可用 `--wix` 指定 WiX 可执行文件路径。

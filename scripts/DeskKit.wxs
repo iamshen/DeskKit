@@ -1,0 +1,25 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="DeskKit 桌匣" Manufacturer="DeskKit" Language="2052" Codepage="936"
+           Version="$(var.ProductVersion)" Scope="perUser" InstallerVersion="500"
+           UpgradeCode="6D326D1A-302E-4B65-8365-67082DF71C05">
+    <MajorUpgrade DowngradeErrorMessage="已安装较新版本的桌匣。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="InstallDir" Name="DeskKit">
+          <Component Id="NativePrograms" Guid="B7EC7E38-2B81-45F3-B170-D2F789445BF0">
+            <RegistryValue Root="HKCU" Key="Software\DeskKit\Installer" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+            <File Id="App" Source="$(var.Payload)\DeskKit.exe" />
+            <File Source="$(var.Payload)\DeskKit.Guard.exe" />
+            <File Source="$(var.Payload)\deskkit-cli.exe" />
+            <File Source="$(var.Payload)\e_sqlite3.dll" />
+            <Shortcut Id="StartDeskKit" Directory="ProgramMenuFolder" Name="桌匣" Target="[#App]" WorkingDirectory="InstallDir" />
+            <RemoveFolder Id="RemoveInstallDir" Directory="InstallDir" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="DeskKit" Title="桌匣"><ComponentRef Id="NativePrograms" /></Feature>
+  </Package>
+</Wix>

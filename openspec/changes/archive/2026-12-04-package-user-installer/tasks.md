@@ -1,0 +1,1 @@
+- [x] WiX 4.0.6、SDK 11.0.100 从实际 win-x64 Native AOT App/CLI 构建嵌入 CAB 的单个 MSI。user-installer.ps1 实测 msiexec /a 临时管理解包，核对用户级范围、升级表、开始菜单目标与全部四个运行文件，原生 CLI 写入并读回 SQLite 成功。未在真实用户账号注册安装产品。
