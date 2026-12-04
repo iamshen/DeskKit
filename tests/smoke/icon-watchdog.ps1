@@ -6,7 +6,7 @@ $options = [Threading.NamedWaitHandleOptions]::new()
 $options.CurrentUserOnly = $true
 $options.CurrentSessionOnly = $true
 foreach ($mode in 'release','crash','corrupt','wrong-owner') {
-    $root = [IO.Directory]::CreateTempSubdirectory('DeskKit-guard-test-')
+    $root = [IO.Directory]::CreateTempSubdirectory('DeskKit 守护测试-')
     $token = [guid]::NewGuid().ToString('N')
     $ready = [Threading.EventWaitHandle]::new($false,'ManualReset',"DeskKit_IconRecoveryReady_$token",$options)
     $release = [Threading.EventWaitHandle]::new($false,'ManualReset',"DeskKit_IconRecoveryReleased_$token",$options)
@@ -46,6 +46,6 @@ foreach ($mode in 'release','crash','corrupt','wrong-owner') {
         }
         $release.Dispose()
         $ready.Dispose()
-        if ($root.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\') -and $root.Name.StartsWith('DeskKit-guard-test-')) { $root.Delete($true) }
+        if ($root.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\') -and $root.Name.StartsWith('DeskKit 守护测试-')) { $root.Delete($true) }
     }
 }

@@ -74,19 +74,16 @@ internal static class FenceIconCommand
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         try
         {
-            using (var request = new MemoryStream())
+            return await Task.Run(() =>
             {
-                using (var writer = new BinaryWriter(request, System.Text.Encoding.UTF8, leaveOpen: true))
-                {
-                    writer.Write(paths.Length);
-                    foreach (string path in paths)
-                        writer.Write(path);
-                }
-                request.Position = 0;
-                await request.CopyToAsync(child.StandardInput.BaseStream, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
-            }
-            return await Task.Run(() => ReadResponse(child.StandardOutput.BaseStream, paths))
-                .WaitAsync(timeout.Token).ConfigureAwait(false);
+                using var writer = new BinaryWriter(child.StandardInput.BaseStream, System.Text.Encoding.UTF8, leaveOpen: true);
+                writer.Write(paths.Length);
+                foreach (string path in paths)
+                    writer.Write(path);
+                writer.Flush();
+                // The worker reads the full request before replying, so both pipes can be used in order.
+                return ReadResponse(child.StandardOutput.BaseStream, paths);
+            }).WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {

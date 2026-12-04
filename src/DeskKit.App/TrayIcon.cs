@@ -57,7 +57,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             icon.Icon = LoadIconW(0, 32512);
             fixed (char* tip = icon.Tip)
                 "DeskKit 桌匣".AsSpan().CopyTo(new Span<char>(tip, 128));
-            if (icon.Icon == 0 || !Shell_NotifyIconW(0, ref icon))
+            if (icon.Icon == 0 || !NotifyShell(0, ref icon))
                 throw new InvalidOperationException("无法注册桌匣托盘图标。");
         }
         catch
@@ -75,7 +75,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         desktopClicks = null;
         if (window != 0)
         {
-            Shell_NotifyIconW(2, ref icon);
+            NotifyShell(2, ref icon);
             DestroyWindow(window);
             window = 0;
         }
@@ -97,7 +97,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             if (message == 0x00FF) // WM_INPUT; DefWindowProc releases the input packet.
                 self.desktopClicks?.Input(lParam);
             if (message == self.taskbarCreated)
-                Shell_NotifyIconW(0, ref self.icon);
+                NotifyShell(0, ref self.icon);
             if (message == Callback && (uint)lParam is 0x205 or 0x7B or 0x203)
                 self.ShowMenu();
             if (message == 0x111)
@@ -205,7 +205,29 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         public nint BalloonIcon;
     }
 
-    [DllImport("shell32", ExactSpelling = true)] private static extern bool Shell_NotifyIconW(uint op, ref IconData data);
+    private static bool NotifyShell(uint operation, ref IconData data)
+    {
+        nint shell = LoadLibraryExW("shell32.dll", 0, 0x00000800); // LOAD_LIBRARY_SEARCH_SYSTEM32
+        if (shell == 0)
+            return false;
+
+        try
+        {
+            nint export = GetProcAddress(shell, "Shell_NotifyIconW");
+            if (export == 0)
+                return false;
+            var notify = (delegate* unmanaged[Stdcall]<uint, IconData*, int>)export;
+            fixed (IconData* payload = &data)
+                return notify(operation, payload) != 0;
+        }
+        finally { FreeLibrary(shell); }
+    }
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint LoadLibraryExW(string name, nint file, uint flags);
+    [DllImport("kernel32", CharSet = CharSet.Ansi, ExactSpelling = true)]
+    private static extern nint GetProcAddress(nint module, string name);
+    [DllImport("kernel32", ExactSpelling = true)] private static extern bool FreeLibrary(nint module);
     [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint GetModuleHandleW(string? name);
     [DllImport("user32", ExactSpelling = true, SetLastError = true)] private static extern ushort RegisterClassExW(ref WindowClass wc);
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool UnregisterClassW(string name, nint module);

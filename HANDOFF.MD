@@ -34,3 +34,5 @@
 - 目录格子的 100 ms 合并窗口可用于提前恢复冷 Direct2D 资源。窗口线程先提交文件名和删除，异步 Shell 结果只补当前可见项。fence-refresh.py 以 QPC 标记实际层窗口提交，并以 PrintWindow 验证名称、图标和删除像素；采样上界与帧提交分开记录。
 
 - 待办自绘原生列表需保留 `LBS_HASSTRINGS`，用 `LB_ADDSTRING` 提供辅助技术读取的完成状态和正文。`LB_GETITEMRECT` 以 `LB_ERR` 代表失败。`tests/smoke/todo-panel.ps1` 使用 MSAA 读名称，并通过 `PrintWindow` 默认标志从普通对话框读取勾选与删除线像素。
+
+- 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。用 M2 驻留减量归档内的 `measure-preview-and-guard.ps1` 对 AOT 预览宿主与原生守护采集 `WorkingSet64`。20 MB 预算仍在 M2 验收。
