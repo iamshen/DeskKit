@@ -9,6 +9,29 @@ public enum FenceViewOption : uint
 
 public sealed partial class LayoutStore
 {
+    public bool SetFenceOpacity(string id, double? value)
+    {
+        if (value.HasValue && (!double.IsFinite(value.Value) || value is < 0 or > 1))
+            throw new ArgumentOutOfRangeException(nameof(value));
+        bool changed = false;
+        foreach (var snapshot in snapshots)
+        {
+            if (FindFence(snapshot, id) is not { } fence) continue;
+            if (value.HasValue) fence["opacity"] = value.Value;
+            else
+            {
+                fence.Remove("opacity");
+                if (fence["theme_override"] is JsonObject theme)
+                {
+                    theme.Remove("global_opacity");
+                    if (theme.Count == 0) fence.Remove("theme_override");
+                }
+            }
+            changed = true;
+        }
+        return changed;
+    }
+
     public bool SetFencePalette(string id, string? preset)
     {
         bool changed = false;

@@ -95,6 +95,13 @@ internal sealed partial class FenceSession
         else if (command >= FenceMenu.FirstPaletteCommand && command - FenceMenu.FirstPaletteCommand < FenceMenu.Palettes.Length)
             RunCommand(view.Window.Hwnd, () => EditLayout(next => next.SetFencePalette(EnsureStoredFence(next, view),
                 FenceMenu.Palettes[command - FenceMenu.FirstPaletteCommand].Key)));
+        else if ((FenceMenuCommand)command == FenceMenuCommand.EditOpacity)
+            RunCommand(view.Window.Hwnd, () =>
+            {
+                double effective = Appearance(layout.Theme, view.Placement).BodyOpacity;
+                if (FenceOpacityDialog.Show(view.Window.Hwnd, effective, out double? value))
+                    EditLayout(next => next.SetFenceOpacity(EnsureStoredFence(next, view), value));
+            });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Back)
             Back(view);
         else if ((FenceMenuCommand)command == FenceMenuCommand.Unmap && view.MappedRoot is not null)

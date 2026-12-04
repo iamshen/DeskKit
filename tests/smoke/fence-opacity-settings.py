@@ -247,6 +247,41 @@ with tempfile.TemporaryDirectory() as tmp:
         current = json.loads(layout.read_text(encoding="utf8"))
         assert "theme_override" not in current["displays"][0]["fences"][1]
     rules.run(profile, desktop, clear_legacy)
+    def local_opacity(proc, tray):
+        global inherited_pixels
+        def colors():
+            return [body(h) for h in handles(proc)]
+        def edit(value, button):
+            target = handles(proc)[1]
+            assert rules.post(target, 0x111, 10, 0)
+            key = ("#32770", "格子不透明度")
+            dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(key))
+            slider = child(dialog, 300)
+            send(slider, 0x405, 1, value)
+            send(dialog, 0x114, 0, slider)
+            assert rules.post(dialog, 0x111, button, 0)
+            rules.wait_for(lambda: key not in rules.windows(proc.pid))
+            if button != 2:
+                rules.wait_for(lambda: handles(proc)[1] != target)
+        base = colors()
+        edit(37, 2)
+        assert base == colors()
+        seen = []
+        for value in (0, 37, 100):
+            edit(value, 1)
+            pair = colors()
+            assert pair[0] == base[0]
+            assert json.loads(layout.read_text(encoding="utf8"))["displays"][0]["fences"][1]["opacity"] == value / 100
+            seen.append(pair[1])
+        assert len(set(seen)) == 3
+        edit(100, 302)
+        assert "opacity" not in json.loads(layout.read_text(encoding="utf8"))["displays"][0]["fences"][1]
+        inherited_pixels = colors()
+    rules.run(profile, desktop, local_opacity)
+    def recovered_opacity(proc, tray):
+        assert [body(h) for h in handles(proc)] == inherited_pixels
+    rules.run(profile, desktop, recovered_opacity)
+    print("Native fence slider: 0/37/100%, neighbor, Cancel, inherit and restart passed")
     print("Fence palette commands changed only the selected fence, inherited reset and restart passed")
     print("Three distinct DirectWrite fonts, override, cancel and restart passed")
     print("Three distinct title renders, local override, cancel and restart passed")

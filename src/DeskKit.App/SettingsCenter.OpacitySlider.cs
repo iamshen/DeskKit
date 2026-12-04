@@ -12,7 +12,7 @@ internal sealed partial class SettingsCenter
     [StructLayout(LayoutKind.Sequential)]
     private struct CommonClasses { public uint Size, Classes; }
 
-    private static unsafe void InitializeSliderClass()
+    internal static unsafe void InitializeSliderClass()
     {
         CommonClasses controls = new() { Size = (uint)sizeof(CommonClasses), Classes = 4 }; // ICC_BAR_CLASSES
         if (!InitCommonControlsEx(ref controls)) throw new Win32Exception();

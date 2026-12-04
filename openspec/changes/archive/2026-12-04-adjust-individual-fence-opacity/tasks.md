@@ -1,0 +1,1 @@
+- [x] dotnet publish src/DeskKit.App -c Release -r win-x64 通过。fence-opacity-settings.py 从真实 HWND 菜单命令打开对话框，操作原生滑块并保存 0%、37%、100%，三组单格像素不同，邻格一致；取消、恢复全局、重启读回通过。

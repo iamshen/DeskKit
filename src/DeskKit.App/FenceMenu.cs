@@ -14,7 +14,8 @@ internal enum FenceMenuCommand : uint
     ToggleEdgeAutoHide,
     RollupDelay250,
     RollupDelay500,
-    RollupDelay1000
+    RollupDelay1000,
+    EditOpacity
 }
 
 internal static partial class FenceMenu
@@ -41,6 +42,7 @@ internal static partial class FenceMenu
             AddOptions(menu, "排序方向", (uint)FenceViewOption.Ascending, ["升序", "降序"], placement.Descending ? 1 : 0);
             int preset = Array.FindIndex(Palettes, item => string.Equals(item.Key, placement.Theme?.Preset, StringComparison.OrdinalIgnoreCase));
             AddOptions(menu, "格子配色", FirstPaletteCommand, Palettes.Select(item => item.Key is null ? "跟随全局" : item.Name).ToArray(), preset);
+            AppendMenu(menu, 0, (nuint)FenceMenuCommand.EditOpacity, "格子不透明度…");
             AddRollupMenu(menu, placement);
             if (canGoBack)
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Back, "返回上一级");
