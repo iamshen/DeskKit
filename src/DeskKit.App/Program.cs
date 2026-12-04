@@ -90,8 +90,13 @@ internal sealed class MountedDesktop : IDisposable
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
             try
             {
+                tray.ToggleFences = fences.ToggleVisibility;
                 if (fences.HasWindows)
+                {
+                    if (fences.DoubleClickEnabled)
+                        tray.SetDesktopDoubleClick(fences.ToggleVisibility);
                     recovery = IconRecovery.TakeOver(cacheDirectory);
+                }
             }
             catch
             {

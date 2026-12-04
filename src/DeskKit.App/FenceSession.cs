@@ -32,6 +32,17 @@ internal sealed partial class FenceSession : IDisposable
     private DirectoryChangeMonitor? monitor;
     private Task? listener;
 
+    private bool visible = true;
+
+    public bool DoubleClickEnabled => layout.DoubleClickHideIcons;
+
+    public void ToggleVisibility()
+    {
+        visible = !visible;
+        foreach (View view in views)
+            view.Window.SetVisible(visible);
+    }
+
     public bool HasWindows => views.Count != 0;
     public DesktopFenceWindow? FirstWindow => views.Count == 0 ? null : views[0].Window;
 
@@ -94,7 +105,7 @@ internal sealed partial class FenceSession : IDisposable
             string title = GetTitle(placement.Title, mappedRoot, currentDirectory);
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
                 ReadItems(roots, placement: placement), Appearance(globalTheme, placement), ShellFileIcon.Load,
-                placement.ViewMode == "list", placement.IsCollapsed);
+                placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);
             window.IsLocked = placement.IsLocked;

@@ -8,7 +8,7 @@ internal sealed unsafe class TrayIcon : IDisposable
 {
     private const string Name = "DeskKit.Tray";
     private const uint Callback = 0x8001;
-    private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4;
+    private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5;
     private const uint MenuSeparator = 0x0800;
     private static TrayIcon? current;
     private readonly nint module = GetModuleHandleW(null);
@@ -19,6 +19,14 @@ internal sealed unsafe class TrayIcon : IDisposable
     private readonly uint taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
     private nint window;
     private IconData icon;
+    public Action? ToggleFences { private get; set; }
+    private DesktopClickInput? desktopClicks;
+
+    public void SetDesktopDoubleClick(Action? toggle)
+    {
+        desktopClicks?.Dispose();
+        desktopClicks = toggle is null ? null : new DesktopClickInput(window, toggle);
+    }
 
     public TrayIcon(nint host, Action? restart, Action<nint>? newFence = null, Action<nint>? mapFolder = null)
     {
@@ -58,6 +66,8 @@ internal sealed unsafe class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        desktopClicks?.Dispose();
+        desktopClicks = null;
         if (window != 0)
         {
             Shell_NotifyIconW(2, ref icon);
@@ -74,6 +84,8 @@ internal sealed unsafe class TrayIcon : IDisposable
         var self = current;
         if (self != null && hwnd == self.window)
         {
+            if (message == 0x00FF) // WM_INPUT; DefWindowProc releases the input packet.
+                self.desktopClicks?.Input(lParam);
             if (message == self.taskbarCreated)
                 Shell_NotifyIconW(0, ref self.icon);
             if (message == Callback && (uint)lParam is 0x205 or 0x7B or 0x203)
@@ -95,6 +107,8 @@ internal sealed unsafe class TrayIcon : IDisposable
                 AppendMenuW(menu, 0, NewFenceCommand, "新建格子");
             if (mapFolder is not null)
                 AppendMenuW(menu, 0, MapFolderCommand, "映射文件夹");
+            if (ToggleFences is not null)
+                AppendMenuW(menu, 0, ToggleFencesCommand, "显示或隐藏格子");
             if (newFence is not null || mapFolder is not null)
                 AppendMenuW(menu, MenuSeparator, 0, null);
             if (restart is not null)
@@ -113,6 +127,9 @@ internal sealed unsafe class TrayIcon : IDisposable
     {
         switch (command)
         {
+            case ToggleFencesCommand:
+                ToggleFences?.Invoke();
+                break;
             case NewFenceCommand:
                 newFence?.Invoke(window);
                 break;

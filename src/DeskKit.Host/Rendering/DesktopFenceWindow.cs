@@ -32,6 +32,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private int hover = -1, selection = -1;
     private bool entered, disposed;
 
+    public void SetVisible(bool visible) => ShowWindow(Hwnd, visible ? 4 : 0);
+
     public nint Hwnd { get; private set; }
     public bool HardwareTarget => drawing.HardwareTarget;
     public event Action<string>? ItemInvoked;
@@ -41,7 +43,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
         string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string, SafeHandle?> loadIcon,
-        bool list = false, bool collapsed = false)
+        bool list = false, bool collapsed = false, bool initiallyVisible = true)
     {
         this.title = title;
         this.items = items;
@@ -87,7 +89,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             Render();
             if (!standalone)
                 DesktopManager.AttachFenceWindow(Hwnd);
-            ShowWindow(Hwnd, 4); // SW_SHOWNOACTIVATE
+            if (initiallyVisible)
+                ShowWindow(Hwnd, 4); // SW_SHOWNOACTIVATE
             if (appearance.Opacity == 0)
                 SetTimer(Hwnd, 1, 100, 0); // Transparent pixels cannot receive mouse messages.
         }

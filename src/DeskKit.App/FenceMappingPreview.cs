@@ -10,7 +10,7 @@ internal static class FenceMappingPreview
             return 2;
 
         using var session = new FenceSession(0, directory, []);
-        using var tray = new TrayIcon(0, restart: null, session.NewFence, session.MapFolder);
+        using var tray = new TrayIcon(0, restart: null, session.NewFence, session.MapFolder) { ToggleFences = session.ToggleVisibility };
         return DesktopFenceWindow.RunPreviewLoop();
     }
 }

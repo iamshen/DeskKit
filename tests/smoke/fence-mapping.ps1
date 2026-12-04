@@ -24,6 +24,8 @@ public static class FenceMappingSmoke
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+
     public static string Title(IntPtr window)
     {
         var text = new StringBuilder(512);
@@ -156,6 +158,24 @@ try {
         throw 'The mapped directory was not saved by the native dialog.'
     }
     'ordinary_and_mapped_saved=True; cancelled_picker_preserved_layout=True'
+
+    $ordinaryWindow = Find-Window 'DeskKit.DesktopFence' '新建格子'
+    [void][FenceMappingSmoke]::Command($tray, 5)
+    Wait-Until 'both fences hidden' { ![FenceMappingSmoke]::IsWindowVisible($ordinaryWindow) -and ![FenceMappingSmoke]::IsWindowVisible($mapped) }
+    [void][FenceMappingSmoke]::Command($mapped, 100)
+    Wait-Until 'layout rebuilt while hidden' {
+        ![FenceMappingSmoke]::IsWindow($mapped) -and
+            (Find-Window 'DeskKit.DesktopFence' $temporary.Name) -ne 0 -and
+            (Find-Window 'DeskKit.DesktopFence' '新建格子') -ne 0
+    }
+    $mapped = Find-Window 'DeskKit.DesktopFence' $temporary.Name
+    $ordinaryWindow = Find-Window 'DeskKit.DesktopFence' '新建格子'
+    if ($mapped -eq 0 -or $ordinaryWindow -eq 0 -or [FenceMappingSmoke]::IsWindowVisible($mapped) -or [FenceMappingSmoke]::IsWindowVisible($ordinaryWindow)) {
+        throw 'Layout reload lost hidden state.'
+    }
+    [void][FenceMappingSmoke]::Command($tray, 5)
+    Wait-Until 'both fences restored' { [FenceMappingSmoke]::IsWindowVisible($ordinaryWindow) -and [FenceMappingSmoke]::IsWindowVisible($mapped) }
+    'two_fences_hidden=True; reload_preserved_hidden=True; two_fences_restored=True'
 
     if (![FenceMappingSmoke]::DoubleClickFirstItem($mapped)) { throw 'Could not double-click the first directory.' }
     Wait-Until 'navigation into the child folder' { [FenceMappingSmoke]::Title($mapped).Contains('a-child') }

@@ -28,6 +28,10 @@ public sealed partial class LayoutStore
     public int SnapshotCount => snapshots.Count;
     public LayoutTheme Theme => ReadTheme(document["theme"]) ?? new();
 
+    public bool DoubleClickHideIcons => document["theme"] is JsonObject theme
+        ? ValueOr(theme["double_click_hide_icons"], true, "桌面双击开关")
+        : true;
+
     public static LayoutStore Load(string dataDirectory)
     {
         string path = Path.GetFullPath(Path.Combine(dataDirectory, "layout.json"));
