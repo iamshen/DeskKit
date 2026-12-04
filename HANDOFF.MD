@@ -27,7 +27,7 @@
 - 文件监听先订阅再枚举，避免两者之间漏掉变化。`FileSystemWatcher` 同一次写入可产生多条通知，按首个事件起 100 ms 合并受影响根，由消费者重读一级快照。`tests/smoke/directory-catalog.ps1` 用两个临时目录验证突发写入无重复输出、重命名和删除同步。
 - 原生格子 HWND 创建初期可能仍为 1×1，位置冒烟等窗口显示并读到实际大小后再注入交互。移动或缩放结束后，通过实际屏幕原点和 DPI 把 HWND 矩形换回 96 DPI 布局坐标，用 `tests/smoke/fence-position.ps1` 比较保存结果与窗口。
 - 贴边裁剪用 `SetWindowRgn`，透明像素会被层级窗口命中测试穿透，所以用当前主题绘制原生细条，包括 0% 透明度的格子。`tests/smoke/fence-rollup.ps1` 同时读窗口区域和 `WindowFromPoint`，验证三边 4 DIP 细条、手动状态重启和悬停恢复。
-- Native AOT 窗口入口默认以 MTA 运行时，创建 `IFileOpenDialog` 前的 STA 初始化会返回 `0x80010106`。为 App 明确声明 `[STAThread] Main`，用 `tests/smoke/fence-mapping.ps1` 从发布产物复验证目录选择、导航和取消映射。
+- Native AOT 的入口线程默认建立 MTA，直接在该线程初始化 `IFileOpenDialog` 的 STA 会返回 `0x80010106`。宿主在原生创建的线程中维护 HWND 消息循环，目录选择、原生 OLE 调用和 WIC 在使用处建立并释放 STA。用 `tests/smoke/fence-mapping.ps1` 验证发布产物的目录选择、导航和取消映射。
 
 - 格子逐像素透明层采用 Direct2D BGRA 预乘、DC 目标与 UpdateLayeredWindow。截图捕获屏幕 DC 不可用时，可用独立预览的 --frame 输出验证同一合成缓冲。fence-render.ps1 对照浅/深色、0%/100% 透明度、真实 DPI 与 Shell 图标。格子目录监听应在建立监听后再读一次，跨根合并以完整路径为准。
 
@@ -39,4 +39,4 @@
 
 - 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 从临时文件将 PNG 与 DIB 交给真实 `WM_PASTE` 处理链路，再用 `PrintWindow` 检查 WIC 缩放像素和重启恢复；WinSta0 剪贴板内容不参与测试。
 
-- 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。用 M2 驻留减量归档内的 `measure-preview-and-guard.ps1` 对 AOT 预览宿主与原生守护采集 `WorkingSet64`。20 MB 预算仍在 M2 验收。
+- 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。用 M2 驻留减量归档内的 `measure-preview-and-guard.ps1` 对 AOT 预览宿主与原生守护采集 `WorkingSet64`。隔离 M2 合计三轮均低于 20 MB，见桌面 COM 延迟初始化归档；完整接管组合待独立桌面复验。

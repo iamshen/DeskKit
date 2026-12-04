@@ -8,14 +8,16 @@ namespace DeskKit.App;
 
 internal static class Program
 {
-    [STAThread]
     public static int Main(string[] args)
     {
         if (IconRecovery.TryRunWatchdog(args, out var watchdogExitCode))
-        {
             return watchdogExitCode;
-        }
 
+        return DesktopUiThread.Run(() => Run(args));
+    }
+
+    private static int Run(string[] args)
+    {
         try
         {
             if (args.Length == 1 && args[0] == FenceIconCommand.Switch)
