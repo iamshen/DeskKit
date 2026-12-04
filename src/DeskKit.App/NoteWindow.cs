@@ -22,7 +22,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private readonly string directory;
     private readonly Func<NoteImage?>? previewImage;
     private readonly Action closed;
-    private readonly NoteHeader header = new();
+    private NoteHeader? header;
+    private WidgetDrawingIdle drawingIdle;
     private readonly List<string> images;
     private readonly nint module = GetModuleHandleW(null);
     private static int windowCount;
@@ -338,12 +339,20 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     {
         GetClientRect(window, out var bounds);
         FillRect(dc, in bounds, background);
-        try { header.Draw(dc, bounds.Right, Math.Min(bounds.Bottom, Dip(32)), GetDpiForWindow(window), colors.Header); }
+        drawingIdle.Mark(window);
+        try { (header ??= new()).Draw(dc, bounds.Right, Math.Min(bounds.Bottom, Dip(32)), GetDpiForWindow(window), colors.Header); }
         catch (Exception error) when (error is COMException or Win32Exception)
         {
             bounds.Bottom = Math.Min(bounds.Bottom, Dip(32));
             FillRect(dc, in bounds, stripe);
         }
+    }
+
+    private void ReleaseWidgetDrawing()
+    {
+        header?.Dispose();
+        header = null;
+        ReleaseBodyDrawing();
     }
 
     private void DrawImage(in DrawItem item)
@@ -383,8 +392,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             DestroyWindow(window);
             window = 0;
         }
-        header.Dispose();
-        ReleaseBodyDrawing();
+        ReleaseWidgetDrawing();
         if (bodyFont != 0) DeleteObject(bodyFont);
         if (font != 0) DeleteObject(font);
         if (background != 0) DeleteObject(background);
@@ -496,6 +504,10 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 }
                 else if (lp != 0 && (wp >> 16) == 0)
                     note.Command((int)wp & 0xffff);
+                return 0;
+            case 0x113 when wp == WidgetDrawingIdle.Timer:
+                if (note.drawingIdle.ShouldRelease(hwnd))
+                    note.ReleaseWidgetDrawing();
                 return 0;
             case 0x113 when wp == SaveTimer:
                 Try(hwnd, note.Flush);

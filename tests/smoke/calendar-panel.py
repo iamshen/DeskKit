@@ -69,6 +69,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-ui-") as data:
                 send(items, 0x189, row_index, c.addressof(row_text))
                 visible.append(row_text.value)
             assert any("窗口会议" in row for row in visible), visible
+            if attempt == 0:
+                time.sleep(1.1)  # Check the first paint after the idle release.
             ring = count_cell_color(child(panel, 100 + selected), lambda r, g, b: b > 180 and b - r > 100)
             assert ring > 15, ring
             print(f'today ring blue pixels: {ring}')

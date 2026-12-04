@@ -241,6 +241,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-note-preview-") as tmp:
             assert visible(preview) and window_text(preview) == projected
             if not restart:
                 check_accessible_preview(preview, "重点")
+                time.sleep(1.1)  # Let native drawing resources retire before the next capture.
                 before = snapshot(preview)
                 send(preview, 0x100, 0x22, 0)  # Page Down
                 assert snapshot(preview) != before

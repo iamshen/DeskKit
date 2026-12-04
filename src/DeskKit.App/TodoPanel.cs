@@ -47,7 +47,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private static readonly string[] StandardFilters = ["全部", "今日", "已完成"];
     private readonly TodoStore store;
     private readonly Action closed;
-    private readonly TodoRowRenderer renderer = new();
+    private TodoRowRenderer? renderer;
+    private WidgetDrawingIdle drawingIdle;
     private WidgetPanelWindow? placement;
     private GCHandle self;
     private nint window, input, list, filter, move, edit, completedGroup;
@@ -127,9 +128,15 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         window = 0;
         if (hwnd != 0)
             DestroyWindow(hwnd);
-        renderer.Dispose();
+        ReleaseDrawing();
         self.Free();
         closed();
+    }
+
+    private void ReleaseDrawing()
+    {
+        renderer?.Dispose();
+        renderer = null;
     }
 
     private enum DialogMode { Panel, NewList, MoveList, Details }
@@ -365,7 +372,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         var bounds = item.Bounds;
         try
         {
-            renderer.Draw(item.Dc, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom,
+            drawingIdle.Mark(window);
+            (renderer ??= new()).Draw(item.Dc, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom,
                 GetDpiForWindow(window), row.Content, row.Completed, (item.State & 1) != 0, row.Priority, DeadlineLabel(row, false));
         }
         catch (Exception error) when (error is COMException or Win32Exception)
@@ -401,6 +409,10 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             case WmSize:
                 panel.Layout();
                 break;
+            case 0x113 when wParam == WidgetDrawingIdle.Timer:
+                if (panel.drawingIdle.ShouldRelease(hwnd))
+                    panel.ReleaseDrawing();
+                return 1;
             case WmDrawItem:
                 return panel.Draw(in *(DrawItem*)lParam) ? 1 : 0;
             case 0x111:

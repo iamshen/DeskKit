@@ -72,6 +72,7 @@ internal sealed unsafe partial class NoteWindow
             return;
         try
         {
+            drawingIdle.Mark(window);
             var (contentHeight, offset) = (bodyDrawing ??= new()).Draw(dc, bounds.Right, bounds.Bottom, GetDpiForWindow(window),
                 colors, bodyMarkup, Math.Clamp(note.FontSize, 12, 20), previewOffset, darkPalette);
             previewOffset = offset;

@@ -13,6 +13,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     private GCHandle self;
     private nint window;
     private CalendarCellRenderer? renderer;
+    private WidgetDrawingIdle drawingIdle;
     private DateTime selected;
     private DateTime firstCell;
     private CalendarDisplay display;
@@ -49,7 +50,6 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                     if (!SetWindowSubclass(GetDlgItem(window, id), &FooterKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
                 display = CalendarDisplay.Read(directory);
-                renderer = new();
                 SelectDate(DateTime.Today);
                 placement = new(window, directory, "calendar_window", "月历", desktopHosted);
                 placement.Initialize();
@@ -77,9 +77,14 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         window = 0;
         if (hwnd != 0) DestroyWindow(hwnd);
         if (self.IsAllocated) self.Free();
+        ReleaseDrawing();
+        upcomingExpanded = false;
+    }
+
+    private void ReleaseDrawing()
+    {
         renderer?.Dispose();
         renderer = null;
-        upcomingExpanded = false;
     }
 
     private void SelectDate(DateTime date)
@@ -186,11 +191,16 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                     else if (id == UpcomingToggleId) panel.ToggleUpcoming();
                     else if (id is >= 100 and < 142) panel.SelectDate(panel.firstCell.AddDays(id - 100));
                     return 1;
+                case 0x113 when wParam == WidgetDrawingIdle.Timer:
+                    if (panel.drawingIdle.ShouldRelease(hwnd))
+                        panel.ReleaseDrawing();
+                    return 1;
                 case 0x2B:
                     var item = (DrawItem*)lParam;
                     if (item->Id is < 100 or >= 142) return 0;
                     var date = panel.firstCell.AddDays(item->Id - 100);
-                    panel.renderer?.Draw(item->Dc, item->Bounds.Right, item->Bounds.Bottom, GetDpiForWindow(hwnd),
+                    panel.drawingIdle.Mark(hwnd);
+                    (panel.renderer ??= new()).Draw(item->Dc, item->Bounds.Right, item->Bounds.Bottom, GetDpiForWindow(hwnd),
                         date.Day.ToString(), panel.DateSubtitle(date), date == DateTime.Today,
                         date == panel.selected, date.Month != panel.selected.Month, panel.Holiday(date));
                     if ((item->State & 0x10) != 0) DrawFocusRect(item->Dc, in item->Bounds);

@@ -182,6 +182,7 @@ try {
     Assert-Row $list 2 ($completed + 'Same title')
     Start-Sleep -Milliseconds 200
     $width = [int](5.5 * $rowHeight)
+    Start-Sleep -Milliseconds 1100 # Inspect the first redraw after idle release.
     $bitmap = [TodoWindow]::Capture($window, $list, $width, 2 * $rowHeight)
     try {
         $pendingGreen = 0
