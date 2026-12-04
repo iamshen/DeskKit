@@ -50,3 +50,16 @@ App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 
 三种尺寸均出现约 1,499,136 B 固定私有区。另一块随窗口像素数近似成比例，320×450 时为 1,265,664 B。固定匿名映射 577,536 B 在 320×450 的隐藏前后均存在。静置页中未观察到 D2D、DirectWrite、DXGI 或 D3D11 映像常驻。归因方法参见 [Windows 工作集信息](https://learn.microsoft.com/en-us/windows/win32/psapi/working-set-information)。
 
 在 `0c5def9` 对照原产品与预先固定 HWND 几何、以 `psize=NULL` 上传的诊断发布版。固定口径基线 21,975,040 / 21,934,080 / 21,975,040 B，试验 21,417,984 / 21,315,584 / 21,327,872 B，少一份约 0.58 MB 匿名映射；但亚克力动态切换时真实 `PrintWindow` 持续为黑，因此舍弃。预设几何后保留明确 `psize`（21,946,368 B），以及改用 `UpdateLayeredWindowIndirect(ULW_ALPHA | ULW_EX_NORESIZE)`（21,958,656 B）均通过亚克力原生像素，与基线同量级。产品维持已经验证的逐像素上传。尺寸参数语义见 [UpdateLayeredWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatelayeredwindow)。
+
+## 恢复守护的兼容性清单对照
+
+在 Windows 11 22631、`e984520` App AOT 发布物的两份副本上运行同一 `measure-preview-and-guard.ps1`。格子尺寸为 320×450，可见的映射目录有 12 个文件；守护握手成功后等待 5 秒，分别读取两个进程的工作集。原始 Guard PE 没有清单资源，诊断副本使用 SDK 的 `mt.exe` 嵌入 amd64、asInvoker 和 Windows 10/11 supportedOS 清单，其他文件一致。
+
+| 顺序 | 守护版本 | 宿主 B | 守护 B | 合计 B |
+| --- | --- | ---: | ---: | ---: |
+| 1 | 原版 | 18,608,128 | 3,596,288 | 22,204,416 |
+| 2 | 诊断版 | 18,460,672 | 3,588,096 | 22,048,768 |
+| 3 | 诊断版 | 18,444,288 | 3,579,904 | 22,024,192 |
+| 4 | 原版 | 18,464,768 | 3,575,808 | 22,040,576 |
+
+按相邻两对比较，诊断守护先少 8,192 B，再多 4,096 B。未观察到可重复的守护减量，正式发布沿用原生守护构建。四次组合均超出 M2 的 20 MB 指标。
