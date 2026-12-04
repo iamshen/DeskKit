@@ -1,6 +1,8 @@
 param(
     [string]$Fixture = 'C:\fixture',
-    [string]$Results = 'C:\results'
+    [string]$Results = 'C:\results',
+    [switch]$DefaultOnly,
+    [switch]$MeasureRefresh
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,11 +20,14 @@ try {
     $python = Join-Path $Fixture 'python\python.exe'
     $script = Join-Path $Fixture 'tests\minimal-fence-residency.py'
     $evidence = Join-Path $Results 'measurements.jsonl'
-    $run = Start-Process -FilePath $python -ArgumentList ('-X utf8 -B "{0}" --scope installed --output "{1}"' -f $script, $evidence) `
+    $arguments = '-X utf8 -B "{0}" --scope installed --output "{1}"' -f $script, $evidence
+    if ($DefaultOnly) { $arguments += ' --default-only' }
+    if ($MeasureRefresh) { $arguments += ' --measure-refresh' }
+    $run = Start-Process -FilePath $python -ArgumentList $arguments `
         -RedirectStandardOutput (Join-Path $Results 'stdout.txt') -RedirectStandardError (Join-Path $Results 'stderr.txt') `
         -WindowStyle Hidden -Wait -PassThru
     if ($run.ExitCode -ne 0) { throw "Minimal fence probe returned $($run.ExitCode)." }
-    'PASS minimal real deployment, conflict scan crossover, normal and forced recovery' |
+    'PASS minimal real deployment, normal and forced recovery' |
         Set-Content -LiteralPath (Join-Path $Results 'status.txt')
 } catch {
     $_ | Out-String | Set-Content -LiteralPath (Join-Path $Results 'status.txt')

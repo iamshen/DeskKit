@@ -94,7 +94,7 @@
 
 - 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，副本规范为 DELETE 日志模式。运行中导入先保留 SQLite 写事务，再复核本地提交版本并在同一事务导入，SQLite 自行管理活动 WAL。桌面嵌入后，子窗口的禁用状态不足以识别模态编辑，实际编辑作用域须覆盖对话框与保存。用 `python -X utf8 -B tests/smoke/widget-sync-live.py --mounted` 复验草稿、活动 WAL、并发写和同进程刷新。
 
-- 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。用 M2 驻留减量归档内的 `measure-preview-and-guard.ps1` 对 AOT 预览宿主与原生守护采集 `WorkingSet64`。隔离组合在 M2 一度低于 20 MB，映射格注册入站 OLE 后升至 21.95–22.08 MB；完整接管组合待独立桌面复验。
+- 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。M2 当前同源完整产品用 `minimal-fence-residency.py --default-only --measure-refresh` 测试。实际 MSI 来宾低于 20 MB，22631 安全挂载仍为 22.39–22.52 MB。可见分层窗口固定和随像素变化的两个私有区合计 2,764,800 B，均未命中已枚举 Win32 堆区。[M2 同源装机、挂载和像素](openspec/changes/archive/2026-12-04-remeasure-m2-mapped-fence/delivery.md)。
 
 - 正常宿主在缺少布局快照时会创建默认桌面格子并接管图标。便携测试若要保持真实桌面不变，应使用 tests/smoke/portable_fixture.py 预置含一个显示器、零个格子的布局快照；仅创建 portable.flag 或空 data 目录不足以隔离桌面。用 tests/smoke/portable-startup.py 测进程创建到托盘响应及恢复便签响应，勿将此空布局读数当作全功能启动指标。
 

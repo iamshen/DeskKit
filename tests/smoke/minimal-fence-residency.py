@@ -53,10 +53,11 @@ def portable_fixture(app):
         yield home / app.name, home / "data", home / "cache", files
 
 
-def measure(app, cli, data, cache, real, terminate):
+def measure(app, cli, data, cache, real, terminate, files=None):
     visible = dict(preference_hidden=False, list_visible=True)
     hidden = dict(preference_hidden=True, list_visible=False)
     original = probe.desktop_icon_preference()
+    icons_before = installed.icon_state()
     if real:
         installed.icon_list_ready(visible)
     command = [app] if real else [app, "--measure-mounted-host"]
@@ -80,9 +81,11 @@ def measure(app, cli, data, cache, real, terminate):
 
             time.sleep(5)
             idle = probe.memory(process, guard)
-            attribution = dict(host=pages(int(process._handle)), guard=pages(guard))
+            attribution = dict(host=pages(int(process._handle), detailed=True), guard=pages(guard, detailed=True))
             assert not (data / "deskkit.db").exists(), "This deployment contains light-office data"
             assert not probe.process_windows(process.pid, "DeskKit.Note")
+            for caption in ("待办", "桌面月历", "桌匣快捷搜索", "设置中心"):
+                assert not probe.process_windows(process.pid, "#32770", caption)
             dpi = probe.probe["window_dpi"](fence)
             left, top, right, bottom = probe.bounds(fence)
             assert (right - left, bottom - top) == (round(320 * dpi / 96), round(450 * dpi / 96))
@@ -94,6 +97,13 @@ def measure(app, cli, data, cache, real, terminate):
             assert len(set(label)) > 4 and len(set(icon)) > 4, "Expected original file label and Shell icon"
             info = json.loads(subprocess.check_output([cli, "--ping-host"], encoding="utf-8", timeout=5))
             assert info["isWindow"] and info["bottomLayer"] and info["parentClass"] in ("Progman", "WorkerW"), info
+
+            refresh = None
+            if files is not None:
+                originals = {path.name: path.read_bytes() for path in files.iterdir()}
+                assert len(originals) == 12
+                refresh = installed.refresh_pixels(view, files, (label, icon))
+                assert originals == {path.name: path.read_bytes() for path in files.iterdir()}
 
             stopping = probe.ticks()
             if terminate:
@@ -108,10 +118,14 @@ def measure(app, cli, data, cache, real, terminate):
                 installed.icon_list_ready(visible)
             else:
                 assert probe.desktop_icon_preference() == original
+            icons_after = installed.icon_state()
+            assert icons_after == icons_before
             return dict(working_set=idle, pages=attribution, dpi=dpi, host_parent=info["parentClass"],
                         usable_ms=round(probe.milliseconds(start, ready), 2), exit="forced" if terminate else "normal",
                         recovery_ms=round(probe.milliseconds(stopping, probe.ticks()), 2),
-                        label_sha256=sha256(label).hexdigest(), icon_sha256=sha256(icon).hexdigest())
+                        label_sha256=sha256(label).hexdigest(), icon_sha256=sha256(icon).hexdigest(),
+                        icons_before=icons_before, icons_after=icons_after, guard_exit=status.value,
+                        exit_code=process.returncode, **({"refresh": refresh} if refresh is not None else {}))
         finally:
             if view:
                 view.close()
@@ -129,6 +143,8 @@ def main():
     parser.add_argument("--app", type=Path)
     parser.add_argument("--cli", type=Path)
     parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--default-only", action="store_true")
+    parser.add_argument("--measure-refresh", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.rounds < 2:
@@ -155,26 +171,38 @@ def main():
 
     previous_dpi = probe.probe["set_dpi"](w.HANDLE(-4))
     assert previous_dpi
+    payload = {artifact.name: sha256(artifact.read_bytes()).hexdigest()
+               for artifact in (app, cli, app.with_name("DeskKit.Guard.exe"), app.with_name("e_sqlite3.dll"))}
+    failures = []
     try:
         with args.output.open("x", encoding="utf-8") as output:
             for trial in range(1, args.rounds + 1):
-                modes = (True, False) if trial % 2 else (False, True)
+                modes = (True,) if args.default_only else (True, False) if trial % 2 else (False, True)
                 for scan in modes:
                     if real:
                         seed(data, files, scan)
-                        record = measure(app, cli, data, cache, real, trial % 2 == 0)
+                        record = measure(app, cli, data, cache, real, trial % 2 == 0,
+                                         files if args.measure_refresh else None)
                         data.rename(workspace / f"data-{trial}-{scan}")
                         cache.rename(workspace / f"cache-{trial}-{scan}")
                     else:
                         with portable_fixture(app) as (copy, data, cache, files):
                             seed(data, files, scan)
-                            record = measure(copy, cli, data, cache, real, trial % 2 == 0)
+                            record = measure(copy, cli, data, cache, real, trial % 2 == 0,
+                                             files if args.measure_refresh else None)
                     record.update(trial=trial, conflict_scan=scan, scope=args.scope,
-                                  windows_build=sys.getwindowsversion().build)
+                                  windows_build=sys.getwindowsversion().build, payload=payload)
                     print(json.dumps(record), file=output, flush=True)
                     print(trial, scan, record["working_set"]["total"], file=sys.stderr, flush=True)
+                    if args.measure_refresh:
+                        refresh = record["refresh"]
+                        if len(refresh) != 4 or not all(item.get("worker_state_verified") and
+                                                       item.get("pixel_budget_met") for item in refresh):
+                            failures.append((trial, scan))
     finally:
         probe.probe["set_dpi"](previous_dpi)
+    if failures:
+        raise SystemExit(f"File or folder pixel acceptance failed in {failures}")
 
 
 if __name__ == "__main__":
