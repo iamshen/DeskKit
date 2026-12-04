@@ -11,6 +11,8 @@ public sealed record TodoItem(string Id, string ListName, string Content, bool C
 
 public sealed class TodoStore(string dataDirectory)
 {
+    public const string DefaultList = "default";
+
     private SqliteConnection Open() => WidgetDatabase.Open(dataDirectory, """
                 CREATE TABLE IF NOT EXISTS todos (
                     id TEXT PRIMARY KEY NOT NULL, list_name TEXT DEFAULT 'default', content TEXT NOT NULL,

@@ -32,6 +32,7 @@ internal sealed unsafe partial class TrayIcon
                     DesktopMenuAction.NewFence => NewFenceCommand,
                     DesktopMenuAction.MapFolder => MapFolderCommand,
                     DesktopMenuAction.ToggleVisibility => ToggleFencesCommand,
+                    DesktopMenuAction.OpenSearch => SearchCommand,
                     DesktopMenuAction.Exit => ExitCommand,
                     _ => 0u
                 });

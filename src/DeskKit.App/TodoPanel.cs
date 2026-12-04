@@ -11,12 +11,14 @@ internal sealed class TodoPanelSession(string dataDirectory) : IDisposable
 {
     private TodoPanel? panel;
 
-    public void Show(nint owner)
+    public void Show(nint owner) => ShowItem(owner, null);
+
+    public void ShowItem(nint owner, string? selectedId)
     {
         try
         {
             panel ??= new TodoPanel(owner, new TodoStore(dataDirectory), () => panel = null);
-            panel.Show();
+            panel.Show(selectedId);
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
         {
@@ -34,7 +36,6 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private const uint WmSetRedraw = 0x0B, WmKeyDown = 0x100, WmChar = 0x102, WmLeftButtonUp = 0x202;
     private const uint LbAddString = 0x180, LbResetContent = 0x184, LbSetCurSel = 0x186, LbGetCurSel = 0x188;
     private const uint LbGetItemRect = 0x198, LbSetItemHeight = 0x1A0, LbItemFromPoint = 0x1A9;
-    private const string DefaultList = "default";
     private readonly TodoStore store;
     private readonly Action closed;
     private readonly TodoRowRenderer renderer = new();
@@ -69,11 +70,13 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         }
     }
 
-    public void Show()
+    public void Show(string? selectedId)
     {
+        if (selectedId is not null)
+            Reload(selectedId);
         ShowWindow(window, 5);
         SetForegroundWindow(window);
-        SetFocus(input);
+        SetFocus(selectedId is null ? input : list);
     }
 
     public void Dispose()
@@ -149,7 +152,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 
     private void Reload(string? selection = null)
     {
-        var refreshed = store.List(DefaultList);
+        var refreshed = store.List(TodoStore.DefaultList);
         SendMessageW(list, WmSetRedraw, 0, 0);
         try
         {
@@ -193,7 +196,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             return;
         try
         {
-            store.Add(DefaultList, content);
+            store.Add(TodoStore.DefaultList, content);
             SetWindowTextW(input, "");
             Reload();
         }

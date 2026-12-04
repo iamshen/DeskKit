@@ -72,6 +72,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        UnregisterSearchHotKey();
         desktopMenu?.Dispose();
         desktopMenu = null;
         desktopClicks?.Dispose();
@@ -95,6 +96,11 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             if (message == 0x113 && wParam == CalendarReminderTimer)
             {
                 self.CheckCalendarReminders();
+                return 0;
+            }
+            if (message == 0x0312 && wParam == SearchHotKey)
+            {
+                self.Command(SearchCommand);
                 return 0;
             }
             if (message == DesktopMenuWake)
@@ -135,6 +141,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 AppendMenuW(menu, 0, TodoCommand, "待办");
             if (NewNote is not null)
                 AppendMenuW(menu, 0, NoteCommand, "新建桌面便签");
+            if (openSearch is not null)
+                AppendMenuW(menu, 0, SearchCommand, searchHotKeyRegistered ? "快捷搜索\tAlt+X" : "快捷搜索");
             if (desktopMenu is not null)
                 AppendMenuW(menu, DesktopMenuState(), DesktopMenuCommand, "桌面右键菜单");
             if (newFence is not null || mapFolder is not null)
@@ -160,6 +168,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 break;
             case NoteCommand:
                 NewNote?.Invoke(window);
+                break;
+            case SearchCommand:
+                openSearch?.Invoke(window);
                 break;
             case TodoCommand:
                 OpenTodos?.Invoke(window);

@@ -1,4 +1,5 @@
 using DeskKit.Core;
+using System.Runtime.InteropServices;
 
 namespace DeskKit.App;
 
@@ -8,13 +9,14 @@ internal sealed class HostPipe
 
     public Task<bool> TryActivateAsync() => TryRequestAsync(HostProtocol.ActivateRequest);
 
-    public Task<bool> TryDesktopActionAsync(DesktopMenuAction action) => TryRequestAsync(DesktopMenuActions.Request(action));
+    public Task<bool> TryDesktopActionAsync(DesktopMenuAction action) => TryRequestAsync(DesktopMenuActions.Request(action),
+        action == DesktopMenuAction.OpenSearch ? process => AllowSetForegroundWindow(process) : null);
 
-    private async Task<bool> TryRequestAsync(ReadOnlyMemory<byte> request)
+    private async Task<bool> TryRequestAsync(ReadOnlyMemory<byte> request, Action<uint>? onVerifiedServer = null)
     {
         try
         {
-            byte[]? reply = await endpoint.RequestAsync(request).ConfigureAwait(false);
+            byte[]? reply = await endpoint.RequestAsync(request, onVerifiedServer).ConfigureAwait(false);
             return reply is not null && reply.AsSpan().SequenceEqual(HostProtocol.ActivationReply.Span[..^1]);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or TimeoutException or UnauthorizedAccessException or OperationCanceledException)
@@ -61,4 +63,8 @@ internal sealed class HostPipe
             }
         }
     }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AllowSetForegroundWindow(uint processId);
 }

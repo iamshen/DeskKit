@@ -4,12 +4,14 @@ namespace DeskKit.Widgets;
 
 internal static class WidgetDatabase
 {
+    internal static string PathAt(string dataDirectory) => Path.GetFullPath(Path.Combine(dataDirectory, "deskkit.db"));
+
     internal static SqliteConnection Open(string dataDirectory, string ddl)
     {
         Directory.CreateDirectory(dataDirectory);
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = Path.GetFullPath(Path.Combine(dataDirectory, "deskkit.db")),
+            DataSource = PathAt(dataDirectory),
             Pooling = false
         }.ToString());
         try

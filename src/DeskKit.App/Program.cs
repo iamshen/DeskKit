@@ -55,6 +55,16 @@ internal static class Program
                 bool traceFrames = args.Length == 3 && args[2] == "--trace-frames";
                 return FenceMappingPreview.Run(args[1], args.Length == 3 && !traceFrames ? args[2] : null, traceFrames);
             }
+            if (args.Length == 2 && args[0] == "--preview-quick-search")
+            {
+                string previewData = Path.GetFullPath(args[1]);
+                using var todos = new TodoPanelSession(previewData);
+                using var notes = new NoteSession(previewData);
+                using var search = new QuickSearchSession(previewData, todos, notes);
+                using var tray = new TrayIcon(0, restart: null);
+                tray.ConfigureSearch(search.Show);
+                return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+            }
             DesktopMenuAction? startupAction = null;
             if (args.Length != 0 && args[0] == DesktopMenuRegistration.ActionSwitch)
             {
@@ -134,6 +144,7 @@ internal sealed class MountedDesktop : IDisposable
     private readonly TodoPanelSession todos;
     private readonly CalendarPanel calendar;
     private readonly NoteSession notes;
+    private readonly QuickSearchSession search;
 
     public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory, DesktopMenuMailbox menu)
     {
@@ -141,6 +152,7 @@ internal sealed class MountedDesktop : IDisposable
         todos = new TodoPanelSession(dataDirectory);
         calendar = new CalendarPanel(dataDirectory);
         notes = new NoteSession(dataDirectory);
+        search = new QuickSearchSession(dataDirectory, todos, notes);
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
@@ -151,6 +163,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
                 tray.EnableCalendarReminders(dataDirectory);
+                tray.ConfigureSearch(search.Show);
                 tray.AttachDesktopMenu(menu);
                 tray.NewNote = notes.Create;
                 if (fences.HasWindows)
@@ -187,7 +200,7 @@ internal sealed class MountedDesktop : IDisposable
         }
         finally
         {
-            try { notes.Dispose(); }
+            try { search.Dispose(); notes.Dispose(); }
             finally
             {
                 try { calendar.Dispose(); todos.Dispose(); }
@@ -205,6 +218,7 @@ internal static partial class StartupDialog
 {
     public static void ShowError(string message) => MessageBox(0, message, "DeskKit 无法启动", 0x10);
     public static void ShowDesktopMenuError(nint owner, string message) => MessageBox(owner, message, "桌面右键菜单", 0x10);
+    public static void ShowSearchError(nint owner, string message) => MessageBox(owner, message, "快捷搜索", 0x10);
 
     public static void ShowConflicts(string[] products)
     {

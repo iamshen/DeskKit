@@ -1,0 +1,302 @@
+"""Exercise the Native AOT Alt+X search using a disposable production database."""
+import argparse
+from contextlib import closing
+import ctypes as c
+from ctypes import wintypes as w
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import time
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--desktop-input", action="store_true", help="Send the real system-wide Alt+X chord")
+parser.add_argument("--mounted", action="store_true", help="Use the real portable desktop host with an empty fence layout")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[2]
+publish = "bin/Release/net11.0-windows/win-x64/publish"
+exe = root / "src/DeskKit.App" / publish / "DeskKit.exe"
+cli = root / "src/DeskKit.Cli" / publish / "deskkit-cli.exe"
+user = c.WinDLL("user32", use_last_error=True)
+gdi = c.WinDLL("gdi32", use_last_error=True)
+lresult = c.c_ssize_t
+uintptr = c.c_size_t
+
+
+def signature(name, result, *arguments, dll=user):
+    fn = getattr(dll, name)
+    fn.restype, fn.argtypes = result, arguments
+    return fn
+
+
+find_window = signature("FindWindowExW", w.HWND, w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR)
+thread_process = signature("GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
+get_item = signature("GetDlgItem", w.HWND, w.HWND, c.c_int)
+send = signature("SendMessageW", lresult, w.HWND, w.UINT, uintptr, lresult)
+post = signature("PostMessageW", w.BOOL, w.HWND, w.UINT, uintptr, lresult)
+alive = signature("IsWindow", w.BOOL, w.HWND)
+visible = signature("IsWindowVisible", w.BOOL, w.HWND)
+window_rect = signature("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+get_dpi = signature("GetDpiForWindow", w.UINT, w.HWND)
+foreground = signature("SetForegroundWindow", w.BOOL, w.HWND)
+get_foreground = signature("GetForegroundWindow", w.HWND)
+register = signature("RegisterHotKey", w.BOOL, w.HWND, c.c_int, w.UINT, w.UINT)
+unregister = signature("UnregisterHotKey", w.BOOL, w.HWND, c.c_int)
+window_region = signature("GetWindowRgn", c.c_int, w.HWND, w.HRGN)
+get_dc = signature("GetDC", w.HDC, w.HWND)
+release_dc = signature("ReleaseDC", c.c_int, w.HWND, w.HDC)
+print_window = signature("PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)
+create_region = signature("CreateRectRgn", w.HRGN, c.c_int, c.c_int, c.c_int, c.c_int, dll=gdi)
+region_contains = signature("PtInRegion", w.BOOL, w.HRGN, c.c_int, c.c_int, dll=gdi)
+create_dc = signature("CreateCompatibleDC", w.HDC, w.HDC, dll=gdi)
+create_bitmap = signature("CreateCompatibleBitmap", w.HBITMAP, w.HDC, c.c_int, c.c_int, dll=gdi)
+select_object = signature("SelectObject", w.HGDIOBJ, w.HDC, w.HGDIOBJ, dll=gdi)
+pixel = signature("GetPixel", w.DWORD, w.HDC, c.c_int, c.c_int, dll=gdi)
+delete_dc = signature("DeleteDC", w.BOOL, w.HDC, dll=gdi)
+delete_object = signature("DeleteObject", w.BOOL, w.HGDIOBJ, dll=gdi)
+
+
+class KeyInput(c.Structure):
+    _fields_ = [("virtual_key", w.WORD), ("scan", w.WORD), ("flags", w.DWORD), ("time", w.DWORD), ("extra", uintptr)]
+
+
+class MouseInput(c.Structure):  # Keep the input union's native size and alignment.
+    _fields_ = [("x", w.LONG), ("y", w.LONG), ("data", w.DWORD), ("flags", w.DWORD), ("time", w.DWORD), ("extra", uintptr)]
+
+
+class InputData(c.Union):
+    _fields_ = [("keyboard", KeyInput), ("mouse", MouseInput)]
+
+
+class Input(c.Structure):
+    _fields_ = [("type", w.DWORD), ("data", InputData)]
+
+
+send_input = signature("SendInput", w.UINT, w.UINT, c.POINTER(Input), c.c_int)
+
+
+def alt_x():
+    events = (Input * 4)(*[Input(1, InputData(keyboard=KeyInput(key, 0, flags, 0, 0)))
+                           for key, flags in [(0x12, 0), (0x58, 0), (0x58, 2), (0x12, 2)]])
+    if send_input(len(events), events, c.sizeof(Input)) != len(events):
+        raise c.WinError(c.get_last_error())
+
+
+def owned(pid, classname, title=None):
+    following = None
+    while following := find_window(None, following, classname, title):
+        owner = w.DWORD()
+        thread_process(following, c.byref(owner))
+        if owner.value == pid:
+            return following
+    return None
+
+
+def wait_for(check, description):
+    until = time.monotonic() + 5
+    while time.monotonic() < until:
+        if result := check():
+            return result
+        time.sleep(0.025)
+    raise AssertionError(description)
+
+
+def text(hwnd, message, index=0):
+    buffer = c.create_unicode_buffer(1024)
+    send(hwnd, message, index or (len(buffer) if message == 0x0D else 0), c.addressof(buffer))
+    return buffer.value
+
+
+def set_text(hwnd, value):
+    buffer = c.create_unicode_buffer(value)
+    assert send(hwnd, 0x0C, 0, c.addressof(buffer))
+
+
+def rows(hwnd):
+    return [text(hwnd, 0x189, i) for i in range(send(hwnd, 0x18B, 0, 0))]
+
+
+def key(hwnd, value):
+    assert post(hwnd, 0x100, value, 0)
+
+
+def verify_rendered_list(panel, listing, dpi):
+    bounds, list_bounds = w.RECT(), w.RECT()
+    assert window_rect(panel, c.byref(bounds)) and window_rect(listing, c.byref(list_bounds))
+    width, height = bounds.right - bounds.left, bounds.bottom - bounds.top
+    screen = get_dc(panel)
+    device = create_dc(screen)
+    bitmap = create_bitmap(screen, width, height)
+    previous = select_object(device, bitmap)
+    try:
+        assert screen and device and bitmap and previous, "Could not allocate the search capture bitmap"
+        assert print_window(panel, device, 0), "PrintWindow did not capture the search panel"
+        x = list_bounds.right - bounds.left - round(36 * dpi / 96)
+        top = list_bounds.top - bounds.top
+        selected = pixel(device, x, top + round(16 * dpi / 96))
+        ordinary = pixel(device, x, top + round(48 * dpi / 96))
+        assert selected != ordinary and 0xFFFFFFFF not in (selected, ordinary), "The drawn rows do not distinguish selection"
+    finally:
+        if previous:
+            select_object(device, previous)
+        if bitmap:
+            delete_object(bitmap)
+        if device:
+            delete_dc(device)
+        if screen:
+            release_dc(panel, screen)
+
+
+with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
+    data = Path(path) / "data"
+
+    def run(domain, *arguments):
+        return subprocess.check_output([cli, domain, data, *arguments], encoding="utf-8").strip()
+
+    note = run("--note", "add", "出发记录", "上午核对部署 'quote' \"yes\" 明早出发")
+    removed = run("--note", "add", "删除记录", "核对部署")
+    run("--note", "trash", removed)
+    run("--todo", "add", "default", "核对部署 北区")
+    run("--todo", "add", "default", "核对部署 南区")
+    run("--todo", "add", "other", "核对部署 排除项")
+    database = data / "deskkit.db"
+
+    def search_source():
+        if not args.mounted:
+            return database.read_bytes()
+        # The mounted reminder timer may initialize its own tables independently.
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as connection:
+            return (connection.execute("SELECT * FROM notes ORDER BY id").fetchall(),
+                    connection.execute("SELECT * FROM todos ORDER BY id").fetchall())
+
+    before = search_source()
+    verify_registration = bool(register(None, 77, 0x4001, 0x58))
+    if verify_registration:
+        assert unregister(None, 77)
+    elif args.desktop_input:
+        raise c.WinError(c.get_last_error())
+    launch = [exe, "--preview-quick-search", data]
+    if args.mounted:
+        portable = Path(path)
+        for name in ("DeskKit.exe", "DeskKit.Guard.exe", "e_sqlite3.dll"):
+            shutil.copy2(exe.with_name(name), portable / name)
+        (portable / "portable.flag").touch()
+        (data / "layout.json").write_text(
+            r'{"version":2,"displays":[{"device_id":"\\\\.\\DISPLAY1","resolution":{"width":1920,"height":1080},"fences":[]}]}',
+            encoding="utf-8",
+        )
+        launch = [portable / "DeskKit.exe"]
+    process = subprocess.Popen(launch)
+    try:
+        tray = wait_for(lambda: owned(process.pid, "DeskKit.Tray"), "The preview tray did not start")
+        if verify_registration:
+            def app_owns_hotkey():
+                if register(None, 77, 0x4001, 0x58):
+                    assert unregister(None, 77)
+                    return False
+                return c.get_last_error() == 1409  # ERROR_HOTKEY_ALREADY_REGISTERED
+
+            wait_for(app_owns_hotkey, "DeskKit did not reserve Alt+X")
+            print("Windows confirmed DeskKit owns Alt+X")
+        assert not owned(process.pid, "#32770", "桌匣快捷搜索"), "Search opened eagerly"
+        if args.desktop_input:
+            alt_x()
+        else:
+            assert post(tray, 0x0312, 1, 0x00580001)  # WM_HOTKEY, Alt+X
+        def current_search():
+            window = owned(process.pid, "#32770", "桌匣快捷搜索")
+            return window if window and visible(window) else None
+        panel = wait_for(current_search, "Alt+X did not open search")
+        bounds = w.RECT()
+        assert window_rect(panel, c.byref(bounds))
+        dpi = get_dpi(panel)
+        assert bounds.right - bounds.left == round(640 * dpi / 96)
+        assert bounds.bottom - bounds.top == round(460 * dpi / 96)
+        region = create_region(0, 0, 0, 0)
+        try:
+            radius = round(12 * dpi / 96)
+            assert window_region(panel, region) and not region_contains(region, 0, 0)
+            assert region_contains(region, radius, 1) and region_contains(region, 1, radius)
+        finally:
+            delete_object(region)
+        edit = get_item(panel, 202)
+        listing = get_item(panel, 205)
+        set_text(edit, "核对部署")
+        wait_for(lambda: len(rows(listing)) == 3, "FTS did not include both stores or retained a hidden record")
+        verify_rendered_list(panel, listing, dpi)
+        set_text(edit, "核对")
+        wait_for(lambda: len(rows(listing)) == 3, "Two-character Chinese query failed")
+        set_text(edit, '"yes"')
+        wait_for(lambda: rows(listing) == ["便签 · 出发记录"], "Literal quote query or body indexing failed")
+        set_text(edit, "核对部署")
+        key(edit, 9)
+        wait_for(lambda: rows(listing) == ["便签 · 出发记录"], "Tab did not select notes")
+        key(edit, 9)
+        wait_for(lambda: len(rows(listing)) == 2 and all(row.startswith("待办") for row in rows(listing)), "Tab did not select todos")
+        key(edit, 40)
+        wait_for(lambda: send(listing, 0x188, 0, 0) == 1, "Arrow Down did not select the second result")
+        selected = rows(listing)[1].split(" · ", 1)[1]
+        key(edit, 13)
+        todo = wait_for(lambda: owned(process.pid, "#32770", "待办"), "Enter did not open the todo panel")
+        assert not alive(panel)
+        todos = get_item(todo, 104)
+        selected_index = send(todos, 0x188, 0, 0)
+        assert selected_index >= 0 and text(todos, 0x189, selected_index).endswith(selected)
+        assert search_source() == before, "Searching and opening a todo changed the source database"
+
+        if args.mounted:
+            restored = wait_for(lambda: owned(process.pid, "DeskKit.Note", "出发记录"), "Host did not restore the fixture note")
+            assert post(restored, 0x10, 0, 0)
+            wait_for(lambda: not alive(restored), "The restored fixture note did not close")
+        assert post(tray, 0x111, 11, 0)
+        panel = wait_for(current_search, "Tray command did not open note search")
+        edit, listing = get_item(panel, 202), get_item(panel, 205)
+        set_text(edit, '"yes"')
+        wait_for(lambda: rows(listing) == ["便签 · 出发记录"], "The fixture note was not found")
+        key(edit, 13)
+        note_window = wait_for(lambda: owned(process.pid, "DeskKit.Note", "出发记录"), "Enter did not open the selected note")
+        assert '"yes"' in text(get_item(note_window, 302), 0x0D)
+        assert not alive(panel)
+        assert post(note_window, 0x10, 0, 0)
+        wait_for(lambda: not alive(note_window), "The selected note did not close")
+
+        run("--note", "edit", note, "更新的便签", "新关键词")
+        assert post(tray, 0x111, 11, 0)  # the normal tray search command
+        panel = wait_for(current_search, "Tray command did not reopen search")
+        edit, listing = get_item(panel, 202), get_item(panel, 205)
+        set_text(edit, "新关键词")
+        wait_for(lambda: rows(listing) == ["便签 · 更新的便签"], "Reopening retained a stale index")
+        key(edit, 27)
+        wait_for(lambda: not alive(panel), "Escape did not destroy the panel")
+        if args.mounted:
+            subprocess.run([launch[0], "--desktop-menu-action", "search"], timeout=5, check=True)
+        else:
+            assert post(tray, 0x111, 11, 0)
+        panel = wait_for(current_search, "Search did not reopen after Escape")
+        if get_foreground() == panel:
+            assert foreground(todo), "Could not foreground the todo panel"
+        else:
+            assert post(panel, 0x0006, 1, 0)  # A non-input session cannot foreground this panel.
+            assert post(panel, 0x0006, 0, todo)  # WM_ACTIVATE / WA_INACTIVE
+        wait_for(lambda: not alive(panel), "Deactivation did not destroy the panel")
+        changed = search_source()
+        assert post(tray, 0x111, 11, 0)
+        panel = wait_for(current_search, "Search did not reopen after deactivation")
+        set_text(get_item(panel, 202), "关键词")
+        wait_for(lambda: len(rows(get_item(panel, 205))) == 1, "Final search did not finish")
+        key(get_item(panel, 202), 27)
+        wait_for(lambda: not alive(panel), "Final panel did not close")
+        assert search_source() == changed, "Searching changed the source database"
+        assert post(tray, 0x111, 2, 0) and process.wait(timeout=5) == 0
+        if verify_registration:
+            assert register(None, 77, 0x4001, 0x58) and unregister(None, 77), "Alt+X was not released"
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)
+
+print(f"{'mounted host and desktop command' if args.mounted else 'isolated preview'}; "
+      f"{'system Alt+X' if args.desktop_input else 'WM_HOTKEY'}; FTS5 literal/Chinese/body; categories; "
+      "Enter opens selected note and todo; Escape/deactivate; fresh index; read-only search passed")

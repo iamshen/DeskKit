@@ -9,6 +9,7 @@ internal enum DesktopMenuAction
     NewFence,
     MapFolder,
     ToggleVisibility,
+    OpenSearch,
     Exit
 }
 
@@ -22,6 +23,7 @@ internal static class DesktopMenuActions
         (DesktopMenuAction.NewFence, new("new-fence", "新建格子")),
         (DesktopMenuAction.MapFolder, new("map-folder", "映射文件夹到桌面")),
         (DesktopMenuAction.ToggleVisibility, new("toggle-visibility", "隐藏或显示桌面图标")),
+        (DesktopMenuAction.OpenSearch, new("search", "快捷搜索（Alt+X）")),
         (DesktopMenuAction.Exit, new("exit", "退出并恢复原生桌面"))
     ];
 

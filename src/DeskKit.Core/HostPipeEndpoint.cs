@@ -36,7 +36,7 @@ public sealed class HostPipeEndpoint
     public bool IsCurrentSessionClient(NamedPipeServerStream pipe) =>
         GetNamedPipeClientSessionId(pipe.SafePipeHandle, out uint clientSessionId) && clientSessionId == sessionId;
 
-    public async Task<byte[]?> RequestAsync(ReadOnlyMemory<byte> request)
+    public async Task<byte[]?> RequestAsync(ReadOnlyMemory<byte> request, Action<uint>? onVerifiedServer = null)
     {
         using var client = new NamedPipeClientStream(
             ".", name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
@@ -44,6 +44,9 @@ public sealed class HostPipeEndpoint
         if (!GetNamedPipeServerSessionId(client.SafePipeHandle, out uint serverSessionId) || serverSessionId != sessionId ||
             !userSid.Equals(client.GetAccessControl().GetOwner(typeof(SecurityIdentifier))))
             throw new UnauthorizedAccessException("The host pipe owner or session could not be verified.");
+
+        if (onVerifiedServer is not null && GetNamedPipeServerProcessId(client.SafePipeHandle, out uint processId))
+            onVerifiedServer(processId);
 
         using var deadline = new CancellationTokenSource(HostProtocol.TimeoutMilliseconds);
         await client.WriteAsync(request, deadline.Token).ConfigureAwait(false);
@@ -57,4 +60,8 @@ public sealed class HostPipeEndpoint
     [DllImport("kernel32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetNamedPipeServerSessionId(SafePipeHandle pipe, out uint sessionId);
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
 }
