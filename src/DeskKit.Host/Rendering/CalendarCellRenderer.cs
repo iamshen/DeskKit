@@ -7,11 +7,11 @@ namespace DeskKit.Host.Rendering;
 
 public sealed class CalendarCellRenderer : IDisposable
 {
-    private readonly FenceDrawing drawing = new();
+    private readonly WidgetRowDrawing rows = new();
     public void Draw(nint dc, int width, int height, uint dpi, string day, string lunar,
         bool today, bool selected, bool adjacent, string holiday)
-        => drawing.DrawCalendarCell(dc, width, height, dpi, day, lunar, today, selected, adjacent, holiday);
-    public void Dispose() => drawing.Dispose();
+        => rows.Drawing.DrawCalendarCell(dc, width, height, dpi, day, lunar, today, selected, adjacent, holiday);
+    public void Dispose() => rows.Dispose();
 }
 
 internal sealed unsafe partial class FenceDrawing

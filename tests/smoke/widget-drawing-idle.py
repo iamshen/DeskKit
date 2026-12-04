@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import time
 
-from calendar_window import api, child, owned, publish, root, send, text
+from calendar_window import api, child, is_window, owned, publish, root, send, text
 from portable_fixture import prepare_empty_layout
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -79,6 +79,10 @@ def measure(source):
             assert text(preview) == "静置后仍能绘制  Desktop notes"
             assert send(todo_list, 0x18B, 0, 0) == 1
             assert text(child(calendar, 110))
+            send(calendar, 0x10, 0, 0)
+            assert not is_window(calendar)
+            assert redraw_window(todo, None, None, 0x185)
+            assert visible(todo_list) and send(todo_list, 0x18B, 0, 0) == 1
             send(tray, 0x111, 2, 0)
             assert process.wait(timeout=5) == 0
             return hot, idle, elapsed

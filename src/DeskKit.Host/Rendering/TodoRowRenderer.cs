@@ -8,16 +8,16 @@ namespace DeskKit.Host.Rendering;
 
 public sealed class TodoRowRenderer : IDisposable
 {
-    private readonly FenceDrawing drawing = new();
+    private readonly WidgetRowDrawing rows = new();
 
     public void Draw(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
         bool completed, bool selected, int priority, string deadline = "")
     {
         if (right > left && bottom > top)
-            drawing.DrawTodoRow(dc, left, top, right, bottom, dpi, text, completed, selected, priority, deadline);
+            rows.Drawing.DrawTodoRow(dc, left, top, right, bottom, dpi, text, completed, selected, priority, deadline);
     }
 
-    public void Dispose() => drawing.Dispose();
+    public void Dispose() => rows.Dispose();
 }
 
 internal sealed unsafe partial class FenceDrawing

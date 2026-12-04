@@ -33,7 +33,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     internal bool HardwareTarget { get; private set; }
 
-    internal FenceDrawing(bool drawText = true, bool fenceFormats = true, int textSize = 12, string fontFamily = "default")
+    internal FenceDrawing(bool drawText = true, bool fenceFormats = true, int textSize = 12, string fontFamily = "default",
+        bool widgetFormats = false)
     {
         try
         {
@@ -61,12 +62,15 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 "Consolas" => FindFamily("Consolas", "Courier New"),
                 _ => FindFamily("Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI")
             };
+            if (widgetFormats || fenceFormats)
+            {
+                gridText = CreateFormat(westernFamily, textSize, 400, true, true);
+                listText = CreateFormat(westernFamily, textSize, 400, false, false);
+            }
             if (!fenceFormats)
                 return;
             titleText = CreateFormat(westernFamily, textSize + 1, 600, false, false);
             tabText = CreateFormat(westernFamily, textSize, 500, false, true);
-            gridText = CreateFormat(westernFamily, textSize, 400, true, true);
-            listText = CreateFormat(westernFamily, textSize, 400, false, false);
             expandedText = CreateFormat(westernFamily, textSize, 400, true, false, trim: false);
         }
         catch

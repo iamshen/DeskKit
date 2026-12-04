@@ -10,6 +10,8 @@
 
 [四窗托管工作集的自然收集对照](../archive/2026-12-04-reduce-visible-widget-residency/delivery.md)分别记录主机交替配对及沙盒真实部署的原始减量。
 
+[待办与月历共用软件绘图资源](../archive/2026-12-04-share-widget-row-renderer/delivery.md)在正式安全挂载的两对四窗静置中减少 1.31–1.41 MB。首次与逐窗关闭后的最终静置未观察到同量级收益，25 MB 指标继续开放。
+
 ## 2. 可见组合复验
 
 App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。
