@@ -347,13 +347,18 @@ def verify_file_actions(search_dialog, tray, cache, source_file, shortcut, targe
     wait_for(lambda: len(rows(listing)) == 2, "File source or configured boundary is incorrect")
     assert any(row.startswith(source_file.name) for row in rows(listing))
     assert any(row.startswith(shortcut.name) for row in rows(listing))
+    expected = rows(listing)
+    set_text(edit, "无匹配文件")
+    wait_for(lambda: not rows(listing), "Previous file results did not clear")
+    set_text(edit, "路径")
+    wait_for(lambda: rows(listing) == expected, "Two-character query lost a file or changed its order")
     with closing(sqlite3.connect((cache / "search-files.db").as_uri() + "?mode=ro", uri=True)) as db:
         before, = db.execute("SELECT rowid FROM indexed_files WHERE file_path=?", (str(shortcut),)).fetchone()
     key(edit, 27)
     wait_for(lambda: not alive(panel), "File panel did not close")
     renamed = source_file.with_name("隔离路径更新.txt")
     source_file.rename(renamed)
-    panel, edit, listing = open_query("路径更新")
+    panel, edit, listing = open_query("更新")
     wait_for(lambda: len(rows(listing)) == 1 and rows(listing)[0].startswith(renamed.name), "Incremental rename was not found")
     with closing(sqlite3.connect((cache / "search-files.db").as_uri() + "?mode=ro", uri=True)) as db:
         after, = db.execute("SELECT rowid FROM indexed_files WHERE file_path=?", (str(shortcut),)).fetchone()
@@ -384,6 +389,7 @@ def verify_file_actions(search_dialog, tray, cache, source_file, shortcut, targe
 
 
 with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.everything else None) as path:
+    path = Path(path).resolve()
     data = Path(path) / "data"
 
     def run(domain, *arguments):

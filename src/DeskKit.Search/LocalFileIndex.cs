@@ -158,7 +158,7 @@ public sealed class LocalFileIndex : IDisposable
             return [];
         using var command = database.CreateCommand();
         command.CommandText = term.IsShort
-            ? "SELECT file_path FROM search_index WHERE instr(file_name,$query)>0 OR instr(extension,$query)>0 ORDER BY file_name,file_path LIMIT $limit"
+            ? "SELECT file_path FROM indexed_files WHERE instr(file_name,$query)>0 OR instr(extension,$query)>0 ORDER BY file_name,file_path LIMIT $limit"
             : "SELECT file_path FROM search_index WHERE search_index MATCH $query ORDER BY bm25(search_index,5,0,1),file_name,file_path LIMIT $limit";
         command.Parameters.AddWithValue("$query", term.Value);
         command.Parameters.AddWithValue("$limit", QuickSearchIndex.ResultLimit);
