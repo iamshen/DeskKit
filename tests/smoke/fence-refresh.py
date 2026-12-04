@@ -134,10 +134,11 @@ def additions(preview, blank):
     raise TimeoutError(f"file name or icon pixels did not appear: found={first}")
 
 
-def verify(preview, folder, cold_rounds, warm_rounds):
+def verify(preview, folder, cold_rounds, warm_rounds, require_icon_budget):
     file = folder / "sample.txt"
     blank = preview.capture()
     over = []
+    over_icons = []
     rounds = [("cold", 1.3)] * cold_rounds + [("warm", 0.12)] * warm_rounds
     for index, (kind, wait) in enumerate(rounds, start=1):
         time.sleep(wait)
@@ -148,9 +149,12 @@ def verify(preview, folder, cold_rounds, warm_rounds):
         icon = preview.submitted(start, 1, 1)
         file_add = milliseconds(start, name)
         visible_add = milliseconds(start, seen_name)
+        visible_icon = milliseconds(start, seen_icon)
+        if visible_icon > 200:
+            over_icons.append(index)
         print(f"{kind} {index} add_name_frame={file_add:.1f}ms "
               f"pixel_upper={visible_add:.1f}ms "
-              f"icon_frame={milliseconds(start, icon):.1f}ms icon_pixel_upper={milliseconds(start, seen_icon):.1f}ms",
+              f"icon_frame={milliseconds(start, icon):.1f}ms icon_pixel_upper={visible_icon:.1f}ms",
               flush=True)
 
         time.sleep(wait)
@@ -173,6 +177,8 @@ def verify(preview, folder, cold_rounds, warm_rounds):
     print(f"burst coalesced: empty_frame={milliseconds(start, settled):.1f}ms", flush=True)
     if over:
         raise AssertionError(f"file name or deletion exceeded the 200ms frame or pixel upper bound in rounds {over}")
+    if require_icon_budget and over_icons:
+        raise AssertionError(f"full Shell icon exceeded the 200ms pixel upper bound in rounds {over_icons}")
 
 
 def verify_replaced_icon(preview, folder):
@@ -206,6 +212,10 @@ def verify_replaced_icon(preview, folder):
     additions(preview, blank)
     preview.submitted(start, 1, 1)
     assert preview.capture()[1] == replaced, "Replacement differs from a freshly loaded folder icon"
+    start = ticks()
+    item.rmdir()
+    preview.submitted(start, 0, 0)
+    preview.changed(blank, lambda actual, empty: actual == empty)
     print("Same-path replacement matches freshly loaded Shell folder pixels")
 
 
@@ -247,12 +257,43 @@ def verify_retained_selection(preview, folder):
     print("Selection followed the original file after sorting and cleared on removal")
 
 
+def verify_renamed_icon(preview, folder):
+    initial = folder / "source.txt"
+    renamed = folder / "target.cmd"
+    blank = preview.capture()
+    start = ticks()
+    initial.touch()
+    additions(preview, blank)
+    preview.submitted(start, 1, 1)
+    previous = preview.capture()
+
+    time.sleep(1.3)
+    start = ticks()
+    initial.rename(renamed)
+    observed = preview.changed(previous, lambda frame, before: all(actual != old and actual != empty
+                               for actual, old, empty in zip(frame, before, blank)))
+    rename_upper = milliseconds(start, observed)
+    preview.submitted(start, 1, 1)
+    renamed_frame = preview.capture()
+    start = ticks()
+    renamed.unlink()
+    preview.submitted(start, 0, 0)
+    preview.changed(blank, lambda actual, empty: actual == empty)
+    start = ticks()
+    renamed.touch()
+    additions(preview, blank)
+    preview.submitted(start, 1, 1)
+    assert preview.capture() == renamed_frame, "Renamed item differs from a freshly loaded item"
+    print(f"Rename matches fresh Shell pixels: pixel_upper={rename_upper:.1f}ms")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", nargs="?", type=Path, default=Path(__file__).resolve().parents[2] /
                         "src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
     parser.add_argument("--cold-rounds", type=int, default=2)
     parser.add_argument("--warm-rounds", type=int, default=3)
+    parser.add_argument("--require-icon-budget", action="store_true")
     args = parser.parse_args()
 
     previous_dpi = set_dpi(w.HANDLE(-4))
@@ -282,9 +323,10 @@ def main():
                 preview = Preview(process, hwnd)
                 try:
                     time.sleep(0.25)  # Initial mapped snapshot and listener are ready before measuring.
-                    verify(preview, folder, args.cold_rounds, args.warm_rounds)
+                    verify(preview, folder, args.cold_rounds, args.warm_rounds, args.require_icon_budget)
                     verify_retained_selection(preview, folder)
                     verify_replaced_icon(preview, folder)
+                    verify_renamed_icon(preview, folder)
                 finally:
                     preview.close()
                 assert post(hwnd, 0x0010, 0, 0) and process.wait(timeout=3) == 0

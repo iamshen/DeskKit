@@ -49,7 +49,7 @@
 
 - 格子工作集的大头可来自硬件驱动和 Shell 图标扩展，单独删 DIB 不够。UpdateLayeredWindow 后可释放自有 DC、DIB 和 D2D/DWrite 目标，按需重建硬件帧。Shell 图标批量放进短生命周期同 exe 子进程，仍保留原生图标和覆盖。fence-memory.ps1 读真实工作集、捕获静置后选中重绘并复查无子进程残留。
 
-- 目录格子的 100 ms 合并窗口可用于提前恢复冷 Direct2D 资源。窗口线程先提交文件名和删除，异步 Shell 结果只补当前可见项。fence-refresh.py 以 QPC 标记实际层窗口提交，并以 PrintWindow 验证名称、图标和删除像素；采样上界与帧提交分开记录。
+- 目录格子的 100 ms 合并窗口可用于提前恢复冷 Direct2D 资源。窗口线程先提交文件名和删除，异步 Shell 结果只补当前可见项。fence-refresh.py 以 QPC 标记实际层窗口提交，并以 PrintWindow 验证名称、图标和删除像素；采样上界与帧提交分开记录。冷 Shell 图标只有提前发送当前视口可容纳的实际路径才获得稳定减量。每批只尝试一个，读取器忙时跳过，发布时按可见文件完整身份采用。
 
 - 待办自绘原生列表需保留 `LBS_HASSTRINGS`，用 `LB_ADDSTRING` 提供辅助技术读取的完成状态和正文。`LB_GETITEMRECT` 以 `LB_ERR` 代表失败。`tests/smoke/todo-panel.ps1` 使用 MSAA 读名称，并通过 `PrintWindow` 默认标志从普通对话框读取勾选与删除线像素。
 

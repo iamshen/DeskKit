@@ -15,6 +15,14 @@ internal static class FenceIconCommand
     internal static async Task<IReadOnlyDictionary<string, FenceIconPixels>> LoadAsync(string[] paths)
     {
         await RequestGate.WaitAsync().ConfigureAwait(false);
+        return await LoadWhileHoldingGateAsync(paths).ConfigureAwait(false);
+    }
+
+    internal static Task<IReadOnlyDictionary<string, FenceIconPixels>>? TryPrefetch(string path) => RequestGate.Wait(0)
+        ? Task.Run(() => LoadWhileHoldingGateAsync([path])) : null;
+
+    private static async Task<IReadOnlyDictionary<string, FenceIconPixels>> LoadWhileHoldingGateAsync(string[] paths)
+    {
         try
         {
             var icons = new Dictionary<string, FenceIconPixels>(StringComparer.OrdinalIgnoreCase);

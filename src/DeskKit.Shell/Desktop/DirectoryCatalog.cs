@@ -20,16 +20,28 @@ public static class DirectoryCatalog
         return [.. sources];
     }
 
+    public static DirectoryEntry? TryReadEntry(string path)
+    {
+        try
+        {
+            FileAttributes attributes = File.GetAttributes(path);
+            return CreateEntry((attributes & FileAttributes.Directory) != 0 ? new DirectoryInfo(path) : new FileInfo(path));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static DirectoryEntry CreateEntry(FileSystemInfo entry) => new(entry.Name, entry.FullName, entry.Attributes)
+    {
+        Length = entry is FileInfo file ? file.Length : 0,
+        LastWriteTimeUtc = entry.LastWriteTimeUtc
+    };
+
     public static DirectoryEntry[] Read(DirectorySource source)
     {
         var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };
         var directory = new DirectoryInfo(source.Path);
         return directory.EnumerateFileSystemInfos("*", options)
-            .Select(entry => new DirectoryEntry(entry.Name, entry.FullName, entry.Attributes)
-            {
-                Length = entry is FileInfo file ? file.Length : 0,
-                LastWriteTimeUtc = entry.LastWriteTimeUtc
-            })
+            .Select(CreateEntry)
             .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(entry => entry.Name, StringComparer.Ordinal)
             .ToArray();

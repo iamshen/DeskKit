@@ -15,11 +15,15 @@ public sealed class DirectoryChangeMonitor : IDisposable
     private readonly Channel<byte> signal = Channel.CreateBounded<byte>(1);
     private readonly Timer timer;
     private readonly Action<IReadOnlyList<DirectorySource>>? batchStarting;
+    private readonly Action<string, string?>? iconHint;
+    private bool hinted;
     private bool disposed;
 
-    public DirectoryChangeMonitor(IEnumerable<DirectorySource> sources, Action<IReadOnlyList<DirectorySource>>? batchStarting = null)
+    public DirectoryChangeMonitor(IEnumerable<DirectorySource> sources, Action<IReadOnlyList<DirectorySource>>? batchStarting = null,
+        Action<string, string?>? iconHint = null)
     {
         this.batchStarting = batchStarting;
+        this.iconHint = iconHint;
         timer = new Timer(_ => PublishBatch());
         try
         {
@@ -93,10 +97,11 @@ public sealed class DirectoryChangeMonitor : IDisposable
                            NotifyFilters.Size | NotifyFilters.Attributes
         };
         watchers.Add(watcher);
-        watcher.Created += (_, _) => QueueBatch(sources);
+        bool mapped = iconHint is not null && sources.Any(source => source.Kind == DirectorySourceKind.Mapped);
+        watcher.Created += (_, args) => QueueBatch(sources, mapped ? args.FullPath : null);
         watcher.Deleted += (_, _) => QueueBatch(sources);
         watcher.Changed += (_, _) => QueueBatch(sources);
-        watcher.Renamed += (_, _) => QueueBatch(sources);
+        watcher.Renamed += (_, args) => QueueBatch(sources, mapped ? args.FullPath : null, mapped ? args.OldFullPath : null);
         watcher.Error += (_, error) =>
         {
             if (error.GetException() is InternalBufferOverflowException)
@@ -111,9 +116,10 @@ public sealed class DirectoryChangeMonitor : IDisposable
         watcher.EnableRaisingEvents = true;
     }
 
-    private void QueueBatch(DirectorySource[] sources)
+    private void QueueBatch(DirectorySource[] sources, string? arrived = null, string? oldPath = null)
     {
         List<DirectorySource>? affected = null;
+        bool sendHint;
         lock (gate)
         {
             if (disposed)
@@ -126,10 +132,14 @@ public sealed class DirectoryChangeMonitor : IDisposable
                 if (pending.Add(source) && batchStarting is not null)
                     (affected ??= []).Add(source);
             }
+            sendHint = iconHint is not null && arrived is not null && !hinted;
+            hinted |= sendHint;
         }
 
         if (affected is not null)
             batchStarting!(affected);
+        if (sendHint)
+            iconHint!(arrived!, oldPath);
     }
 
     private void PublishBatch()
@@ -143,6 +153,7 @@ public sealed class DirectoryChangeMonitor : IDisposable
 
             ready.UnionWith(pending);
             pending.Clear();
+            hinted = false;
             signal.Writer.TryWrite(0);
         }
     }

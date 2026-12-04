@@ -57,6 +57,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         else
         {
             rollup.Reset(Hwnd);
+            icons.DiscardPrefetch();
             entered = false;
             hover = -1;
             headerMouseWindow = 0;
@@ -163,6 +164,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     {
         string? selectedPath = selection >= 0 ? items[selection].FullPath : null;
         items = snapshot;
+        var (first, last) = VisibleItemRange(Cells());
+        icons.AcceptPrefetch(items, first, last);
         selection = -1;
         if (selectedPath is not null)
         {
@@ -199,6 +202,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     public void ShowDirectory(string nextTitle, IReadOnlyList<FenceItem> snapshot)
     {
         Interlocked.Exchange(ref pendingItems, null);
+        Interlocked.Exchange(ref pendingIconHint, null);
+        icons.DiscardPrefetch();
         title = nextTitle;
         items = snapshot;
         scroll = scrollStart = scrollTarget = 0;
@@ -310,18 +315,10 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         float maximum = cells.MaximumScroll(items.Count, height * 96f / dpi);
         scroll = Math.Min(scroll, maximum);
         scrollTarget = Math.Min(scrollTarget, maximum);
-        int first = (int)(scroll / cells.RowStride) * cells.Columns;
-        int last = Math.Min(items.Count, first + cells.Columns * (cells.VisibleRows + (scroll % cells.RowStride > 0 ? 1 : 0)));
-        Task? pending = icons.Use(items, first, collapsed ? first : last);
+        var (first, last) = VisibleItemRange(cells);
+        Task? pending = icons.Use(items, first, last);
         if (!waitForIcons && pending is not null)
-        {
-            _ = pending.ContinueWith(_ =>
-            {
-                nint window = Hwnd;
-                if (window != 0)
-                    PostMessageW(window, IconsReady, 0, 0);
-            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-        }
+            WatchIconCompletion(pending);
 
         drawing ??= new FenceDrawing(textSize: appearance.TextSize, fontFamily: appearance.FontFamily);
         try { Draw(waitForIcons); }
@@ -562,6 +559,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 break;
             case DirectoryBatchStarting:
                 window.WarmForDirectoryBatch();
+                return 0;
+            case DirectoryIconHint:
+                window.PrefetchVisibleIcon();
                 return 0;
             case IconsReady:
                 if (window.icons.HasCompleted)

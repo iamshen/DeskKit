@@ -227,13 +227,26 @@ internal sealed partial class FenceSession : IDisposable
 
         try
         {
-            var watchedViews = views.Select(view => (view.Window, view.Sources)).ToArray();
+            var watchedViews = views.Select(view => (view.Window, view.Sources,
+                HintDirectory: view.MappedRoot is not null && view.Sources.Length == 1 ? view.Sources[0].Path : null)).ToArray();
+            foreach (var view in watchedViews)
+                view.Window.ConfigureIconPrefetch(view.HintDirectory, FenceIconCommand.TryPrefetch);
             monitor = new DirectoryChangeMonitor(roots, affected =>
             {
                 foreach (var view in watchedViews)
                 {
                     if (IncludesChangedSource(view.Sources, affected))
                         view.Window.QueueDirectoryBatchStart();
+                }
+            }, (path, oldPath) =>
+            {
+                if (DirectoryCatalog.TryReadEntry(path) is not { } entry || !IsVisibleEntry(entry))
+                    return;
+                string? parent = Path.GetDirectoryName(path);
+                foreach (var view in watchedViews)
+                {
+                    if (view.HintDirectory is not null && StringComparer.OrdinalIgnoreCase.Equals(view.HintDirectory, parent))
+                        view.Window.QueueIconHint(ToFenceItem(entry), oldPath);
                 }
             });
             stopping = new CancellationTokenSource();
@@ -290,7 +303,7 @@ internal sealed partial class FenceSession : IDisposable
             {
                 foreach (var entry in DirectoryCatalog.Read(source))
                 {
-                    if ((entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0 && paths.Add(entry.FullPath) && (include is null || include(entry)))
+                    if (IsVisibleEntry(entry) && paths.Add(entry.FullPath) && (include is null || include(entry)))
                         items.Add(entry);
                 }
             }
@@ -301,8 +314,12 @@ internal sealed partial class FenceSession : IDisposable
         }
         return DirectoryEntryOrder.Sort(items, placement?.SortBy ?? FenceSort.Name, placement?.Descending ?? false,
                 placement?.ActiveTab?.ManualOrder)
-            .Select(entry => new FenceItem(entry.Name, entry.FullPath, entry.Attributes, entry.Length, entry.LastWriteTimeUtc)).ToArray();
+            .Select(ToFenceItem).ToArray();
     }
+
+    private static bool IsVisibleEntry(DirectoryEntry entry) => (entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0;
+
+    private static FenceItem ToFenceItem(DirectoryEntry entry) => new(entry.Name, entry.FullPath, entry.Attributes, entry.Length, entry.LastWriteTimeUtc);
 
     internal static FenceAppearance Appearance(LayoutTheme global, FencePlacement? placement = null)
     {

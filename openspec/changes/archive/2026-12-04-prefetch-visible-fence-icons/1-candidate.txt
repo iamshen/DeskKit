@@ -1,0 +1,13 @@
+cold 1 add_name_frame=114.7ms pixel_upper=122.8ms icon_frame=114.7ms icon_pixel_upper=122.8ms
+cold 1 delete_frame=107.5ms pixel_upper=138.8ms
+cold 2 add_name_frame=120.3ms pixel_upper=172.8ms icon_frame=121.5ms icon_pixel_upper=172.8ms
+cold 2 delete_frame=115.1ms pixel_upper=155.9ms
+cold 3 add_name_frame=106.5ms pixel_upper=181.9ms icon_frame=107.8ms icon_pixel_upper=181.9ms
+cold 3 delete_frame=120.0ms pixel_upper=127.6ms
+warm 4 add_name_frame=112.8ms pixel_upper=127.2ms icon_frame=114.0ms icon_pixel_upper=127.2ms
+warm 4 delete_frame=109.8ms pixel_upper=187.2ms
+warm 5 add_name_frame=113.1ms pixel_upper=191.7ms icon_frame=114.1ms icon_pixel_upper=191.7ms
+warm 5 delete_frame=112.9ms pixel_upper=189.9ms
+burst coalesced: empty_frame=108.3ms
+Selection followed the original file after sorting and cleared on removal
+Same-path replacement matches freshly loaded Shell folder pixels
