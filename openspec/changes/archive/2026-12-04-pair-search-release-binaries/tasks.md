@@ -1,0 +1,1 @@
+- [x] 全新工作树无默认 CLI；使用 5ae3197 解压包运行 quick-search.py --measure-rendering --files --published-app，退出 0。工作集打开 29040640 B、关闭 21057536 B，Alt+X 注册通过。

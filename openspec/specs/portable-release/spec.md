@@ -12,3 +12,10 @@ DeskKit SHALL 从当前源码打包 Windows x64 Native AOT 宿主、守护、CLI
 #### Scenario: 在独立目录运行
 - **WHEN** 用户将发布包解压到可写目录并启动 DeskKit.exe
 - **THEN** 宿主可被随包 CLI 查询，数据库和缓存位于便携目录。
+
+### Requirement: 搜索冒烟使用配套便携程序
+DeskKit 的搜索冒烟 SHALL 优先使用指定宿主同目录的发布 CLI 创建测试资料。
+
+#### Scenario: 使用解压便携包
+- **WHEN** 指定包中的宿主且同目录存在 CLI
+- **THEN** 以同包 CLI 填充临时资料并在指定宿主执行查询。

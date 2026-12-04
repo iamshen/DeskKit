@@ -41,6 +41,8 @@ root = Path(__file__).resolve().parents[2]
 publish = "bin/Release/net11.0-windows/win-x64/publish"
 exe = args.published_app or root / "src/DeskKit.App" / publish / "DeskKit.exe"
 cli = root / "src/DeskKit.Cli" / publish / "deskkit-cli.exe"
+if args.published_app and (exe.parent / "deskkit-cli.exe").is_file():
+    cli = exe.parent / "deskkit-cli.exe"
 user = c.WinDLL("user32", use_last_error=True)
 gdi = c.WinDLL("gdi32", use_last_error=True)
 lresult = c.c_ssize_t
