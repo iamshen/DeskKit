@@ -146,6 +146,16 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-ui-") as data:
                 send(items, 0x189, row_index, c.addressof(row_text))
                 visible.append(row_text.value)
             assert any("窗口会议" in row for row in visible), visible
+            # From tomorrow move six more days to the next weekly occurrence.
+            for step in range(6):
+                selected_index = next(i for i in range(100, 142) if "已选择" in text(child(panel, i)))
+                send(child(panel, selected_index), 0x100, 0x27, 0)
+            recurring_rows = []
+            for row_index in range(send(items, 0x18b, 0, 0)):
+                row_text = c.create_unicode_buffer(256)
+                send(items, 0x189, row_index, c.addressof(row_text))
+                recurring_rows.append(row_text.value)
+            assert any("窗口会议" in row for row in recurring_rows), recurring_rows
             send(child(panel, 3), 0xf5, 0, 0)
             send(child(panel, 2), 0xf5, 0, 0)
             names = [text(child(panel, i)) for i in range(100, 142)]

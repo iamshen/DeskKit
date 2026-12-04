@@ -51,15 +51,20 @@ public sealed class CalendarStore(string dataDirectory)
         command.CommandText = """
             SELECT id,title,start_at,end_at,coalesce(remind_before_minutes,15),
                 coalesce(remind_type,'toast'),repeat_rule,coalesce(color_tag,'work')
-            FROM calendar_events WHERE start_at < $end AND end_at > $start ORDER BY start_at,id
+            FROM calendar_events WHERE start_at < $end AND (end_at > $start OR repeat_rule IN ('daily','weekly','monthly','yearly'))
             """;
         command.Parameters.AddWithValue("$start", start);
         command.Parameters.AddWithValue("$end", end);
         using var reader = command.ExecuteReader();
         List<CalendarEvent> events = [];
         while (reader.Read())
-            events.Add(new(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3),
-                reader.GetInt32(4), reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetString(7)));
+            CalendarRecurrence.Append(events, new(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3),
+                reader.GetInt32(4), reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetString(7)), start, end);
+        events.Sort((left, right) =>
+        {
+            int byStart = left.StartAt.CompareTo(right.StartAt);
+            return byStart != 0 ? byStart : string.CompareOrdinal(left.Id, right.Id);
+        });
         return events;
     }
 
