@@ -41,6 +41,8 @@
 - Windows PowerShell 5.1 无 BOM 时可能用系统代码页解析 UTF-8 源码。含中文对话框标题、产品名或版本资源的 smoke 脚本保留 UTF-8 BOM，使用 powershell.exe -NoProfile -File tests/smoke/conflicts.ps1 复验真实标题与产品名。
 - Win11 22631 的显示桌面会重新挂载 SHELLDLL_DefView。重挂自有子窗口期间若强制写 WINDOWPOS 的 Z 序，SetParent 可能静默失败；临时放行并读回实际父句柄，display.ps1 两轮往返已验证。
 - 文件监听先订阅再枚举，避免两者之间漏掉变化。`FileSystemWatcher` 同一次写入可产生多条通知，按首个事件起 100 ms 合并受影响根，由消费者重读一级快照。`tests/smoke/directory-catalog.ps1` 用两个临时目录验证突发写入无重复输出、重命名和删除同步。
+
+- 轻办公双端联调用 `tests/smoke/widget-sync-two-peers.py`，两端 Syncthing 各自创建配置，以专用 TCP 路径传输快照并切断连接。沙盒映射目录只放控制消息，避免测试直拷快照绕开同步服务。沙盒防火墙 PowerShell CIM 类在 22621 不可用，使用来宾 `netsh` 在私有地址上限定程序和端口。
 - 手动拖拽使用动画当前滚动位置计算落点，格内换位只保存顺序，越过窗界转交 Shell OLE。`tests/smoke/fence-manual-sort.py` 验证拖动中滚动、取消和外拖交接，独立载荷验收用原生 `OleFileData.exe`。
 - 原生格子 HWND 创建初期可能仍为 1×1，位置冒烟等窗口显示并读到实际大小后再注入交互。移动或缩放结束后，通过实际屏幕原点和 DPI 把 HWND 矩形换回 96 DPI 布局坐标，用 `tests/smoke/fence-position.ps1` 比较保存结果与窗口。
 - 贴边裁剪用 `SetWindowRgn`，透明像素会被层级窗口命中测试穿透，所以用当前主题绘制原生细条，包括 0% 透明度的格子。`tests/smoke/fence-rollup.ps1` 同时读窗口区域和 `WindowFromPoint`，验证三边 4 DIP 细条、手动状态重启和悬停恢复。

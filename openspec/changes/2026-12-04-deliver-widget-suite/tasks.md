@@ -33,7 +33,7 @@
 - [x] 4.14 [新建便签默认配色与字号](../archive/2026-12-04-configure-note-defaults/tasks.md)，验证即时新建、旧便签独立、实际渲染和重启读回。
 - [x] 4.21 [配置待办和日程的提醒提示音](../archive/2026-12-04-configure-widget-reminder-sound/tasks.md)，已通过原生弹窗、Shell 通知接收、即时应用及重启读回。
 - [x] 4.15 [运行中的轻办公窗口应用无冲突入站快照](../archive/2026-12-04-apply-widget-sync-live/tasks.md)。真实便携宿主用两个隔离资料目录验证文件到达、四窗刷新、草稿保留和 SQLite 并发访问。
-- [ ] 4.15 实机联调。在启用的实际文件同步目录复验两台设备间的文件抵达、断网及恢复。
+- [x] 4.15 [Syncthing 双端实机联调](../archive/2026-12-04-verify-widget-sync-two-peers/tasks.md)。隔离主机和 Windows Sandbox 各自运行正常产品，经实际 TCP 双向传送快照。专用 TCP 路径中断后，恢复连接触发来宾原进程自动入站。
 - [x] 4.16 [月历倒数日或纪念日](../archive/2026-12-04-show-calendar-milestone/tasks.md)，验证正常入口、日期距离、按年重复、清除和重启。
 
 ## 4. 稳定性与正式验收
