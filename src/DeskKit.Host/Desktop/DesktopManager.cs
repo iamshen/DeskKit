@@ -164,6 +164,51 @@ public static unsafe partial class DesktopManager
     private static long _invalidLayerSince;
     private static nint _observer, _below, _icons, _wallpaper;
 
+    private static readonly List<nint> FenceWindows = [];
+
+    internal static void AttachFenceWindow(nint window)
+    {
+        FenceWindows.Add(window);
+        if (!UpdateFenceParent(window))
+            throw new InvalidOperationException("无法把格子附着到桌面图标层下方。");
+    }
+
+    internal static void DetachFenceWindow(nint window) => FenceWindows.Remove(window);
+
+    private static bool UpdateFenceParent(nint window)
+    {
+        nint layer = GetParent(mountedWindow);
+        if (layer == 0)
+            return false;
+        if (GetParent(window) != layer)
+        {
+            if (!GetWindowRect(window, out Rect bounds))
+                return false;
+            Point origin = new() { X = bounds.Left, Y = bounds.Top };
+            if (!ScreenToClient(layer, ref origin))
+                return false;
+            SetParent(window, layer);
+            return GetParent(window) == layer && SetWindowPos(window, _icons, origin.X, origin.Y, 0, 0, 0x11);
+        }
+
+        return Above(_icons, window) && Above(window, mountedWindow) ||
+            SetWindowPos(window, _icons, 0, 0, 0, 0, 0x13); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+    }
+
+    private static void RefreshFences(bool themeChanged)
+    {
+        foreach (nint window in FenceWindows)
+        {
+            if (!UpdateFenceParent(window))
+                PostQuitMessage(3);
+            if (themeChanged)
+                PostMessageW(window, 0x001A, 0, 0); // WM_SETTINGCHANGE
+        }
+    }
+
+    [DllImport("user32")] private static extern bool ScreenToClient(nint hwnd, ref Point point);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool PostMessageW(nint hwnd, uint message, nuint wparam, nint lparam);
+
     private static void CheckParent()
     {
         if (mountedWindow == 0)
@@ -238,6 +283,7 @@ public static unsafe partial class DesktopManager
         nint parent = GetParent(mountedWindow);
         if (parent != 0 && GetClientRect(parent, out Rect rect) && rect.Right > 0 && rect.Bottom > 0)
             SetWindowPos(mountedWindow, _below, 0, 0, rect.Right, rect.Bottom, 0x10);
+        RefreshFences(false);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -253,7 +299,11 @@ public static unsafe partial class DesktopManager
         }
         if ((hwnd == mountedWindow && message is 0x02E0 or 0x02E3) || // DPI changed / after parent
             (hwnd == _observer && message is 0x007E or 0x001A)) // display / settings changed
+        {
             ResizeToParent();
+            if (hwnd == _observer && message == 0x001A)
+                RefreshFences(true);
+        }
         if (hwnd != _observer && message == 0x10)
         {
             RequestClose();

@@ -1,0 +1,416 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using DeskKit.Host.Desktop;
+
+namespace DeskKit.Host.Rendering;
+
+public sealed unsafe class DesktopFenceWindow : IDisposable
+{
+    public const string NativeClass = "DeskKit.DesktopFence";
+    private const uint ExLayeredToolWindow = 0x00080080;
+    private const uint Child = 0x40000000;
+    private const uint Popup = 0x80000000;
+    private const uint ItemsChanged = 0x8040;
+    private static readonly Dictionary<nint, DesktopFenceWindow> Windows = [];
+    private static bool registered;
+
+    private readonly FenceDrawing drawing;
+    private readonly string title;
+    private readonly bool standalone;
+    private readonly bool list;
+    private readonly bool collapsed;
+    private readonly double requestedWidth;
+    private readonly double requestedHeight;
+    private readonly FenceAppearance appearance;
+    private IReadOnlyList<FenceItem> items;
+    private IReadOnlyList<FenceItem>? pendingItems;
+    private nint dc, bitmap, previousBitmap, pixels;
+    private int width, height;
+    private uint dpi;
+    private int firstRow, wheelRemainder;
+    private int hover = -1, selection = -1;
+    private bool entered, disposed;
+
+    public nint Hwnd { get; private set; }
+    public bool HardwareTarget => drawing.HardwareTarget;
+
+    public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
+        string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string, SafeHandle?> loadIcon,
+        bool list = false, bool collapsed = false)
+    {
+        this.title = title;
+        this.items = items;
+        this.appearance = appearance;
+        this.list = list;
+        this.collapsed = collapsed;
+        requestedWidth = logicalWidth;
+        requestedHeight = collapsed ? FenceTokens.Header : logicalHeight;
+        standalone = host == 0;
+        drawing = new FenceDrawing(loadIcon);
+        try
+        {
+            nint module = GetModuleHandleW(null);
+            if (!registered)
+            {
+                fixed (char* windowClass = NativeClass)
+                {
+                    WindowClass wc = new()
+                    {
+                        Size = (uint)sizeof(WindowClass),
+                        Style = 8, // CS_DBLCLKS
+                        Module = module,
+                        Procedure = &WindowProc,
+                        Name = windowClass,
+                        Cursor = LoadCursorW(0, 32512)
+                    };
+                    if (RegisterClassExW(ref wc) == 0)
+                        throw new Win32Exception();
+                }
+                registered = true;
+            }
+
+            nint parent = standalone ? 0 : GetParent(host);
+            Point origin = new() { X = screenX, Y = screenY };
+            if (!standalone && (parent == 0 || !ScreenToClient(parent, ref origin)))
+                throw new InvalidOperationException("无法识别格子的桌面父层。");
+            Hwnd = CreateWindowExW(ExLayeredToolWindow, NativeClass, title, standalone ? Popup : Child,
+                origin.X, origin.Y, 1, 1, parent, 0, module, 0);
+            if (Hwnd == 0)
+                throw new Win32Exception();
+
+            Windows.Add(Hwnd, this);
+            Render();
+            if (!standalone)
+                DesktopManager.AttachFenceWindow(Hwnd);
+            ShowWindow(Hwnd, 4); // SW_SHOWNOACTIVATE
+            if (appearance.Opacity == 0)
+                SetTimer(Hwnd, 1, 100, 0); // Transparent pixels cannot receive mouse messages.
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public void QueueItems(IReadOnlyList<FenceItem> snapshot)
+    {
+        Interlocked.Exchange(ref pendingItems, snapshot);
+        nint window = Hwnd;
+        if (window != 0)
+            PostMessageW(window, ItemsChanged, 0, 0);
+    }
+
+    public int RunPreview()
+    {
+        if (!standalone)
+            throw new InvalidOperationException("独立格子需要在独立窗口中运行。");
+
+        int result;
+        while ((result = GetMessageW(out Message message, 0, 0, 0)) > 0)
+        {
+            TranslateMessage(ref message);
+            DispatchMessageW(ref message);
+        }
+        return result < 0 ? 1 : 0;
+    }
+
+    public void SavePreview(Stream destination)
+    {
+        if (!standalone || pixels == 0)
+            throw new InvalidOperationException("只有独立预览提供样式截图。");
+
+        // BITMAPV4 preserves the alpha channel and records sRGB masks for readers.
+        const int headerBytes = 14 + 108;
+        int imageBytes = checked(width * height * 4);
+        using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);
+        writer.Write((ushort)0x4D42);
+        writer.Write(headerBytes + imageBytes);
+        writer.Write(0);
+        writer.Write(headerBytes);
+        writer.Write(108);
+        writer.Write(width);
+        writer.Write(-height);
+        writer.Write((ushort)1);
+        writer.Write((ushort)32);
+        writer.Write(3);
+        writer.Write(imageBytes);
+        writer.Write(0L);
+        writer.Write(0L);
+        writer.Write(0x00FF0000u);
+        writer.Write(0x0000FF00u);
+        writer.Write(0x000000FFu);
+        writer.Write(0xFF000000u);
+        writer.Write(0x73524742u);
+        writer.Write(new byte[48]);
+
+        using var row = System.Buffers.MemoryPool<byte>.Shared.Rent(width * 4);
+        Span<byte> rgba = row.Memory.Span[..(width * 4)];
+        for (int y = 0; y < height; y++)
+        {
+            new ReadOnlySpan<byte>((byte*)pixels + y * width * 4, width * 4).CopyTo(rgba);
+            for (int x = 0; x < rgba.Length; x += 4)
+            {
+                int alpha = rgba[x + 3];
+                if (alpha is <= 0 or >= 255)
+                    continue;
+                for (int channel = x; channel < x + 3; channel++)
+                    rgba[channel] = (byte)Math.Min(255, (rgba[channel] * 255 + alpha / 2) / alpha);
+            }
+            writer.Write(rgba);
+        }
+    }
+
+    private void Render()
+    {
+        dpi = GetDpiForWindow(Hwnd);
+        if (dpi == 0)
+            throw new Win32Exception();
+        int pixelWidth = Math.Max(1, (int)Math.Round(requestedWidth * dpi / 96));
+        int pixelHeight = Math.Max(1, (int)Math.Round(requestedHeight * dpi / 96));
+        EnsureBitmap(pixelWidth, pixelHeight);
+        firstRow = Math.Min(firstRow, LastRow());
+        try
+        {
+            Draw();
+        }
+        catch (COMException error) when (error.HResult == unchecked((int)0x8899000C))
+        {
+            Draw(); // D2DERR_RECREATE_TARGET
+        }
+        Size size = new() { Width = width, Height = height };
+        Point source = default;
+        Blend blend = new() { SourceConstantAlpha = 255, AlphaFormat = 1 };
+        if (!UpdateLayeredWindow(Hwnd, 0, null, &size, dc, &source, 0, ref blend, 2))
+            throw new Win32Exception();
+    }
+
+    private void Draw() =>
+        drawing.Draw(dc, width, height, dpi, title, items, appearance, list, collapsed, firstRow, hover, selection, entered);
+
+    private void EnsureBitmap(int pixelWidth, int pixelHeight)
+    {
+        if (dc == 0)
+        {
+            dc = CreateCompatibleDC(0);
+            if (dc == 0) throw new Win32Exception();
+        }
+        if (width == pixelWidth && height == pixelHeight)
+            return;
+        BitmapHeader info = new()
+        {
+            Size = (uint)sizeof(BitmapHeader),
+            Width = pixelWidth,
+            Height = -pixelHeight,
+            Planes = 1,
+            BitCount = 32
+        };
+        nint newBitmap = CreateDIBSection(dc, ref info, 0, out nint newPixels, 0, 0);
+        if (newBitmap == 0)
+            throw new Win32Exception();
+        nint old = SelectObject(dc, newBitmap);
+        if (old == 0 || old == -1)
+        {
+            DeleteObject(newBitmap);
+            throw new Win32Exception();
+        }
+        if (bitmap == 0)
+            previousBitmap = old;
+        else
+            DeleteObject(bitmap);
+        bitmap = newBitmap;
+        pixels = newPixels;
+        (width, height) = (pixelWidth, pixelHeight);
+    }
+
+    private FenceCells Cells() => new(width * 96f / dpi, height * 96f / dpi, appearance.IconSize, list);
+
+    private int LastRow()
+    {
+        var layout = Cells();
+        int rows = (items.Count + layout.Columns - 1) / layout.Columns;
+        int completeRows = Math.Max(1, (int)((height * 96f / dpi - layout.Top - FenceTokens.Padding) / layout.Height));
+        return Math.Max(0, rows - completeRows);
+    }
+
+    private int Hit(nint packed)
+    {
+        if (collapsed || dpi == 0)
+            return -1;
+        var layout = Cells();
+        float x = unchecked((short)(long)packed) * 96f / dpi - FenceTokens.Padding;
+        float y = unchecked((short)((long)packed >> 16)) * 96f / dpi - layout.Top;
+        if (x < 0 || y < 0 || x >= layout.Width * layout.Columns || y + layout.Top >= height * 96f / dpi - FenceTokens.Padding)
+            return -1;
+        int index = (firstRow + (int)(y / layout.Height)) * layout.Columns + (int)(x / layout.Width);
+        return index < items.Count ? index : -1;
+    }
+
+    private void Redraw()
+    {
+        try { Render(); }
+        catch (Exception error) when (error is COMException or Win32Exception or InvalidOperationException)
+        {
+            // Keep the last presented frame until the next invalidation.
+        }
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        nint window = Hwnd;
+        if (window != 0)
+        {
+            DesktopManager.DetachFenceWindow(window);
+            DestroyWindow(window);
+            Windows.Remove(window);
+            Hwnd = 0;
+        }
+        drawing.Dispose();
+        if (dc != 0)
+        {
+            if (bitmap != 0)
+            {
+                SelectObject(dc, previousBitmap);
+                DeleteObject(bitmap);
+            }
+            DeleteDC(dc);
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint WindowProc(nint hwnd, uint message, nuint wParam, nint lParam)
+    {
+        if (!Windows.TryGetValue(hwnd, out var window))
+            return DefWindowProcW(hwnd, message, wParam, lParam);
+
+        switch (message)
+        {
+            case 0x0010: // WM_CLOSE
+                if (window.standalone)
+                    PostQuitMessage(0);
+                return 0;
+            case 0x001A: // WM_SETTINGCHANGE
+            case 0x031A: // WM_THEMECHANGED
+            case 0x02E0: // WM_DPICHANGED
+            case 0x02E3: // WM_DPICHANGED_AFTERPARENT
+                window.Redraw();
+                break;
+            case ItemsChanged:
+                if (Interlocked.Exchange(ref window.pendingItems, null) is { } snapshot)
+                {
+                    window.items = snapshot;
+                    window.selection = -1;
+                    window.hover = -1;
+                    window.Redraw();
+                }
+                return 0;
+            case 0x0200: // WM_MOUSEMOVE
+                if (!window.entered)
+                {
+                    TrackMouse leave = new() { Size = (uint)sizeof(TrackMouse), Flags = 2, Window = hwnd };
+                    TrackMouseEvent(ref leave);
+                    window.entered = true;
+                    window.hover = -2;
+                }
+                int hovered = window.Hit(lParam);
+                if (hovered != window.hover)
+                {
+                    window.hover = hovered;
+                    window.Redraw();
+                }
+                break;
+            case 0x0113 when wParam == 1: // WM_TIMER for an invisible background
+                if (GetCursorPos(out Point cursor) && GetWindowRect(hwnd, out Rect bounds))
+                {
+                    bool inside = cursor.X >= bounds.Left && cursor.X < bounds.Right && cursor.Y >= bounds.Top && cursor.Y < bounds.Bottom;
+                    if (inside != window.entered)
+                    {
+                        window.entered = inside;
+                        window.Redraw();
+                    }
+                }
+                return 0;
+            case 0x02A3: // WM_MOUSELEAVE
+                window.entered = false;
+                window.hover = -1;
+                window.Redraw();
+                break;
+            case 0x0201: // WM_LBUTTONDOWN
+                window.selection = window.Hit(lParam);
+                window.Redraw();
+                break;
+            case 0x020A: // WM_MOUSEWHEEL
+                window.wheelRemainder += unchecked((short)(wParam >> 16));
+                int rows = window.wheelRemainder / 120;
+                window.wheelRemainder %= 120;
+                if (rows != 0)
+                {
+                    window.firstRow = Math.Clamp(window.firstRow - rows, 0, window.LastRow());
+                    window.hover = -1;
+                    window.Redraw();
+                }
+                return 0;
+        }
+
+        return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowClass
+    {
+        public uint Size, Style;
+        public delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> Procedure;
+        public int ClassExtra, WindowExtra;
+        public nint Module, Icon, Cursor, Background, Menu;
+        public char* Name;
+        public nint SmallIcon;
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Message { public nint Window; public uint Id; public nuint WParam; public nint LParam; public uint Time; public Point Point; public uint Reserved; }
+    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct Size { public int Width, Height; }
+    [StructLayout(LayoutKind.Sequential)] private struct Blend { public byte Operation, Flags, SourceConstantAlpha, AlphaFormat; }
+    [StructLayout(LayoutKind.Sequential)] private struct TrackMouse { public uint Size, Flags; public nint Window; public uint HoverTime; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapHeader
+    {
+        public uint Size;
+        public int Width, Height;
+        public ushort Planes, BitCount;
+        public uint Compression, SizeImage;
+        public int XPelsPerMeter, YPelsPerMeter;
+        public uint ColorsUsed, ColorsImportant;
+    }
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint GetModuleHandleW(string? name);
+    [DllImport("user32", ExactSpelling = true, SetLastError = true)] private static extern ushort RegisterClassExW(ref WindowClass wc);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint LoadCursorW(nint instance, nint cursor);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)] private static extern nint CreateWindowExW(uint exStyle, string name, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint module, nint param);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint DefWindowProcW(nint hwnd, uint message, nuint wParam, nint lParam);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool DestroyWindow(nint hwnd);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint GetParent(nint hwnd);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool ScreenToClient(nint hwnd, ref Point point);
+    [DllImport("user32", ExactSpelling = true)] private static extern uint GetDpiForWindow(nint hwnd);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool ShowWindow(nint hwnd, int command);
+    [DllImport("user32", ExactSpelling = true)] private static extern nuint SetTimer(nint hwnd, nuint id, uint period, nint callback);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool GetCursorPos(out Point cursor);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool GetWindowRect(nint hwnd, out Rect rect);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool TrackMouseEvent(ref TrackMouse tracking);
+    [DllImport("user32", ExactSpelling = true)] private static extern void PostQuitMessage(int exit);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool PostMessageW(nint hwnd, uint message, nuint wParam, nint lParam);
+    [DllImport("user32", ExactSpelling = true)] private static extern int GetMessageW(out Message message, nint hwnd, uint min, uint max);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool TranslateMessage(ref Message message);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint DispatchMessageW(ref Message message);
+    [DllImport("user32", ExactSpelling = true, SetLastError = true)]
+    private static extern bool UpdateLayeredWindow(nint hwnd, nint dest, Point* destPoint, Size* size, nint src, Point* srcPoint, uint colorKey, ref Blend blend, uint flags);
+    [DllImport("gdi32", ExactSpelling = true, SetLastError = true)] private static extern nint CreateCompatibleDC(nint old);
+    [DllImport("gdi32", ExactSpelling = true, SetLastError = true)] private static extern nint CreateDIBSection(nint dc, ref BitmapHeader header, uint colors, out nint bits, nint section, uint offset);
+    [DllImport("gdi32", ExactSpelling = true)] private static extern nint SelectObject(nint dc, nint obj);
+    [DllImport("gdi32", ExactSpelling = true)] private static extern bool DeleteObject(nint obj);
+    [DllImport("gdi32", ExactSpelling = true)] private static extern bool DeleteDC(nint dc);
+}

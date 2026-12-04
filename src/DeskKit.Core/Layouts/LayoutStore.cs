@@ -26,6 +26,7 @@ public sealed class LayoutStore
     }
 
     public int SnapshotCount => snapshots.Count;
+    public LayoutTheme Theme => ReadTheme(document["theme"]) ?? new();
 
     public static LayoutStore Load(string dataDirectory)
     {
@@ -285,8 +286,24 @@ public sealed class LayoutStore
             : [];
         return new(id, ValueOr(fence["title"], id, "格子标题"), rect,
             ValueOr(fence["is_collapsed"], false, "卷帘状态"), ValueOr(fence["is_pinned"], false, "固定状态"),
-            ValueOr(fence["is_locked"], false, "锁定状态"), opacity, ValueOr(fence["view_mode"], "icon_grid", "视图模式"), tabs);
+            ValueOr(fence["is_locked"], false, "锁定状态"), opacity, ValueOr(fence["view_mode"], "icon_grid", "视图模式"), tabs, ReadTheme(fence["theme_override"]), ReadIconSize(fence["icon_size_override"]));
     }
+
+    private static LayoutTheme? ReadTheme(JsonNode? node)
+    {
+        if (node is JsonValue preset && preset.TryGetValue<string>(out var name))
+            return new(Preset: name);
+        if (node is not JsonObject theme)
+            return null;
+        double? opacity = theme["global_opacity"] is JsonValue alpha && alpha.TryGetValue<double>(out double value) &&
+            double.IsFinite(value) && value is >= 0 and <= 1 ? value : null;
+        return new(ThemeText(theme["mode"]), ThemeText(theme["preset"]), opacity, ReadIconSize(theme["icon_size"]));
+    }
+
+    private static string? ThemeText(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static int? ReadIconSize(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<int>(out int size) && size is 24 or 32 or 48 or 64 ? size : null;
 
     private static FenceTab ReadTab(JsonObject tab) => new(RequiredString(tab["tab_id"], "标签页 ID"),
         ValueOr(tab["name"], string.Empty, "标签页名称"), RequiredString(tab["target_path"], "标签页路径"),

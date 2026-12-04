@@ -11,6 +11,8 @@ if (IconRecovery.TryRunWatchdog(args, out var watchdogExitCode))
 
 try
 {
+    if (args.Length != 0 && args[0] == "--preview-folder")
+        return FencePreview.Run(args);
     using var instance = SingleInstance.TryAcquire();
     var pipe = new HostPipe();
     if (instance is null)
@@ -44,7 +46,7 @@ try
                 listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, stopping.Token);
                 if (listener.IsFaulted)
                     listener.GetAwaiter().GetResult();
-                return new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory);
+                return new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory, paths.DataDirectory);
             });
             if (result == DesktopManager.RemountAfterShellRestart)
                 continue;
@@ -58,7 +60,7 @@ try
         }
     }
 }
-catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
+catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException or COMException)
 {
     StartupDialog.ShowError(exception.Message);
     return 1;
@@ -68,13 +70,24 @@ internal sealed class MountedDesktop : IDisposable
 {
     private readonly TrayIcon tray;
     private readonly IconRecovery? recovery;
+    private readonly FenceSession fences;
 
-    public MountedDesktop(nint hwnd, Action restart, string cacheDirectory)
+    public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory)
     {
         tray = new TrayIcon(hwnd, restart);
         try
         {
-            recovery = IconRecovery.TakeOver(cacheDirectory);
+            fences = new FenceSession(hwnd, dataDirectory);
+            try
+            {
+                if (fences.HasWindows)
+                    recovery = IconRecovery.TakeOver(cacheDirectory);
+            }
+            catch
+            {
+                fences.Dispose();
+                throw;
+            }
         }
         catch
         {
@@ -87,11 +100,12 @@ internal sealed class MountedDesktop : IDisposable
     {
         try
         {
-            tray.Dispose();
+            fences.Dispose();
         }
         finally
         {
-            recovery?.Dispose();
+            try { tray.Dispose(); }
+            finally { recovery?.Dispose(); }
         }
     }
 }

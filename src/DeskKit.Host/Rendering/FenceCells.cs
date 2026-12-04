@@ -1,0 +1,24 @@
+namespace DeskKit.Host.Rendering;
+
+internal readonly struct FenceCells
+{
+    internal FenceCells(float availableWidth, float availableHeight, int desiredIcon, bool list)
+    {
+        Icon = desiredIcon is 24 or 32 or 48 or 64 ? desiredIcon : FenceTokens.IconSize;
+        float contentWidth = Math.Max(1, availableWidth - FenceTokens.Padding * 2);
+        Width = list ? contentWidth : Math.Min(contentWidth, FenceTokens.CellWidth + Icon - FenceTokens.IconSize);
+        Height = list ? Icon + FenceTokens.Padding : FenceTokens.CellHeight + Icon - FenceTokens.IconSize;
+        Columns = list ? 1 : Math.Max(1, (int)(contentWidth / Width));
+        VisibleRows = Math.Max(0, (int)Math.Ceiling((availableHeight - Top - FenceTokens.Padding) / Height));
+    }
+
+    internal float Icon { get; }
+    internal float Width { get; }
+    internal float Height { get; }
+    internal int Columns { get; }
+    internal int VisibleRows { get; }
+    internal float Top => FenceTokens.Header + FenceTokens.Padding;
+
+    internal (float X, float Y) Origin(int visibleIndex) =>
+        (FenceTokens.Padding + visibleIndex % Columns * Width, Top + visibleIndex / Columns * Height);
+}
