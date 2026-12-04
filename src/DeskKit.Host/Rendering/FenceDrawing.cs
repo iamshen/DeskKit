@@ -80,7 +80,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels,
         bool list, bool collapsed, float scroll, int hover, int selection, bool active,
         FenceTabStrip? tabs, FenceRollup.Side edgeStrip,
-        (FenceBackdrop Frame, int Left, int Top)? backdrop)
+        (FenceBackdrop Frame, int Left, int Top)? backdrop, bool hasHeaderActions, float headerOpacity, int headerFocus)
     {
         var colors = FenceTokens.Resolve(appearance, active);
         float width = pixelWidth * 96f / dpi;
@@ -105,8 +105,13 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 target->DrawRoundedRectangle(&outline, (ID2D1Brush*)brush, FenceTokens.Border, null);
             }
 
-            if (colors.Title.a > 0)
-                Text(title, titleText, FenceTokens.HeaderPadding, 0, width - FenceTokens.HeaderPadding * 2f, header, colors.Text, false);
+            var actions = new FenceHeaderActions(width);
+            bool drawActions = hasHeaderActions && actions.ButtonWidth >= 12 && edgeStrip == FenceRollup.Side.None;
+            float titleRight = drawActions ? actions.Left(0) : width - FenceTokens.HeaderPadding;
+            if (colors.Title.a > 0 && titleRight > FenceTokens.HeaderPadding)
+                Text(title, titleText, FenceTokens.HeaderPadding, 0, titleRight - FenceTokens.HeaderPadding, header, colors.Text, false);
+            if (drawActions)
+                DrawHeaderActions(actions, collapsed, headerOpacity, headerFocus, colors);
 
             if (tabs is FenceTabStrip strip)
                 DrawTabs(strip, colors);

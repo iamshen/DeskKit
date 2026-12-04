@@ -142,12 +142,13 @@ internal sealed partial class FenceSession : IDisposable
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
                 ReadViewItems(roots, placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
                 placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible, previewWallpaper: previewWallpaper,
-                framePresented: traceFrames ? TraceFrame : null);
+                framePresented: traceFrames ? TraceFrame : null, headerActions: true);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);
             window.IsLocked = placement.IsLocked;
             window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, CollapseDelay(placement), layout.EdgeDistance);
-            window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse);
+            window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse,
+                restoreCollapseFocus: window.CollapseActionFocused);
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(window, fence.Display, placement);
             window.FileDragRequested += path => RunCommand(window.Hwnd, () =>

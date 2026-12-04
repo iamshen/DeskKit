@@ -59,6 +59,10 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             rollup.Reset(Hwnd);
             entered = false;
             hover = -1;
+            headerMouseWindow = 0;
+            headerOpacity = 0;
+            KillTimer(Hwnd, HeaderFadeTimer);
+            UpdateHeaderActions();
         }
 
         if (appearance.Opacity == 0)
@@ -81,7 +85,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
         string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels>>> loadIcons,
         bool list = false, bool collapsed = false, bool initiallyVisible = true, string? previewWallpaper = null,
-        Action<long, int, int>? framePresented = null)
+        Action<long, int, int>? framePresented = null, bool headerActions = false)
     {
         this.title = title;
         this.items = items;
@@ -127,11 +131,17 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 throw new Win32Exception();
 
             Windows.Add(Hwnd, this);
+            if (headerActions)
+                CreateHeaderActions();
             Render(waitForIcons: true);
             if (!standalone)
                 DesktopManager.AttachDesktopWindow(Hwnd);
             if (initiallyVisible)
+            {
                 ShowWindow(Hwnd, 4); // SW_SHOWNOACTIVATE
+                if (headerActions && GetCursorPos(out Point cursor) && rollup.Contains(Hwnd, cursor.X, cursor.Y))
+                    SetHovered(true);
+            }
             if (initiallyVisible && appearance.Opacity == 0)
                 SetTimer(Hwnd, 1, 100, 0); // Transparent pixels cannot receive mouse messages.
         }
@@ -304,6 +314,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         Blend blend = new() { SourceConstantAlpha = 255, AlphaFormat = 1 };
         if (!UpdateLayeredWindow(Hwnd, 0, null, &size, dc, &source, 0, ref blend, 2))
             throw new Win32Exception();
+        UpdateHeaderActions();
         HardwareTarget = drawing!.HardwareTarget;
         SetGraphicsIdleTimer();
         if (FramePresented is { } present)
@@ -320,8 +331,10 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     {
         drawing!.Prepare(dc, width, height, dpi);
         icons.Complete(waitForIcons);
+        int headerFocus = HeaderFocusIndex();
         drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed,
-            scroll, hover, selection, entered || collapsed || rollup.IsClipped, TabStrip(), rollup.EdgeStrip, RenderBackdrop());
+            scroll, hover, selection, entered || collapsed || rollup.IsClipped || headerFocus >= 0, TabStrip(), rollup.EdgeStrip,
+            RenderBackdrop(), settingsButton != 0, headerOpacity, headerFocus);
     }
 
     private (FenceBackdrop Frame, int Left, int Top)? RenderBackdrop()
@@ -521,7 +534,10 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 }
                 return 0;
             case 0x0200: // WM_MOUSEMOVE
-                window.SetHovered(true);
+                if (window.settingsButton != 0)
+                    window.TrackHeaderMouse(hwnd);
+                else
+                    window.SetHovered(true);
                 int hovered = window.Hit(lParam);
                 if (hovered != window.hover)
                 {
@@ -555,8 +571,13 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 }
                 return 0;
             case 0x02A3: // WM_MOUSELEAVE
-                window.SetHovered(false);
-                window.Redraw();
+                if (window.settingsButton != 0)
+                    window.HeaderMouseLeft(hwnd);
+                else
+                {
+                    window.SetHovered(false);
+                    window.Redraw();
+                }
                 break;
             case 0x0201: // WM_LBUTTONDOWN
                 SetFocus(hwnd);
@@ -568,6 +589,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 int index = window.Hit(lParam);
                 if (index >= 0)
                     window.ItemInvoked?.Invoke(window.items[index].FullPath);
+                return 0;
+            case 0x0100 when wParam == 0x09 && window.headerActionsVisible: // WM_KEYDOWN / Tab
+                SetFocus(GetKeyState(0x10) < 0 ? window.settingsButton : window.collapseButton);
                 return 0;
             case 0x0100 when wParam == 0x08: // WM_KEYDOWN / VK_BACK
             case 0x0104 when wParam == 0x25: // WM_SYSKEYDOWN / VK_LEFT
@@ -581,6 +605,18 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 if (window.ShowContextMenu(lParam))
                     return 0;
                 break;
+            case 0x002B when wParam is CollapseButtonId or SettingsButtonId: // WM_DRAWITEM
+                return 1; // Visuals are drawn on the fence surface.
+            case 0x0111 when lParam != 0 && wParam is CollapseButtonId or SettingsButtonId:
+                if (window.InvokeHeaderButton(lParam))
+                    return 0;
+                break;
+            case HeaderFocusChanged:
+                window.Redraw();
+                return 0;
+            case 0x0113 when wParam == HeaderFadeTimer:
+                window.TickHeaderFade();
+                return 0;
             case 0x0111 when lParam == 0: // WM_COMMAND from a native menu
                 window.HeaderCommandRequested?.Invoke((uint)wParam & 0xffff);
                 return 0;

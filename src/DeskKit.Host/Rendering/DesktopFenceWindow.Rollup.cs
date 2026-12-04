@@ -41,6 +41,7 @@ public sealed unsafe partial class DesktopFenceWindow
             return;
 
         entered = isInside;
+        FadeHeaderActions(isInside);
         if (isInside)
         {
             if (cursorInside)

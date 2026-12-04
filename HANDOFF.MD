@@ -66,3 +66,5 @@
 - 正常宿主在缺少布局快照时会创建默认桌面格子并接管图标。便携测试若要保持真实桌面不变，应使用 tests/smoke/portable_fixture.py 预置含一个显示器、零个格子的布局快照；仅创建 portable.flag 或空 data 目录不足以隔离桌面。用 tests/smoke/portable-startup.py 测进程创建到托盘响应及恢复便签响应，勿将此空布局读数当作全功能启动指标。
 
 - 搜索关闭后系统 Recent 的 Shell 映像页仍可驻留。使用 tests/smoke/recent-residency.py 分测缺失目录、空目录和有效 .lnk；用短生命周期原生进程处理 Shell 链接，并在关闭或超时后停止。tests/smoke/recent-worker.py 复验处理边界及本地历史回退。
+
+- 分层格子的标题动作使用原生 BUTTON 提供 MSAA，但按钮自身默认绘制会盖住已合成的像素。由 Direct2D 父窗统一绘制，子控件保留原生输入与可访问性并跳过绘制。鼠标在父窗与按钮之间转移时重新登记离开跟踪。fence-header-actions.py 用 PrintWindow、MSAA、原生菜单与隔离布局复验。

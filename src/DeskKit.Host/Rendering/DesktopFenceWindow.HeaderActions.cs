@@ -1,0 +1,192 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace DeskKit.Host.Rendering;
+
+public sealed unsafe partial class DesktopFenceWindow
+{
+    private const int CollapseButtonId = 310, SettingsButtonId = 311;
+    private const uint HeaderFocusChanged = 0x8044;
+    private const nuint HeaderFadeTimer = 0xF192;
+    private const int HeaderFadeMilliseconds = 120;
+    private nint collapseButton, settingsButton, headerMouseWindow;
+    private int headerLayoutWidth;
+    private uint headerLayoutDpi;
+    private bool headerActionsVisible;
+    private long headerFadeStarted;
+    private float headerOpacity, headerFadeStart, headerFadeTarget;
+
+    private void CreateHeaderActions()
+    {
+        collapseButton = CreateHeaderButton(CollapseButtonId, collapsed ? "展开格子" : "收起格子");
+        settingsButton = CreateHeaderButton(SettingsButtonId, "格子设置");
+    }
+
+    public bool CollapseActionFocused => collapseButton != 0 && GetFocus() == collapseButton;
+
+    public void FocusCollapseAction()
+    {
+        if (headerActionsVisible)
+            SetFocus(collapseButton);
+    }
+
+    private nint CreateHeaderButton(int id, string name)
+    {
+        // The stock button supplies its accessibility role, name and actions. Its visual is drawn by the fence.
+        const uint ownerDrawButton = 0x0001000B; // WS_TABSTOP | BS_OWNERDRAW
+        const uint transparentPaintOrder = 0x20; // WS_EX_TRANSPARENT
+        nint control = CreateWindowExW(transparentPaintOrder, "BUTTON", name, Child | ownerDrawButton,
+            0, 0, 0, 0, Hwnd, id, GetModuleHandleW(null), 0);
+        if (control == 0 || !SetWindowSubclass(control, &HeaderButtonProc, 1, 0))
+            throw new System.ComponentModel.Win32Exception();
+        return control;
+    }
+
+    private void UpdateHeaderActions()
+    {
+        if (settingsButton == 0)
+            return;
+
+        var layout = new FenceHeaderActions(width * 96f / dpi);
+        if (headerLayoutWidth != width || headerLayoutDpi != dpi)
+        {
+            PositionHeaderButton(collapseButton, layout.Left(0), layout.ButtonWidth);
+            PositionHeaderButton(settingsButton, layout.Left(1), layout.ButtonWidth);
+            (headerLayoutWidth, headerLayoutDpi) = (width, dpi);
+        }
+
+        bool visible = shown && layout.ButtonWidth >= 12 && rollup.EdgeStrip == FenceRollup.Side.None;
+        if (visible == headerActionsVisible)
+            return;
+        headerActionsVisible = visible;
+        ShowWindow(collapseButton, visible ? 4 : 0);
+        ShowWindow(settingsButton, visible ? 4 : 0);
+    }
+
+    private void PositionHeaderButton(nint control, float left, float buttonWidth)
+    {
+        int x = HeaderPixels(left), right = HeaderPixels(left + buttonWidth);
+        SetWindowPos(control, 0, x, HeaderPixels(FenceHeaderActions.Top), right - x,
+            HeaderPixels(FenceHeaderActions.Top + FenceHeaderActions.Size) - HeaderPixels(FenceHeaderActions.Top), 0x14);
+    }
+
+    private int HeaderPixels(float dip) => (int)Math.Round(dip * dpi / 96);
+
+    private void FadeHeaderActions(bool revealed)
+    {
+        if (settingsButton == 0)
+            return;
+        headerFadeStart = headerOpacity;
+        headerFadeTarget = revealed ? 1 : 0;
+        headerFadeStarted = Environment.TickCount64;
+        if (SetTimer(Hwnd, HeaderFadeTimer, 16, 0) == 0)
+            headerOpacity = headerFadeTarget;
+    }
+
+    private void TickHeaderFade()
+    {
+        float progress = Math.Clamp((Environment.TickCount64 - headerFadeStarted) / (float)HeaderFadeMilliseconds, 0, 1);
+        headerOpacity = headerFadeStart + (headerFadeTarget - headerFadeStart) * progress;
+        if (progress == 1)
+            KillTimer(Hwnd, HeaderFadeTimer);
+        Redraw();
+    }
+
+    private int HeaderFocusIndex()
+    {
+        if (!headerActionsVisible)
+            return -1;
+        nint focus = GetFocus();
+        return focus == collapseButton ? 0 : focus == settingsButton ? 1 : -1;
+    }
+
+    private void TrackHeaderMouse(nint control)
+    {
+        if (headerMouseWindow != control && GetCursorPos(out Point cursor) && rollup.Contains(Hwnd, cursor.X, cursor.Y))
+        {
+            TrackMouse leave = new() { Size = (uint)sizeof(TrackMouse), Flags = 2, Window = control };
+            if (TrackMouseEvent(ref leave))
+                headerMouseWindow = control;
+        }
+        SetHovered(true);
+    }
+
+    private void HeaderMouseLeft(nint control)
+    {
+        if (headerMouseWindow == control)
+            headerMouseWindow = 0;
+        if (!GetCursorPos(out Point cursor) || !rollup.Contains(Hwnd, cursor.X, cursor.Y))
+        {
+            SetHovered(false);
+            Redraw();
+        }
+    }
+
+    private bool InvokeHeaderButton(nint control)
+    {
+        if (!headerActionsVisible)
+            return false;
+        if (control == collapseButton)
+        {
+            CollapseRequested?.Invoke();
+            return true;
+        }
+        if (control != settingsButton)
+            return false;
+
+        var layout = new FenceHeaderActions(width * 96f / dpi);
+        Point anchor = new() { X = HeaderPixels(layout.Left(1)), Y = HeaderPixels(FenceTokens.Header) };
+        if (ClientToScreen(Hwnd, ref anchor))
+            HeaderMenuRequested?.Invoke(anchor.X, anchor.Y);
+        return true;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint HeaderButtonProc(nint control, uint message, nuint key, nint parameter, nuint id, nuint data)
+    {
+        if (!Windows.TryGetValue(GetParent(control), out var window) || window.disposed)
+            return DefSubclassProc(control, message, key, parameter);
+
+        switch (message)
+        {
+            case 0x000F: // WM_PAINT
+                ValidateRect(control, 0);
+                return 0;
+            case 0x0014: // WM_ERASEBKGND
+                return 1;
+            case 0x0317: // WM_PRINT
+            case 0x0318: // WM_PRINTCLIENT
+                return 0;
+            case 0x0200: // WM_MOUSEMOVE
+                window.TrackHeaderMouse(control);
+                break;
+            case 0x02A3: // WM_MOUSELEAVE
+                window.HeaderMouseLeft(control);
+                break;
+            case 0x0007: // WM_SETFOCUS
+            case 0x0008: // WM_KILLFOCUS
+                PostMessageW(window.Hwnd, HeaderFocusChanged, 0, 0);
+                break;
+            case 0x0100 when key == 0x09 && GetKeyState(0x11) < 0: // Ctrl+Tab
+                window.HandleTabMessage(message, key, parameter);
+                return 0;
+            case 0x0100 when key == 0x09: // Tab / Shift+Tab
+                bool back = GetKeyState(0x10) < 0;
+                bool fromCollapse = control == window.collapseButton;
+                SetFocus(fromCollapse == back ? window.Hwnd : fromCollapse ? window.settingsButton : window.collapseButton);
+                return 0;
+            case 0x0100 when key == 0x0D: // Return; the stock button itself handles Space
+                window.InvokeHeaderButton(control);
+                return 0;
+        }
+        return DefSubclassProc(control, message, key, parameter);
+    }
+
+    [DllImport("user32", ExactSpelling = true)] private static extern bool ValidateRect(nint window, nint rectangle);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint GetFocus();
+    [DllImport("user32", ExactSpelling = true)] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("comctl32", ExactSpelling = true, SetLastError = true)]
+    private static extern bool SetWindowSubclass(nint window,
+        delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nuint, nuint, nint> procedure, nuint id, nuint data);
+    [DllImport("comctl32", ExactSpelling = true)] private static extern nint DefSubclassProc(nint window, uint message, nuint wParam, nint lParam);
+}
