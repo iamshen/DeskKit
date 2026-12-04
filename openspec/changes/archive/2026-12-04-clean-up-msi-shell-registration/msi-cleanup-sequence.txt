@@ -1,0 +1,19 @@
+Legacy FileRef without installed EXE
+MSI (s) (D0:18) [20:00:55:279]: Note: 1: 1721 2: RemoveOwnedShellRegistration 3: C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe 4: --remove-install-shell-registration
+fixed-upgrade.log
+MSI (s) (20:50) [20:07:38:526]: Skipping action: RemoveOwnedShellRegistration (condition is false)
+MSI (s) (20:10) [20:07:39:094]: Skipping action: RemoveOwnedShellRegistration (condition is false)
+fixed-uninstall.log
+MSI (s) (20:7C) [20:07:40:016]: Executing op: CustomActionSchedule(Action=RemoveOwnedShellRegistration,ActionType=1601,Source=BinaryData,Target=RemoveOwnedShellRegistration,CustomActionData=C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe)
+MSI (s) (20:50) [20:07:40:016]: Invoking remote custom action. DLL: C:\Windows\Installer\MSIB029.tmp, Entrypoint: RemoveOwnedShellRegistration
+fixed-uninstall-other-copy.log
+MSI (s) (20:80) [20:07:41:652]: Executing op: CustomActionSchedule(Action=RemoveOwnedShellRegistration,ActionType=1601,Source=BinaryData,Target=RemoveOwnedShellRegistration,CustomActionData=C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe)
+MSI (s) (20:64) [20:07:41:652]: Invoking remote custom action. DLL: C:\Windows\Installer\MSIB695.tmp, Entrypoint: RemoveOwnedShellRegistration
+fixed-missing-file-uninstall.log
+MSI (s) (20:80) [20:07:43:370]: Executing op: CustomActionSchedule(Action=RemoveOwnedShellRegistration,ActionType=1601,Source=BinaryData,Target=RemoveOwnedShellRegistration,CustomActionData=C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe)
+MSI (s) (20:A0) [20:07:43:370]: Invoking remote custom action. DLL: C:\Windows\Installer\MSIBD4F.tmp, Entrypoint: RemoveOwnedShellRegistration
+rollback-forced.log
+MSI (s) (20:7C) [20:07:44:829]: Executing op: CustomActionSchedule(Action=ForceUninstallRollback,ActionType=1058,Source=C:\Windows\SysWOW64\,Target="C:\Windows\SysWOW64\cmd.exe" /d /c exit /b 1,)
+rollback-retry.log
+MSI (s) (20:74) [20:07:45:690]: Executing op: CustomActionSchedule(Action=RemoveOwnedShellRegistration,ActionType=1601,Source=BinaryData,Target=RemoveOwnedShellRegistration,CustomActionData=C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe)
+MSI (s) (20:20) [20:07:45:704]: Invoking remote custom action. DLL: C:\Windows\Installer\MSIC65B.tmp, Entrypoint: RemoveOwnedShellRegistration

@@ -4,6 +4,14 @@
            UpgradeCode="6D326D1A-302E-4B65-8365-67082DF71C05">
     <MajorUpgrade DowngradeErrorMessage="已安装较新版本的桌匣。" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Binary Id="ShellCleanup" SourceFile="$(var.ShellCleanup)" />
+    <SetProperty Id="RemoveOwnedShellRegistration" Value="[#App]" Before="RemoveOwnedShellRegistration"
+                 Sequence="execute" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    <CustomAction Id="RemoveOwnedShellRegistration" BinaryRef="ShellCleanup" DllEntry="RemoveOwnedShellRegistration"
+                  Execute="commit" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveOwnedShellRegistration" Before="InstallFinalize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsDir" Name="Programs">
         <Directory Id="InstallDir" Name="DeskKit">

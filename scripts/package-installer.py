@@ -1,6 +1,7 @@
-"""Build a per-user win-x64 MSI from the DeskKit portable release payload (WiX 4)."""
+"""Build the per-user win-x64 DeskKit MSI with WiX 4 and MSVC x64."""
 import argparse
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 import sys
 import tempfile
@@ -30,10 +31,14 @@ def main():
                 raise ValueError("Unexpected portable payload; check installer file list")
             for name in PAYLOAD:
                 bundle.extract(name, directory)
+        cleanup = directory / "DeskKit.InstallerCleanup.dll"
+        for source in ("build-installer-cleanup.cmd", "InstallerShellCleanup.c"):
+            copyfile(ROOT / "scripts" / source, directory / source)
+        subprocess.run(["cmd.exe", "/d", "/c", "build-installer-cleanup.cmd"], cwd=directory, check=True)
         msi = directory / "DeskKit.msi"
         subprocess.run([args.wix, "build", ROOT / "scripts/DeskKit.wxs", "-arch", "x64", "-d",
-                        f"ProductVersion={args.version}", "-d", f"Payload={directory}", "-intermediateFolder",
-                        directory / "obj", "-o", msi], check=True)
+                        f"ProductVersion={args.version}", "-d", f"Payload={directory}", "-d", f"ShellCleanup={cleanup}",
+                        "-intermediateFolder", directory / "obj", "-o", msi], check=True)
         msi.replace(target)
     print(target)
 
