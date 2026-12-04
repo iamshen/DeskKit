@@ -54,7 +54,7 @@ def icon_state():
     return None
 
 
-def seed(cli, data, desktop):
+def seed(cli, data, desktop, include_note=True):
     data.mkdir()
     fence = dict(id="files", title="性能映射格", rect=dict(x=570, y=118, width=320, height=410),
                  tabs=[dict(tab_id="root", target_path=str(desktop), is_mapped_folder=True)])
@@ -63,11 +63,10 @@ def seed(cli, data, desktop):
     (data / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
     (data / "settings.json").write_text(json.dumps(
         {"search": {"index_roots": [str(desktop)], "prefer_everything": False}}), encoding="utf-8")
-    for command in (
-        ("--note", data, "add", "测量启动便签", "恢复与搜索测量"),
-        ("--todo", data, "add", "default", "测量列表待办"),
-    ):
-        subprocess.run([cli, *command], check=True, capture_output=True)
+    if include_note:
+        subprocess.run([cli, "--note", data, "add", "测量启动便签", "恢复与搜索测量"],
+                       check=True, capture_output=True)
+    subprocess.run([cli, "--todo", data, "add", "default", "测量列表待办"], check=True, capture_output=True)
     start = int((datetime.now() + timedelta(days=1)).timestamp())
     subprocess.run([cli, "--event", data, "add", "测量月历日程", str(start), str(start + 3600)],
                    check=True, capture_output=True)

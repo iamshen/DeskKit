@@ -22,6 +22,8 @@
 
 [实际 MSI 四窗的逐窗口页归因](../archive/2026-12-04-attribute-installed-window-pages/delivery.md)记录首次便签取焦编辑后的主要输入系统映像，以及月历显示和搜索关闭后分别约 1.07 MB、1.28 MB 的宿主私有增量。
 
+[实际安装原生编辑焦点顺序对照](../archive/2026-12-04-isolate-input-focus-residency/delivery.md)分别验证便签、搜索、设置首先触达同一输入映像组，失焦闭窗后仍驻留。后续切片转向月历及搜索私有分配。
+
 ## 2. 可见组合复验
 
 App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。
