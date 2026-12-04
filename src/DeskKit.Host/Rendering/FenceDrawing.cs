@@ -17,7 +17,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     private static readonly Guid DirectWrite = new("b859ee5a-d838-4b5b-a2e8-1adc7d93db48");
 
     private readonly Dictionary<string, nint> icons = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string chineseFamily;
+    private readonly string chineseFamily = string.Empty;
     private nint d2dLibrary, writeLibrary;
     private ID2D1Factory* factory;
     private IDWriteFactory* write;
@@ -32,7 +32,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     internal bool HardwareTarget { get; private set; }
 
-    internal FenceDrawing()
+    internal FenceDrawing(bool drawText = true)
     {
         try
         {
@@ -42,6 +42,9 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             var createD2d = (delegate* unmanaged[Stdcall]<int, Guid*, void*, void**, int>)FindExport(d2dLibrary, "D2D1CreateFactory");
             Marshal.ThrowExceptionForHR(createD2d(0, &iid, null, (void**)&d2d));
             factory = d2d;
+
+            if (!drawText)
+                return;
 
             iid = DirectWrite;
             IDWriteFactory* writer;

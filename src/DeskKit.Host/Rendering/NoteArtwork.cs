@@ -100,7 +100,7 @@ public sealed class NoteHeader : IDisposable
     public void Draw(nint dc, int width, int height, uint dpi, uint color)
     {
         if (width > 0 && height > 0)
-            (drawing ??= new()).DrawNoteHeader(dc, width, height, dpi, color);
+            (drawing ??= new(drawText: false)).DrawNoteHeader(dc, width, height, dpi, color);
     }
 
     public void Dispose() => drawing?.Dispose();
