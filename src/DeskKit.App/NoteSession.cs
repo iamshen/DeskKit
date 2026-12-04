@@ -16,12 +16,17 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
     {
         var incoming = store.List().ToDictionary(note => note.Id);
         var previouslyOpen = windows.Keys.ToHashSet();
+        var hidden = windows.Where(pair => pair.Value.HiddenByDesktop).Select(pair => pair.Key).ToHashSet();
         foreach (var (id, window) in windows.ToArray())
             if (!incoming.TryGetValue(id, out var note) || !window.Matches(note))
                 window.Dispose();
         foreach (var (id, note) in incoming)
             if (!windows.ContainsKey(id) && (!seen.Contains(id) || previouslyOpen.Contains(id)))
-                NoteWindow.Try(owner, () => Show(note, false));
+                NoteWindow.Try(owner, () =>
+                {
+                    Show(note, false);
+                    if (hidden.Contains(id)) windows[id].SetDesktopVisible(false);
+                });
         seen.IntersectWith(incoming.Keys);
     }
 
@@ -78,6 +83,12 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
         if (note.Bounds.Display is null && activate)
             window.SaveBounds();
         window.Show(activate);
+    }
+
+    public void SetDesktopVisible(bool show)
+    {
+        foreach (var note in windows.Values)
+            note.SetDesktopVisible(show);
     }
 
     public void RefreshPinnedMonitors()

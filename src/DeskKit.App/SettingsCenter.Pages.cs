@@ -21,7 +21,7 @@ internal sealed partial class SettingsCenter
         bool canRebuild = hasSearch && search is not null;
         bool noteHotkey = tray?.CanConfigureNoteHotkey == true;
         bool visibilityHotkey = tray?.CanConfigureVisibilityHotkey == true;
-        int count = 61 + (hasSearch ? 5 : 0) + (canRebuild ? 2 : 0);
+        int count = 62 + (hasSearch ? 5 : 0) + (canRebuild ? 2 : 0);
         if (tray?.HasDesktopMenu == true)
             count++;
         if (tray?.HasDesktopHost == true)
@@ -44,14 +44,15 @@ internal sealed partial class SettingsCenter
         template.Item(122, 63, 151, 15, DataDirectoryId, 0x81, directory, child | tab | 0x880, 0x200);
         template.Item(279, 62, 61, 17, OpenDataDirectoryId, 0x80, "打开目录", child | tab);
         template.Item(122, 82, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", child | tab | 3);
+        template.Item(133, 100, 207, 16, DoubleClickWidgetsId, 0x80, "同时隐藏便签、待办和月历", child | tab | 3);
         if (tray?.HasDesktopMenu == true)
-            template.Item(122, 101, 115, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", child | tab | 3);
-        template.Item(239, 101, 101, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", child | tab | 3);
-        template.Item(122, 126, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", child | tab);
-        template.Item(236, 126, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", child | tab);
+            template.Item(122, 120, 115, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", child | tab | 3);
+        template.Item(239, 120, 101, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", child | tab | 3);
+        template.Item(122, 145, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", child | tab);
+        template.Item(236, 145, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", child | tab);
         if (tray?.HasDesktopHost == true)
-            template.Item(122, 149, 104, 17, RestoreNativeDesktopId, 0x80, "退出并恢复原生桌面", child | tab);
-        template.Item(236, 152, 104, 13, LayoutBackupStatusId, 0x82, "", child);
+            template.Item(122, 168, 104, 17, RestoreNativeDesktopId, 0x80, "退出并恢复原生桌面", child | tab);
+        template.Item(236, 171, 104, 13, LayoutBackupStatusId, 0x82, "", child);
         template.Item(122, 34, 62, 14, AppearanceThemeId, 0x82, "格子主题", child);
         template.Item(186, 31, 62, 68, ThemeModeId, 0x85, "", child | tab | 0x200003);
         template.Item(255, 34, 27, 14, MaterialLabelId, 0x82, "材质", child);
@@ -173,7 +174,7 @@ internal sealed partial class SettingsCenter
 
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
-        0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId,
+        0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId, DoubleClickWidgetsId,
             DesktopMenuSettingId, ConflictDetectionSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
         1 => [AppearanceThemeId, ThemeModeId, MaterialLabelId, MaterialId, AppearanceIconSizeId, IconSizeId, 240, 241,
             SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId, 255, FontFamilyId],

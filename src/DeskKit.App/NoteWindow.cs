@@ -121,8 +121,19 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern bool AppendMenuW(nint menu, uint flags, nuint id, string title);
 
+    private DesktopWidgetVisibility desktopVisibility;
+    public bool HiddenByDesktop => desktopVisibility.IsHidden;
+
+    public void SetDesktopVisible(bool show)
+    {
+        if (!show && editingInTopLevel)
+            RestoreEditedLayer();
+        desktopVisibility.Apply(window, show);
+    }
+
     public void Show(bool activate)
     {
+        desktopVisibility = default;
         if (activate)
             rollup.Reset(window);
         ShowWindow(window, activate ? 5 : 8);

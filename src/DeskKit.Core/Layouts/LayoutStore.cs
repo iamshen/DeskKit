@@ -123,6 +123,11 @@ public sealed partial class LayoutStore
 
     public void SetDoubleClickHideIcons(bool enabled) => EditableTheme()["double_click_hide_icons"] = enabled;
 
+    public bool DoubleClickHideWidgets => document["theme"] is JsonObject theme &&
+        ValueOr(theme["double_click_hide_widgets"], false, "双击时隐藏轻办公组件");
+
+    public void SetDoubleClickHideWidgets(bool enabled) => EditableTheme()["double_click_hide_widgets"] = enabled;
+
     public static LayoutStore Load(string dataDirectory)
     {
         string path = Path.GetFullPath(Path.Combine(dataDirectory, "layout.json"));
@@ -309,6 +314,7 @@ public sealed partial class LayoutStore
     {
         var layout = new LayoutStore(string.Empty, document, null);
         _ = layout.DoubleClickHideIcons;
+        _ = layout.DoubleClickHideWidgets;
         _ = layout.ReadOrganizedPaths();
     }
 

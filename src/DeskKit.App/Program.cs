@@ -265,7 +265,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.Organize = fences.Organize;
                 tray.UndoOrganization = fences.UndoOrganization;
                 tray.CanUndoOrganization = fences.CanUndoOrganization;
-                tray.ToggleFences = fences.ToggleVisibility;
+                tray.ToggleFences = () => ToggleDesktopVisibility(false);
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, dataDirectory, calendar.ApplyDisplay, tray, widgetSync.Configure,
@@ -286,10 +286,12 @@ internal sealed class MountedDesktop : IDisposable
                 };
                 tray.OpenNoteBin = notes.ShowBin;
                 if (!measure) tray.AttachDesktopMenu(menu);
+                doubleClickEnabled = fences.DoubleClickEnabled;
+                doubleClickWidgets = fences.DoubleClickHideWidgets;
                 void UpdateIconOwnership()
                 {
                     if (fences.HasWindows == (recovery is not null)) return;
-                    if (!measure) ApplyDesktopDoubleClick(fences.DoubleClickEnabled);
+                    if (!measure) ApplyDesktopDoubleClick(doubleClickEnabled, doubleClickWidgets);
                     if (fences.HasWindows)
                         recovery = measure ? IconRecovery.MeasureWatchdog(cacheDirectory) : IconRecovery.TakeOver(cacheDirectory);
                     else
@@ -322,8 +324,30 @@ internal sealed class MountedDesktop : IDisposable
         }
     }
 
-    private void ApplyDesktopDoubleClick(bool enabled) =>
-        tray.SetDesktopDoubleClick(enabled && fences.HasWindows ? fences.ToggleVisibility : null);
+    private bool doubleClickEnabled, doubleClickWidgets;
+
+    private void ApplyDesktopDoubleClick(bool enabled, bool widgets)
+    {
+        tray.SetDesktopDoubleClick(enabled && fences.HasWindows ? () => ToggleDesktopVisibility(doubleClickWidgets) : null);
+        doubleClickEnabled = enabled;
+        doubleClickWidgets = widgets;
+        if (!enabled || !widgets || !fences.HasWindows)
+            SetWidgetsVisible(true);
+    }
+
+    private void ToggleDesktopVisibility(bool includeWidgets)
+    {
+        fences.ToggleVisibility();
+        if (fences.IsVisible || includeWidgets)
+            SetWidgetsVisible(fences.IsVisible);
+    }
+
+    private void SetWidgetsVisible(bool show)
+    {
+        notes.SetDesktopVisible(show);
+        todos.SetDesktopVisible(show);
+        calendar.SetDesktopVisible(show);
+    }
 
     public void Dispose()
     {

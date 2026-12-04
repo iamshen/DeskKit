@@ -32,6 +32,8 @@ internal sealed class TodoPanelSession(string dataDirectory, bool desktopHosted 
 
     public void Dispose() => panel?.Dispose();
 
+    public void SetDesktopVisible(bool show) => panel?.SetDesktopVisible(show);
+
     public void RefreshPosition() => panel?.RefreshPosition();
 
     public void ApplyDisplay(TodoDisplay display) => panel?.ApplyDisplay(display);
@@ -100,6 +102,9 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         }
     }
 
+    private DesktopWidgetVisibility desktopVisibility;
+    public void SetDesktopVisible(bool show) => desktopVisibility.Apply(window, show);
+
     public void Show(string? selectedId)
     {
         if (selectedId is not null)
@@ -108,6 +113,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             SendMessageW(filter, CbSetCurSel, 0, 0);
             Reload(selectedId, revealSelected: true);
         }
+        desktopVisibility = default;
         ShowWindow(window, 5);
         placement?.AfterShow();
         SetForegroundWindow(window);

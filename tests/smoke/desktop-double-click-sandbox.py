@@ -11,7 +11,8 @@ import time
 from ctypes import wintypes as w
 from importlib import import_module
 
-from calendar_window import api, get_class_name, owned
+from calendar_window import api, child, get_class_name, owned, send
+from settings_window import GENERAL, select_page
 
 mouse = import_module("explorer-desktop-menu-sandbox")
 installed = mouse.installed
@@ -71,7 +72,7 @@ def capture(views):
     return [tuple(hashlib.sha256(region).hexdigest() for region in view.capture()) for view in views]
 
 
-def round_trip(app, cache, explorer, force):
+def round_trip(app, cache, explorer, force, widget_test=False):
     installed.icon_list_ready(mouse.VISIBLE_ICONS)
     process = subprocess.Popen([app], cwd=app.parent, stdout=subprocess.PIPE, encoding="utf-8")
     guard = None
@@ -88,6 +89,13 @@ def round_trip(app, cache, explorer, force):
         for hwnd in windows:
             views.append(probe.Preview(process, hwnd))
         assert all(all(len(set(region)) > 4 for region in view.capture()) for view in views), "Mapped file pixels missing"
+        widgets = []
+        if widget_test:
+            note = owned(process, "DeskKit.Note", "联动便签", descendants=True)
+            widgets = [note, probe.show_panel(process, tray, 7, "待办"), probe.show_panel(process, tray, 10, "桌面月历")]
+            editor = child(note, 302)
+            assert send(editor, 0x0E, 0, 0) == len("原正文")
+            geometry = [probe.bounds(hwnd) for hwnd in widgets]
         before = capture(views)
         delay = system_double_click() / 1000
         point, _ = background(explorer)
@@ -96,16 +104,37 @@ def round_trip(app, cache, explorer, force):
         assert mouse.pid(mouse.window_at(point)) == explorer and is_visible(windows, True)
         first = pair(explorer)
         hidden = observe(windows, False)
+        if widgets:
+            assert observe(widgets, not force), "Widget visibility did not respect saved opt-in"
         assert installed.icon_state() == mouse.HIDDEN_ICONS
         time.sleep(delay + .1)
         second = pair(explorer)
         shown = hidden and observe(windows, True)
+        if widgets:
+            assert observe(widgets, True)
+            assert [probe.bounds(hwnd) for hwnd in widgets] == geometry
+            assert send(editor, 0x0E, 0, 0) == len("原正文")
+            if not force:
+                settings = probe.show_panel(process, tray, 12, "设置中心")
+                select_page(settings, GENERAL)
+                checkbox = child(settings, 155)
+                assert send(checkbox, 0xF0, 0, 0) == 0
+                send(checkbox, 0xF1, 1, 0)
+                assert probe.post(settings, 0x111, 1, 0)
+                probe.wait_for(lambda: not probe.is_window(settings), "Settings did not save")
         after = capture(views) if shown else None
         pixels_restored = after == before
         if not force and shown:
             time.sleep(delay + .1)
             pair(explorer)
             assert observe(windows, False)
+            if widgets:
+                assert observe(widgets, False), "Saving the preference did not apply it to the running session"
+                probe.close_panel(widgets[2])
+                time.sleep(delay + .1)
+                pair(explorer)
+                assert observe(windows + widgets[:2], True)
+                assert not probe.process_windows(process.pid, "#32770", "桌面月历")
         visibility_before_exit = [bool(probe.visible(hwnd)) for hwnd in windows]
         native_before_exit = installed.icon_state()
         assert native_before_exit == mouse.HIDDEN_ICONS
@@ -120,7 +149,7 @@ def round_trip(app, cache, explorer, force):
         installed.icon_list_ready(mouse.VISIBLE_ICONS)
         assert not list(cache.glob("icon-recovery-*.bin"))
         return dict(host_pid=process.pid, guard_pid=guard_ids[0], guard_exit=status.value, mode="forced" if force else "normal",
-                    actual_points=[first, second], desktop_native_before_exit=native_before_exit,
+                    actual_points=[first, second], desktop_native_before_exit=native_before_exit, widgets_verified=bool(widgets),
                     fence_dpis=[round(view.scale * 96) for view in views],
                     single_click_kept_fences=True, mouse_pair_hid=hidden, second_pair_showed=shown,
                     restored_pixels=pixels_restored, file_pixel_hashes_before=before, file_pixel_hashes_after=after,
@@ -141,6 +170,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--widgets", action="store_true")
     args = parser.parse_args()
     if os.environ.get("USERNAME", "").casefold() != "wdagutilityaccount":
         parser.error("Windows Sandbox guest required")
@@ -159,10 +189,13 @@ def main():
     cache = Path(os.environ["LOCALAPPDATA"]) / "DeskKit"
     assert not data.exists() and not cache.exists()
     seed(data, desktop, second)
+    if args.widgets:
+        subprocess.run([args.app.with_name("deskkit-cli.exe"), "--note", data, "add", "联动便签", "原正文"],
+                       check=True, capture_output=True)
     previous_dpi = probe.probe["set_dpi"](w.HANDLE(-4))
     assert previous_dpi
     try:
-        rounds = [round_trip(args.app, cache, explorer, force) for force in (False, True)]
+        rounds = [round_trip(args.app, cache, explorer, force, args.widgets) for force in (False, True)]
     finally:
         probe.probe["set_dpi"](previous_dpi)
     assert original == [hashlib.sha256(file.read_bytes()).hexdigest() for file in files]

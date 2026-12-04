@@ -14,6 +14,7 @@
     "corner_radius": 8,
     "icon_size": 32,
     "double_click_hide_icons": true,
+    "double_click_hide_widgets": false,
     "search_hotkey": "Alt+X"
   },
   "displays": [

@@ -37,6 +37,9 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
 
     private string Holiday(DateTime date) => display.Holidays ? HolidaySchedule.Mark(date) : "";
 
+    private DesktopWidgetVisibility desktopVisibility;
+    public void SetDesktopVisible(bool show) => desktopVisibility.Apply(window, show);
+
     public void Show(nint owner)
     {
         if (window == 0)
@@ -67,6 +70,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 return;
             }
         }
+        desktopVisibility = default;
         ShowWindow(window, 5);
         placement?.AfterShow();
         SetForegroundWindow(window);
