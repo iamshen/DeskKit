@@ -68,3 +68,5 @@
 - 搜索关闭后系统 Recent 的 Shell 映像页仍可驻留。使用 tests/smoke/recent-residency.py 分测缺失目录、空目录和有效 .lnk；用短生命周期原生进程处理 Shell 链接，并在关闭或超时后停止。tests/smoke/recent-worker.py 复验处理边界及本地历史回退。
 
 - 分层格子的标题动作使用原生 BUTTON 提供 MSAA，但按钮自身默认绘制会盖住已合成的像素。由 Direct2D 父窗统一绘制，子控件保留原生输入与可访问性并跳过绘制。鼠标在父窗与按钮之间转移时重新登记离开跟踪。fence-header-actions.py 用 PrintWindow、MSAA、原生菜单与隔离布局复验。
+
+- 搜索查询已知文件夹在安全挂载夹具新增约 1.10 MB Shell32 / Windows Storage 页，真实 Explorer 接管早已加载这些页。先按 search-known-folders-residency.py 的正常非便携 Sandbox 入口复验，再决定是否迁移系统路径查询。

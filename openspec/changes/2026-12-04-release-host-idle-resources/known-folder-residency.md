@@ -26,3 +26,21 @@ Windows 11 22631、SDK 11.0.100，在 `9ba55a3` 的同一份 Native AOT 诊断�
 | 便携 3 | 15,699,968 → 15,806,464 | 146.08 → 143.57 |
 
 十二轮均加载 `shell32.dll` 与 `windows.storage.dll`。真实接管的 `DesktopIconPreference` 还会在宿主调用 `SHGetSetSettings`，而安全挂载夹具刻意跳过这一步。单独隔离已知目录查询未带来可重复的常规减量，且三轮便携普通桌面工作集都增加 106,496–151,552 字节，因此保留现有查询。沙盒样本没有同时打开便签、待办、月历等窗口，不能代替正式 M5 组合验收。M2 20 MB 和 M5 25 MB 的待验状态以各自正式夹具为准。
+
+## 搜索已知文件夹与真实桌面接管的交叉对照
+
+以 `41a9904` 为基线，诊断候选 `994db26` 在现有短生命周期 Recent 工作进程中解析系统 Recent、Programs、CommonPrograms 以及默认文件搜索根。它先回传应用和文件根，再读取 Recent 链接。两版均用 SDK 11.0.100 发布 `Release` / `win-x64` Native AOT，App 大小分别为 7,240,192 与 7,205,376 字节。App SHA-256 分别为 `9e1ddc294a26b57f4542f6fdedcdfc162fffdf86d1f62467a7f5956f2d535e93` 与 `6f50facf9177b43f66fcb3680a7747ea27523de18735b6e37e067d69d15f9eb7`，共用 `41a9904` 原生 CLI。
+
+运行 `python -X utf8 -B tests/smoke/search-known-folders-residency.py --baseline <EXE> --candidate <EXE> --cli <CLI> --output <JSONL> --rounds 2`，在 Windows 11 22631 的正式安全挂载夹具取样。另用 `--sandbox --rounds 3` 在 Windows Sandbox 22621 用正常入口启动两个非便携发布版，真实检查 Explorer 图标接管及退出恢复。每对换序，保留同一文件格、托盘、守护和便签／待办／月历生命周期。采样点为月历关闭后，以及搜索已有结果、关闭再静置 2.5 秒后。进程合计取原始工作集；模块取宿主 `QueryWorkingSet` 映像页。[安全挂载原始数据](search-known-folders-mapped.jsonl) · [实际接管原始数据](search-known-folders-sandbox.jsonl)
+
+| 场景／轮次 | 基线新增工作集 B | 候选新增工作集 B | 基线新增 Shell32／Windows Storage B | 候选新增 Shell32／Windows Storage B |
+| --- | ---: | ---: | ---: | ---: |
+| 安全挂载 1 | 3,051,520 | 1,630,208 | 405,504／696,320 | 0／0 |
+| 安全挂载 2 | 3,178,496 | 1,642,496 | 405,504／696,320 | 0／0 |
+| 实际接管 1 | 2,519,040 | 2,244,608 | 0／0 | 0／0 |
+| 实际接管 2 | 2,134,016 | 2,351,104 | 0／0 | 0／0 |
+| 实际接管 3 | 2,367,488 | 2,158,592 | 0／0 | 0／0 |
+
+在实际接管的六轮中，搜索前已有 Shell32 438,272 字节与 Windows Storage 573,440 字节，搜索关闭后两值仍相同。单轮搜索净增量差方向不一致。实际接管使用系统接口重定向用户桌面、文档、Programs 与 Recent，读取系统提供的 CommonPrograms，使用同一运行中的产品 `全部` 搜索验证四类路径。真实索引测试仅配置 `prefer_everything:false` 来触发内置回退，保留缺省索引根。两版均返回重定向文档、用户与公共应用、Recent 链接及便签，并全部恢复 Explorer 图标。候选原生命令先返回系统重定向的根；`recent-worker.py` 通过隔离链接阻塞、关窗终止、读取超时和本地最近回退，`quick-search.py --apps --recent --files --timeout` 复验应用打开、Recent 合并与 Everything 超时后的内置文件搜索。工作进程测试走显式隔离 Recent 夹具。
+
+保留现有产品路径。这两个系统模块的约 1.10 MB 减量来自安全挂载夹具，真实接管没有对应模块减量。该试验没有改变正式性能门槛的状态。
