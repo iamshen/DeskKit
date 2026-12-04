@@ -54,15 +54,18 @@ def icon_state():
     return None
 
 
-def seed(cli, data, desktop, include_note=True):
+def seed(cli, data, desktop, include_note=True, sync_folder=None):
     data.mkdir()
     fence = dict(id="files", title="性能映射格", rect=dict(x=570, y=118, width=320, height=410),
                  tabs=[dict(tab_id="root", target_path=str(desktop), is_mapped_folder=True)])
     layout = dict(version=2, theme=dict(mode="light", global_opacity=1),
                   displays=[dict(device_id="measure", resolution=dict(width=1920, height=1080), fences=[fence])])
     (data / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
-    (data / "settings.json").write_text(json.dumps(
-        {"search": {"index_roots": [str(desktop)], "prefer_everything": False}}), encoding="utf-8")
+    settings = {"search": {"index_roots": [str(desktop)], "prefer_everything": False}}
+    if sync_folder is not None:
+        (sync_folder / "DeskKit-Widgets").mkdir(parents=True)
+        settings["widgets"] = {"sync_directory": str(sync_folder)}
+    (data / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
     if include_note:
         subprocess.run([cli, "--note", data, "add", "测量启动便签", "恢复与搜索测量"],
                        check=True, capture_output=True)
@@ -184,10 +187,12 @@ def refresh_pixels(view, desktop, baseline):
     return results
 
 
-def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_window_phases=True):
+def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_window_phases=True, sync_lock=None):
     original = dict(preference_hidden=False, list_visible=True)
     hidden = dict(preference_hidden=True, list_visible=False)
     icon_list_ready(original)
+    if sync_lock is not None:
+        assert not sync_lock.exists(), "Unexpected sync observation before launch"
     start = probe.ticks()
     with subprocess.Popen([app], cwd=app.parent, stdout=subprocess.PIPE, text=True, encoding="utf-8") as process:
         view = guard = None
@@ -224,6 +229,8 @@ def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_win
                         stage[name] = {"error": str(error)}
                 page_samples[phase] = stage
 
+            if sync_lock is not None:
+                probe.wait_for(sync_lock.exists, "Installed host did not observe the configured sync directory")
             time.sleep(5)
             first_idle = probe.memory(process, guard)
             if capture_pages:
@@ -288,6 +295,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--working-set-pages", action="store_true")
+    parser.add_argument("--compare-sync", action="store_true", help="Run four rounds in off/on/on/off order")
     args = parser.parse_args()
     if args.rounds < 2:
         parser.error("Use at least two rounds to cover both exit paths")
@@ -314,9 +322,17 @@ def main():
     refresh_passed = True
     try:
         with args.output.open("x", encoding="utf-8") as evidence:
-            for round_number in range(1, args.rounds + 1):
-                seed(cli, data, desktop)
-                record = measure(app, cli, cache, desktop, terminate=round_number % 2 == 0, capture_pages=capture_pages)
+            for round_number in range(1, (4 if args.compare_sync else args.rounds) + 1):
+                sync_enabled = args.compare_sync and round_number in (2, 3)
+                sync_folder = workspace / f"sync-{round_number}" if sync_enabled else None
+                seed(cli, data, desktop, sync_folder=sync_folder)
+                terminate = round_number > 2 if args.compare_sync else round_number % 2 == 0
+                sync_lock = data / ".widget-sync.lock"
+                record = measure(app, cli, cache, desktop, terminate=terminate, capture_pages=capture_pages,
+                                 sync_lock=sync_lock if sync_enabled else None)
+                if args.compare_sync:
+                    assert sync_lock.exists() == sync_enabled
+                    record["sync_observed"] = sync_enabled
                 record.update(round=round_number, desktop_files=12, windows_build=sys.getwindowsversion().build)
                 print(json.dumps(record, ensure_ascii=False), file=evidence, flush=True)
                 refresh = record["refresh"]

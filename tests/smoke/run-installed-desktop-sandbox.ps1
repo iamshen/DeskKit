@@ -2,7 +2,8 @@ param(
     [string]$Fixture = 'C:\fixture',
     [string]$Results = 'C:\results',
     [ValidateRange(2, [int]::MaxValue)][int]$Rounds = 3,
-    [switch]$WorkingSetPages
+    [switch]$WorkingSetPages,
+    [switch]$CompareSync
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,6 +23,7 @@ try {
     $output = Join-Path $Results 'measurements.jsonl'
     $arguments = '-X utf8 -B "{0}" --output "{1}" --rounds {2}' -f $probe, $output, $Rounds
     if ($WorkingSetPages) { $arguments += ' --working-set-pages' }
+    if ($CompareSync) { $arguments += ' --compare-sync' }
     $runtime = Start-Process -FilePath $python -ArgumentList $arguments `
         -RedirectStandardOutput (Join-Path $Results 'stdout.txt') -RedirectStandardError (Join-Path $Results 'stderr.txt') `
         -WindowStyle Hidden -Wait -PassThru
