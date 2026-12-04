@@ -53,6 +53,8 @@ App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 
 
 只把 App 发布参数改为 OptimizationPreference=Size，EXE 为 5,922,816 B。原口径三次合计 23,318,528 / 23,408,640 / 23,371,776 B，静置占用更高。产品项目保持既有配置。两组均超过阶段门槛，1.3 继续开放。
 
+[实际交互驱动的 Native AOT 映像布局对照](../archive/2026-12-04-evaluate-aot-image-layout/delivery.md)以原生 PDB 核实方法在 PE 中重排。两对四窗代码段均少驻留 16,384 B，但整个 EXE 分别少 4,096 B 和持平，进程合计一升一降，保留现发布配置。
+
 ## 4. Windows 可见分层页归因
 
 使用相同的 12 文件映射格及现有守护握手。原样本为 320×450，保持 OLE 和原始 `WorkingSet64` 口径。独立诊断在静置读数之后，用 Windows `QueryWorkingSet` 对目标进程页分组，以 `VirtualQueryEx` 区分私有、映射及映像，托盘只隐藏隔离的测试格子后再采样。页分布辅助归因，验收继续读取未经调整的进程工作集。另试两个尺寸仅定位分配行为。
