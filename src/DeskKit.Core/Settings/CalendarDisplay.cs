@@ -4,9 +4,11 @@ namespace DeskKit.Core.Settings;
 
 public readonly record struct CalendarDisplay(bool Lunar, bool Holidays)
 {
-    public static CalendarDisplay Read(string directory)
+    public static CalendarDisplay Read(string directory) => FromDocument(SettingsDocument.Read(directory));
+
+    public static CalendarDisplay FromDocument(JsonObject document)
     {
-        var section = SettingsDocument.Read(directory)["calendar"];
+        var section = document["calendar"];
         return new(ReadFlag("show_lunar"), ReadFlag("show_holidays"));
 
         bool ReadFlag(string name) =>

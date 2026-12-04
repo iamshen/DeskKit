@@ -4,9 +4,10 @@ namespace DeskKit.Core.Settings;
 
 public static class WidgetSyncFolder
 {
-    public static string? Read(string directory)
+    public static string? Read(string directory) => FromDocument(SettingsDocument.Read(directory));
+
+    public static string? FromDocument(JsonObject document)
     {
-        var document = SettingsDocument.Read(directory);
         return document["widgets"] is JsonObject widgets && widgets["sync_directory"] is JsonValue value &&
             value.TryGetValue<string>(out string? path) ? path : null;
     }

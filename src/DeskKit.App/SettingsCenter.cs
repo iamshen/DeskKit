@@ -34,14 +34,16 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
+            var document = SettingsDocument.Read(directory);
             var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay, applyRules, applyAppearance, layoutRestored, portableMode, applyDesktopDoubleClick)
             {
-                initial = CalendarDisplay.Read(directory),
+                originalConflictDetection = DesktopConflictSettings.FromDocument(document),
+                initial = CalendarDisplay.FromDocument(document),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
-                roots = tray?.HasSearch == true ? FileSearchRoots.Read(directory) : [],
-                preferEverything = tray?.HasSearch == true && FileSearchRoots.PreferEverything(directory, previewSearch),
-                syncFolder = WidgetSyncFolder.Read(directory), todoDisplay = TodoDisplay.Read(directory),
-                reminderSound = WidgetReminderSound.Read(directory), noteDefaults = NoteDefaults.Read(directory) };
+                roots = tray?.HasSearch == true ? FileSearchRoots.FromDocument(document) : [],
+                preferEverything = tray?.HasSearch == true && FileSearchRoots.PreferEverything(document, previewSearch),
+                syncFolder = WidgetSyncFolder.FromDocument(document), todoDisplay = TodoDisplay.FromDocument(document),
+                reminderSound = WidgetReminderSound.FromDocument(document), noteDefaults = NoteDefaults.FromDocument(document) };
             using var template = center.BuildPages();
             var state = GCHandle.Alloc(center);
             try
@@ -207,6 +209,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             if (center.HasPendingImport())
                 SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), center.PendingImportStatus);
             if (GetDlgItem(hwnd, 109) != 0) CheckDlgButton(hwnd, 109, center.preferEverything ? 1u : 0u);
+            CheckDlgButton(hwnd, ConflictDetectionSettingId, center.originalConflictDetection ? 1u : 0u);
             center.InitializeNavigation(hwnd);
             return 1;
         }

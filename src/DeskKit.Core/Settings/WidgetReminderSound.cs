@@ -4,9 +4,11 @@ namespace DeskKit.Core.Settings;
 
 public readonly record struct WidgetReminderSound(bool Enabled)
 {
-    public static WidgetReminderSound Read(string directory)
+    public static WidgetReminderSound Read(string directory) => FromDocument(SettingsDocument.Read(directory));
+
+    public static WidgetReminderSound FromDocument(JsonObject document)
     {
-        var widgets = SettingsDocument.Read(directory)["widgets"] as JsonObject;
+        var widgets = document["widgets"] as JsonObject;
         return new(widgets?["reminder_sound"] is not JsonValue value || !value.TryGetValue<bool>(out bool enabled) || enabled);
     }
 

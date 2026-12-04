@@ -158,7 +158,6 @@ internal sealed partial class SettingsCenter
         {
             InitializeDesktopDoubleClick(hwnd);
             InitializeDesktopMenu(hwnd);
-            InitializeConflictDetection(hwnd);
         }
         if (page == 1)
             ShowAppearanceStatus(hwnd);

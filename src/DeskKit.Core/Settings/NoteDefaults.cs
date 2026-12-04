@@ -7,9 +7,11 @@ public readonly record struct NoteDefaults(string ColorPreset, int FontSize)
 {
     public static NoteDefaults Default => new(NoteColorPresets.WarmYellow, NoteFontSizes.Default);
 
-    public static NoteDefaults Read(string directory)
+    public static NoteDefaults Read(string directory) => FromDocument(SettingsDocument.Read(directory));
+
+    public static NoteDefaults FromDocument(JsonObject document)
     {
-        var widgets = SettingsDocument.Read(directory)["widgets"] as JsonObject;
+        var widgets = document["widgets"] as JsonObject;
         string color = widgets?["note_color_preset"] is JsonValue colorValue &&
             colorValue.TryGetValue<string>(out var preset) && preset is not null && NoteColorPresets.Contains(preset)
                 ? preset : Default.ColorPreset;

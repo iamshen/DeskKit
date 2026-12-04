@@ -8,13 +8,18 @@ public static class DesktopConflictSettings
     {
         try
         {
-            var desktop = SettingsDocument.Read(directory)["desktop"] as JsonObject;
-            return desktop?["detect_conflicts"] is not JsonValue value || !value.TryGetValue<bool>(out bool enabled) || enabled;
+            return FromDocument(SettingsDocument.Read(directory));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Security.SecurityException)
         {
             return true;
         }
+    }
+
+    public static bool FromDocument(JsonObject document)
+    {
+        var desktop = document["desktop"] as JsonObject;
+        return desktop?["detect_conflicts"] is not JsonValue value || !value.TryGetValue<bool>(out bool enabled) || enabled;
     }
 
     public static void SetEnabled(string directory, bool enabled) => SettingsDocument.Update(directory, document =>

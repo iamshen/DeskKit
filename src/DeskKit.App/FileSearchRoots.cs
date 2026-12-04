@@ -8,18 +8,18 @@ internal static class FileSearchRoots
 {
     internal static bool PreferEverything(string dataDirectory, bool preview)
     {
-        try
-        {
-            var document = SettingsDocument.Read(dataDirectory);
-            return document["search"] is JsonObject group && group["prefer_everything"] is JsonValue value &&
-                value.TryGetValue<bool>(out bool enabled) ? enabled : !preview;
-        }
+        try { return PreferEverything(SettingsDocument.Read(dataDirectory), preview); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    internal static string[] Read(string dataDirectory)
+    internal static bool PreferEverything(JsonObject document, bool preview) =>
+        document["search"] is JsonObject group && group["prefer_everything"] is JsonValue value &&
+        value.TryGetValue<bool>(out bool enabled) ? enabled : !preview;
+
+    internal static string[] Read(string dataDirectory) => FromDocument(SettingsDocument.Read(dataDirectory));
+
+    internal static string[] FromDocument(JsonObject document)
     {
-        var document = SettingsDocument.Read(dataDirectory);
         if (document.TryGetPropertyValue("search", out var group))
         {
             if (group is not JsonObject search)
