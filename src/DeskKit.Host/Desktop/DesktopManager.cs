@@ -8,8 +8,6 @@ public static unsafe partial class DesktopManager
     private const string WindowClass = "DeskKit.DesktopHost";
     private const uint WsChild = 0x40000000;
     private const uint ToolLayeredTransparent = 0x000800A0;
-    private static bool closeRequested;
-    private static bool pumpingMessages;
 
     private readonly record struct Layer(nint Parent, nint Icons, nint Wallpaper);
 
@@ -70,9 +68,20 @@ public static unsafe partial class DesktopManager
         return closeRequested;
     }
 
+    private static void RequestClose()
+    {
+        closeRequested = true;
+        if (pumpingMessages)
+            PostQuitMessage(0);
+    }
+
+    [DllImport("user32", ExactSpelling = true)] private static extern bool PeekMessageW(out Message message, nint hwnd, uint min, uint max, uint mode);
+    public const int RemountAfterShellRestart = 4;
+
     public static int Run(Func<nint, IDisposable?>? onMounted = null)
     {
         closeRequested = false;
+        pumpingMessages = false;
         Layer? target = Locate();
         if (target is not Layer layer || !GetClientRect(layer.Parent, out Rect bounds) ||
             bounds.Right <= 0 || bounds.Bottom <= 0)
@@ -94,34 +103,56 @@ public static unsafe partial class DesktopManager
                     GetParent(hwnd) != layer.Parent || !Above(layer.Icons, hwnd) ||
                     (layer.Wallpaper != 0 && !Above(hwnd, layer.Wallpaper)))
                     return closeRequested ? 0 : 3;
-
+                if (closeRequested)
+                    return 0;
+                _invalidLayerSince = 0;
                 Volatile.Write(ref mountedWindow, hwnd);
+                _below = layer.Wallpaper == 0 ? 1 : layer.Icons;
+                _observer = CreateWindowExW(0x80, WindowClass, "DeskKit.Display", 0x80000000,
+                    0, 0, 0, 0, 0, 0, module, 0);
+                if (_observer == 0)
+                    return 3;
+                _icons = layer.Icons;
+                _wallpaper = layer.Wallpaper;
+                if (SetTimer(_observer, 1, 250, 0) == 0)
+                    return 3;
                 if (CheckForClose())
                     return 0;
-
                 using var mounted = onMounted?.Invoke(hwnd);
                 if (CheckForClose())
                     return 0;
-
                 pumpingMessages = true;
-                try
+                int status;
+                Message message;
+                while ((status = GetMessageW(out message, 0, 0, 0)) > 0)
                 {
-                    int status;
-                    while ((status = GetMessageW(out Message message, 0, 0, 0)) > 0)
+                    TranslateMessage(ref message);
+                    DispatchMessageW(ref message);
+                }
+                pumpingMessages = false;
+                if (status < 0)
+                    return 3;
+                if ((int)message.WParam == RemountAfterShellRestart)
+                {
+                    // The old child belonged to the previous shell. Allow its replacement
+                    // to create the icon view before releasing this mount's recovery lease.
+                    for (int attempt = 0; attempt < 50; attempt++)
                     {
-                        TranslateMessage(ref message);
-                        DispatchMessageW(ref message);
+                        if (Locate().HasValue)
+                            return RemountAfterShellRestart;
+                        Thread.Sleep(100);
                     }
-                    return status == 0 ? 0 : 3;
+                    return 3;
                 }
-                finally
-                {
-                    pumpingMessages = false;
-                }
+                return (int)message.WParam;
             }
             finally
             {
+                pumpingMessages = false;
                 Volatile.Write(ref mountedWindow, 0);
+                if (_observer != 0)
+                    DestroyWindow(_observer);
+                _observer = 0;
                 if (hwnd != 0 && IsWindow(hwnd))
                     DestroyWindow(hwnd);
                 UnregisterClassW(WindowClass, module);
@@ -129,28 +160,112 @@ public static unsafe partial class DesktopManager
         }
     }
 
+    private static bool _changingParent, closeRequested, pumpingMessages;
+    private static long _invalidLayerSince;
+    private static nint _observer, _below, _icons, _wallpaper;
+
+    private static void CheckParent()
+    {
+        if (mountedWindow == 0)
+            return;
+        nint parent = GetParent(mountedWindow);
+        if (parent != 0 && GetParent(_icons) == parent)
+        {
+            _invalidLayerSince = 0;
+            if (!FitsParent(parent) || !Above(_icons, mountedWindow) ||
+                (_wallpaper != 0 && IsWindow(_wallpaper) && !Above(mountedWindow, _wallpaper)))
+                ResizeToParent();
+            return;
+        }
+        if (Locate() is not Layer target)
+        {
+            if (_invalidLayerSince == 0)
+                _invalidLayerSince = Environment.TickCount64;
+            else if (Environment.TickCount64 - _invalidLayerSince > 5000)
+                PostQuitMessage(3);
+            return;
+        }
+        _invalidLayerSince = 0;
+        _below = target.Wallpaper == 0 ? 1 : target.Icons;
+        _wallpaper = target.Wallpaper;
+        if (GetParent(mountedWindow) == target.Parent)
+        {
+            _icons = target.Icons;
+            ResizeToParent();
+            return;
+        }
+        _changingParent = true;
+        SetParent(mountedWindow, target.Parent);
+        _changingParent = false;
+
+        if (GetParent(mountedWindow) != target.Parent)
+        {
+            PostQuitMessage(3);
+            return;
+        }
+        _icons = target.Icons;
+        ResizeToParent();
+    }
+
+    [DllImport("user32")] private static extern nuint SetTimer(nint hwnd, nuint id, uint period, nint callback);
+    [DllImport("user32", SetLastError = true)] private static extern nint SetParent(nint hwnd, nint parent);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowPosition
+    {
+        public nint Window, After;
+        public int X, Y, Width, Height;
+        public uint Flags;
+    }
+
+    private static bool FitsParent(nint parent)
+    {
+        Point origin = default;
+        return GetClientRect(parent, out Rect bounds) &&
+            GetWindowRect(mountedWindow, out Rect window) && bounds.Right > 0 && bounds.Bottom > 0 &&
+            ClientToScreen(parent, ref origin) && window.Left == origin.X && window.Top == origin.Y &&
+            window.Right - window.Left == bounds.Right && window.Bottom - window.Top == bounds.Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+
+    [DllImport("user32")] private static extern bool ClientToScreen(nint hwnd, ref Point point);
+    [DllImport("user32")] private static extern bool GetWindowRect(nint hwnd, out Rect rect);
+
+    private static void ResizeToParent()
+    {
+        nint parent = GetParent(mountedWindow);
+        if (parent != 0 && GetClientRect(parent, out Rect rect) && rect.Right > 0 && rect.Bottom > 0)
+            SetWindowPos(mountedWindow, _below, 0, 0, rect.Right, rect.Bottom, 0x10);
+    }
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint WindowProc(nint hwnd, uint message, nuint wParam, nint lParam)
     {
-        if (message == 0x0010) // WM_CLOSE
+        if (hwnd == _observer && message == 0x0113) // WM_TIMER
+            CheckParent();
+        if (hwnd == mountedWindow && !closeRequested && !_changingParent && message == 0x46) // WM_WINDOWPOSCHANGING
+        {
+            WindowPosition* position = (WindowPosition*)lParam;
+            position->After = _below;
+            position->Flags &= ~(0x4u | 0x80u); // SWP_NOZORDER | SWP_HIDEWINDOW
+        }
+        if ((hwnd == mountedWindow && message is 0x02E0 or 0x02E3) || // DPI changed / after parent
+            (hwnd == _observer && message is 0x007E or 0x001A)) // display / settings changed
+            ResizeToParent();
+        if (hwnd != _observer && message == 0x10)
         {
             RequestClose();
             return 0;
         }
-
-        if (message == 2) // WM_DESTROY
+        if (hwnd == mountedWindow && message == 2)
         {
             Volatile.Write(ref mountedWindow, 0);
-            RequestClose();
+            if (pumpingMessages)
+                PostQuitMessage(closeRequested ? 0 : RemountAfterShellRestart);
         }
         return DefWindowProcW(hwnd, message, wParam, lParam);
-    }
-
-    private static void RequestClose()
-    {
-        closeRequested = true;
-        if (pumpingMessages)
-            PostQuitMessage(0);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -194,7 +309,6 @@ public static unsafe partial class DesktopManager
     [DllImport("user32")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
     [DllImport("user32")] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
     [DllImport("user32", ExactSpelling = true)] private static extern int GetMessageW(out Message message, nint hwnd, uint min, uint max);
-    [DllImport("user32", ExactSpelling = true)] private static extern bool PeekMessageW(out Message message, nint hwnd, uint min, uint max, uint mode);
     [DllImport("user32")] private static extern bool TranslateMessage(ref Message message);
     [DllImport("user32", ExactSpelling = true)] private static extern nint DispatchMessageW(ref Message message);
     [DllImport("user32", ExactSpelling = true)] private static extern nint DefWindowProcW(nint hwnd, uint message, nuint wParam, nint lParam);

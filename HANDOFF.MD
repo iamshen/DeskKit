@@ -11,3 +11,4 @@
 - Win11 22631 上，只有 PerMonitorV2 清单时，WS_EX_LAYERED 子窗口创建失败且 GetLastError 为 0。向清单加入 Windows 10/11 supportedOS 后重新 AOT 发布，mount.ps1 已从真实 EXE 读回 Progman 父层、正确 Z 序并正常关闭。
 
 - Windows PowerShell 5.1 无 BOM 时可能用系统代码页解析 UTF-8 源码。含中文对话框标题、产品名或版本资源的 smoke 脚本保留 UTF-8 BOM，使用 powershell.exe -NoProfile -File tests/smoke/conflicts.ps1 复验真实标题与产品名。
+- Win11 22631 的显示桌面会重新挂载 SHELLDLL_DefView。重挂自有子窗口期间若强制写 WINDOWPOS 的 Z 序，SetParent 可能静默失败；临时放行并读回实际父句柄，display.ps1 两轮往返已验证。

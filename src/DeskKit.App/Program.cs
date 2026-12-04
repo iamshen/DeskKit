@@ -46,6 +46,8 @@ try
                     listener.GetAwaiter().GetResult();
                 return new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory);
             });
+            if (result == DesktopManager.RemountAfterShellRestart)
+                continue;
             if (result != 0 || !restart)
                 return result;
         }

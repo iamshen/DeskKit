@@ -36,7 +36,7 @@ public static class DeskKitRecoverySmoke
         return FindWindow((window, name, pid) => pid == explorerId && name == "SysListView32" && ClassName(GetParent(window)) == "SHELLDLL_DefView");
     }
 
-    public static IntPtr Host(uint ownerId) => FindWindow((window, name, pid) => pid == ownerId && name == "DeskKit.DesktopHost");
+    public static IntPtr Host(uint ownerId) => FindWindow((window, name, pid) => pid == ownerId && name == "DeskKit.DesktopHost" && (ClassName(GetParent(window)) == "Progman" || ClassName(GetParent(window)) == "WorkerW"));
 
     public static IntPtr Tray(uint ownerId) => FindWindow((window, name, pid) => pid == ownerId && name == "DeskKit.Tray");
 
