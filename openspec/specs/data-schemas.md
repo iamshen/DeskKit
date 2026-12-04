@@ -86,6 +86,19 @@
 }
 ```
 
+### 布局与规则备份
+
+常规设置导出的 JSON 包包含以下字段。布局和规则完整嵌入，沿用各自的版本和扩展字段。
+
+```json
+{
+  "format": "DeskKit.LayoutRules",
+  "version": 1,
+  "layout": { "version": 2, "displays": [] },
+  "rules": { "version": 2, "rules": [] }
+}
+```
+
 ### **3\. 本地轻办公数据库：`deskkit.db`（SQLite DDL）**
 
 ```sql

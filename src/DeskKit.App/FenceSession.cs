@@ -176,6 +176,8 @@ internal sealed partial class FenceSession : IDisposable
             view.Window.SetAppearance(Appearance(next.Theme, view.Placement));
     }
 
+    public void ReloadLayout() => ReloadViews(LayoutStore.Load(dataDirectory));
+
     private void ReloadViews(LayoutStore next)
     {
         StopWatching();

@@ -11,7 +11,8 @@ using Microsoft.Win32;
 namespace DeskKit.App;
 
 internal sealed unsafe partial class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray,
-    Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay, Action<DesktopClassifier>? applyRules, Action<LayoutStore>? applyAppearance)
+    Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay,
+    Action<DesktopClassifier>? applyRules, Action<LayoutStore>? applyAppearance, Action? layoutRestored)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
     private const int TodoFoldId = 205, ReminderSoundId = 206;
@@ -27,12 +28,15 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null,
         Action<string?>? configureSync = null, QuickSearchSession? search = null, bool previewSearch = false,
-        Action<TodoDisplay>? applyTodoDisplay = null, Action<DesktopClassifier>? applyRules = null, Action<LayoutStore>? applyAppearance = null)
+        Action<TodoDisplay>? applyTodoDisplay = null, Action<DesktopClassifier>? applyRules = null,
+        Action<LayoutStore>? applyAppearance = null, Action? layoutRestored = null)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay, applyRules, applyAppearance) { initial = CalendarDisplay.Read(directory),
+            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay, applyRules, applyAppearance, layoutRestored)
+            {
+                initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
                 roots = tray is null ? [] : FileSearchRoots.Read(directory),
                 preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
@@ -198,6 +202,12 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             }
             switch (wp)
             {
+                case ExportLayoutBackupId:
+                    center.ExportLayoutBackup(hwnd);
+                    break;
+                case ImportLayoutBackupId:
+                    center.ImportLayoutBackup(hwnd);
+                    break;
                 case PageSelectionChanged:
                     center.ShowSelectedPage(hwnd);
                     break;
@@ -224,7 +234,13 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         }
         catch (Exception error) when (IsSettingsError(error))
         {
-            MessageBoxW(hwnd, error.Message, "无法保存设置", 0x10);
+            string title = wp switch
+            {
+                ExportLayoutBackupId => "无法导出备份",
+                ImportLayoutBackupId => "无法导入备份",
+                _ => "无法保存设置"
+            };
+            MessageBoxW(hwnd, error.Message, title, 0x10);
         }
         return 1;
     }

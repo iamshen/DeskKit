@@ -206,9 +206,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             case MapFolderCommand:
                 mapFolder?.Invoke(window);
                 break;
-            case RestartCommand when restart is not null:
-                restart();
-                PostMessageW(host, 0x10, 0, 0);
+            case RestartCommand:
+                RestartDesktop();
                 break;
             case ExitCommand:
                 if (host == 0)
@@ -217,6 +216,14 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                     PostMessageW(host, 0x10, 0, 0);
                 break;
         }
+    }
+
+    public void RestartDesktop()
+    {
+        if (restart is null)
+            return;
+        restart();
+        PostMessageW(host, 0x10, 0, 0);
     }
 
     [StructLayout(LayoutKind.Sequential)]

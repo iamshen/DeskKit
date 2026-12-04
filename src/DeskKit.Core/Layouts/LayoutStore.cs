@@ -249,7 +249,24 @@ public sealed partial class LayoutStore
         }
     }
 
-    private static bool AcquireWriter(Mutex writerLock)
+    internal static Mutex CreateWriterLock(string path)
+    {
+        string key = OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
+        string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        string prefix = OperatingSystem.IsWindows() ? @"Global" : string.Empty;
+        return new Mutex(false, prefix + "DeskKit.Layout." + hash);
+    }
+
+    internal JsonObject BackupDocument() => (JsonObject)document.DeepClone();
+
+    internal static void ValidateBackup(JsonObject document)
+    {
+        var layout = new LayoutStore(string.Empty, document, null);
+        _ = layout.DoubleClickHideIcons;
+        _ = layout.ReadOrganizedPaths();
+    }
+
+    internal static bool AcquireWriter(Mutex writerLock)
     {
         try
         {

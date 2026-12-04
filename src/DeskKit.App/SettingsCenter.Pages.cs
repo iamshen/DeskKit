@@ -14,7 +14,7 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 35 : canRebuild ? 42 : 40));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 38 : canRebuild ? 45 : 43));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -22,6 +22,9 @@ internal sealed partial class SettingsCenter
         template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", child | visible);
 
         template.Item(122, 35, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
+        template.Item(122, 126, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", child | tab);
+        template.Item(236, 126, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", child | tab);
+        template.Item(122, 148, 218, 13, LayoutBackupStatusId, 0x82, "", child);
         template.Item(122, 34, 62, 14, AppearanceThemeId, 0x82, "格子主题", child);
         template.Item(186, 31, 125, 68, ThemeModeId, 0x85, "", child | tab | 0x200003);
         template.Item(122, 55, 62, 14, AppearanceIconSizeId, 0x82, "全局图标大小", child);
@@ -103,7 +106,7 @@ internal sealed partial class SettingsCenter
 
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
-        0 => [104],
+        0 => [104, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId],
         1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, 244, PaletteId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],

@@ -27,11 +27,14 @@ public static class RulesDocument
         return DesktopClassifier.Load(contents);
     }
 
+    internal static FileStream OpenWriter(string path) =>
+        new(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+
     public static DesktopClassifier Update(string directory, Action<JsonObject> edit)
     {
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "rules.json");
-        using var writer = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+        using var writer = OpenWriter(path);
         var document = Read(directory);
         Validate(document);
         edit(document);
