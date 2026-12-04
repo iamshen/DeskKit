@@ -30,6 +30,27 @@ internal static class FileSearchRoots
         return defaults.Where(IsLocalPath).Select(root => NormalizeRoot(root!)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    internal static string[] ParseLines(string text)
+    {
+        string[] lines = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Any(line => !IsLocalPath(line)))
+            throw new InvalidDataException("每行请输入一个本机绝对目录路径。");
+        return lines.Select(NormalizeRoot).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    internal static void Save(string dataDirectory, string[] roots)
+    {
+        SettingsDocument.Update(dataDirectory, document =>
+        {
+            if (document["search"] is null) document["search"] = new JsonObject();
+            if (document["search"] is not JsonObject search)
+                throw new InvalidDataException("search 设置需要 JSON 对象。");
+            var array = new JsonArray();
+            foreach (string root in roots) array.Add((JsonNode)JsonValue.Create(root)!);
+            search["index_roots"] = array;
+        });
+    }
+
     private static string ReadRoot(JsonNode? item)
     {
         if (item is not JsonValue value || !value.TryGetValue<string>(out string? path) || !IsLocalPath(path))

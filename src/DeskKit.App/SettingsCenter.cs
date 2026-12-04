@@ -12,6 +12,7 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
     private static nint active;
     private CalendarDisplay initial;
     private bool loginEnabled;
+    private string[] roots = [];
     private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("无法获取程序路径。");
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null)
@@ -20,8 +21,9 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
         try
         {
             var center = new SettingsCenter(directory, apply, tray) { initial = CalendarDisplay.Read(directory),
-                loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable) };
-            using var template = new NativeDialogTemplate("设置中心", 204, (short)(tray is null ? 142 : 170), (ushort)(tray is null ? 7 : 9));
+                loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
+                roots = tray is null ? [] : FileSearchRoots.Read(directory) };
+            using var template = new NativeDialogTemplate("设置中心", 204, (short)(tray is null ? 142 : 237), (ushort)(tray is null ? 7 : 11));
             const uint child = 0x50000000, tab = 0x10000;
             template.Item(8, 8, 185, 12, 103, 0x82, "常规设置", child);
             template.Item(8, 25, 185, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
@@ -32,8 +34,11 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
             {
                 template.Item(8, 108, 185, 12, 105, 0x82, "快捷搜索组合键", child);
                 template.Item(8, 122, 185, 15, 106, 0x81, tray.SearchShortcut, child | tab | 0x80, 0x200);
+                template.Item(8, 145, 185, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
+                template.Item(8, 159, 185, 46, 108, 0x81, string.Join(Environment.NewLine, center.roots),
+                    child | tab | 0x002010c4, 0x200);
             }
-            short buttonsY = (short)(tray is null ? 116 : 146);
+            short buttonsY = (short)(tray is null ? 116 : 213);
             template.Item(94, buttonsY, 49, 18, 1, 0x80, "保存", child | tab | 1);
             template.Item(147, buttonsY, 49, 18, 2, 0x80, "取消", child | tab);
             var state = GCHandle.Alloc(center);
@@ -55,10 +60,20 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
     {
         if (tray is not null)
         {
+            int size = GetWindowTextLengthW(GetDlgItem(hwnd, 108)) + 1;
+            var rootText = new char[size];
+            string[] nextRoots;
+            fixed (char* rootBuffer = rootText)
+                nextRoots = FileSearchRoots.ParseLines(new string(rootBuffer, 0, GetDlgItemTextW(hwnd, 108, rootBuffer, size)));
             char* buffer = stackalloc char[128];
             int length = GetDlgItemTextW(hwnd, 106, buffer, 128);
             string requested = new(buffer, 0, length);
             if (requested != tray.SearchShortcut) tray.ChangeSearchShortcut(directory, requested);
+            if (!nextRoots.SequenceEqual(roots, StringComparer.OrdinalIgnoreCase))
+            {
+                FileSearchRoots.Save(directory, nextRoots);
+                roots = nextRoots;
+            }
         }
         if (value != initial)
         {
@@ -107,6 +122,8 @@ internal sealed unsafe class SettingsCenter(string directory, Action<CalendarDis
     }
 
     [DllImport("user32", ExactSpelling = true)] private static extern int GetDlgItemTextW(nint hwnd, int id, char* buffer, int count);
+    [DllImport("user32", ExactSpelling = true)] private static extern int GetWindowTextLengthW(nint hwnd);
+    [DllImport("user32")] private static extern nint GetDlgItem(nint hwnd, int id);
     [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint GetModuleHandleW(string? name);
     [DllImport("user32", ExactSpelling = true, SetLastError = true)]
     private static extern nint DialogBoxIndirectParamW(nint module, byte* template, nint owner,
