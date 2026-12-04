@@ -199,12 +199,14 @@ def place_visible(fence, panels):
         placed.append(existing)
 
 
-def visible_widgets(process, guard, tray, fence, settle, on_phase=None):
-    note = show_panel(process, tray, 9, "便签", "DeskKit.Note")
-    editor = child(note, 302)
-    value = c.create_unicode_buffer("测量组合中的可见便签")
-    send(editor, 0xC2, 1, c.addressof(value))
-    assert send(editor, 0xE, 0, 0) == len(value.value)
+def visible_widgets(process, guard, tray, fence, settle, on_phase=None, restored_note=None):
+    note = restored_note
+    if note is None:
+        note = show_panel(process, tray, 9, "便签", "DeskKit.Note")
+        editor = child(note, 302)
+        value = c.create_unicode_buffer("测量组合中的可见便签")
+        send(editor, 0xC2, 1, c.addressof(value))
+        assert send(editor, 0xE, 0, 0) == len(value.value)
     if on_phase:
         on_phase("note_open")
     todo = show_panel(process, tray, 7, "待办")

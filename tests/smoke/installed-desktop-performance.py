@@ -187,7 +187,8 @@ def refresh_pixels(view, desktop, baseline):
     return results
 
 
-def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_window_phases=True, sync_lock=None):
+def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_window_phases=True, sync_lock=None,
+            inspect_restored_note=None, prepare_restored_note=None):
     original = dict(preference_hidden=False, list_visible=True)
     hidden = dict(preference_hidden=True, list_visible=False)
     icon_list_ready(original)
@@ -231,19 +232,29 @@ def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_win
 
             if sync_lock is not None:
                 probe.wait_for(sync_lock.exists, "Installed host did not observe the configured sync directory")
+            if prepare_restored_note is not None:
+                prepare_restored_note(note)
             time.sleep(5)
             first_idle = probe.memory(process, guard)
             if capture_pages:
                 take_pages("first_idle", first_idle)
-            probe.close_panel(note)
-            if capture_pages and capture_window_phases:
-                take_pages("fence_only")
+            observations = {}
+            if inspect_restored_note is None:
+                probe.close_panel(note)
+                if capture_pages and capture_window_phases:
+                    take_pages("fence_only")
+            else:
+                observations["first_idle"] = inspect_restored_note(note)
             phase_sample = take_pages if capture_pages and capture_window_phases else None
-            combined = probe.visible_widgets(process, guard, tray, fence, 5, phase_sample)
+            combined = probe.visible_widgets(process, guard, tray, fence, 5, phase_sample,
+                                             restored_note=note if inspect_restored_note is not None else None)
+            if inspect_restored_note is not None:
+                observations["combined_visible"] = inspect_restored_note(note)
             if capture_pages:
                 take_pages("combined_visible", combined)
             assert icon_state() == hidden
-            note = probe.owned(process, "DeskKit.Note", "便签", descendants=True)
+            if inspect_restored_note is None:
+                note = probe.owned(process, "DeskKit.Note", "便签", descendants=True)
             todo = probe.owned(process, "#32770", "待办", descendants=True)
             calendar = probe.owned(process, "#32770", "桌面月历", descendants=True)
             assert not any(probe.process_windows(process.pid, "#32770", name)
@@ -275,6 +286,7 @@ def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_win
                         usable_observed_ms=round(probe.milliseconds(start, ready), 2),
                         recovery_observed_ms=round(probe.milliseconds(stopping, probe.ticks()), 2),
                         first_idle=first_idle, combined_visible=combined, bounds=geometry, refresh=refresh,
+                        **({"restored_note": observations} if inspect_restored_note is not None else {}),
                         **({'page_samples': page_samples} if capture_pages else {}),
                         work_area=(area.left, area.top, area.right, area.bottom), dpi=dpi,
                         icons_before=original, icons_during=hidden, icons_after=icon_state(),
