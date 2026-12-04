@@ -48,7 +48,7 @@ public static unsafe class FenceMonitors
         Rect bounds = native.Monitor, work = native.Work;
         if (work.Right <= work.Left || work.Bottom <= work.Top)
             return 1;
-        string device = new(native.Device);
+        string device = new((char*)native.Device);
         var display = new LayoutDisplay(device, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, scale,
             new LayoutRect((work.Left - bounds.Left) / scale, (work.Top - bounds.Top) / scale,
                 (work.Right - work.Left) / scale, (work.Bottom - work.Top) / scale), (native.Flags & 1) != 0);
@@ -64,7 +64,7 @@ public static unsafe class FenceMonitors
         public uint Size;
         public Rect Monitor, Work;
         public uint Flags;
-        public fixed char Device[32];
+        public fixed ushort Device[32]; // WCHAR elements remain 16-bit through P/Invoke.
     }
 
     [DllImport("user32", ExactSpelling = true, SetLastError = true)]

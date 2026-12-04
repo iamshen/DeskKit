@@ -1,5 +1,7 @@
 # 工程交接
 
+- `GetMonitorInfoW` 的 `MONITORINFOEXW.szDevice` 对应 `fixed ushort[32]` 后按 UTF-16 读取。Native AOT 下默认编组的 `fixed char` 曾把设备名截为一个反斜杠，使布局走离线回退。运行 `tests/smoke/layout-display-device.ps1` 比较原生枚举与系统读回。
+
 - AOT 布局 DOM 往 `JsonArray` 追加派生节点时传入 `JsonNode`，避免命中反射型 `Add<T>` 并产生 IL2026/IL3050。用发布版 CLI 运行 `tests/smoke/layout.ps1`，在临时便携目录验证真实读写、未知字段和损坏文件保留。
 
 - AOT 宿主健康协议采用 `JsonSerializerContext` 和必填构造参数校验，漏字段应归为协议异常。运行 `tests/smoke/ping.ps1` 同时核对真实窗口 PID、各退出码和共享管道的唤醒回执。
