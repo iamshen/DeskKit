@@ -6,7 +6,7 @@
 - [x] 1.2 [解析常规与便携路径](../archive/2026-12-04-initialize-storage-paths/tasks.md)。专项测试 6 项通过，原生便携启动退出 0、ACL 拒绝写入提示后退出 1。
 - [x] 1.3 [单实例与唤醒子案](../archive/2026-12-04-enable-single-instance/tasks.md)。AOT 实例同会话唤醒回执、用户 SID 管道 ACL、强杀后重新获锁均通过实测。第二登录会话待复验。
 - [ ] 1.4 同类软件冲突。涉及文件：Host/Desktop/ConflictDetector.cs、tests/smoke/conflicts.ps1。验收：`./tests/smoke/conflicts.ps1`。预期：四类模拟进程命中、无冲突放行，命中时图标未改动。
-- [ ] 1.5 动态挂载透明宿主。涉及文件：Host/Desktop/DesktopManager.cs、Host/Interop/NativeMethods.txt、App/AppController.cs、tests/smoke/mount.ps1。验收：`./tests/smoke/mount.ps1`。预期：输出实际父窗口类、宿主 HWND；未知窗口树安全退出。
+- [x] 1.5 [动态挂载透明宿主](../archive/2026-12-04-mount-desktop-host/tasks.md)。涉及文件：Host/Desktop/DesktopManager.cs、Host/Interop/NativeMethods.txt、App/AppController.cs、tests/smoke/mount.ps1。验收：`./tests/smoke/mount.ps1`。预期：输出实际父窗口类、宿主 HWND；未知窗口树安全退出。
 - [ ] 1.6 层级与 DPI。涉及文件：Host/Desktop/HostWindow.cs、App/app.manifest、tests/smoke/display.ps1。验收：`./tests/smoke/display.ps1`。预期：Win+D 循环、锁屏解锁及副屏热插拔后底层可见；100%/150% 屏幕尺寸正确。
 - [ ] 1.7 托盘生命周期。涉及文件：App/TrayIcon.cs、App/AppController.cs、tests/smoke/tray.ps1。验收：`./tests/smoke/tray.ps1`。预期：重启桌面图标动作成功，退出后托盘项消失。
 - [ ] 1.8 图标接管和崩溃恢复。涉及文件：Host/Desktop/IconRecovery.cs、App/Program.cs、tests/smoke/recovery.ps1。验收：`./tests/smoke/recovery.ps1`。预期：正常退出、强杀及重复恢复后状态与接管前一致。

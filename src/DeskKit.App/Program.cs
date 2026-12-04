@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using System.Diagnostics;
+using DeskKit.Host.Desktop;
 using System.Runtime.InteropServices;
 using DeskKit.App;
 using DeskKit.Core.Storage;
@@ -19,11 +19,23 @@ try
 
     PathResolver.Initialize();
 
-    // Keep the native mutex owned by the entry thread for the lifetime of the host.
-    pipe.RunAsync(
-        () => Trace.TraceInformation("桌匣收到重复启动的唤醒请求。"),
-        CancellationToken.None).GetAwaiter().GetResult();
-    return 0;
+    using var stopping = new CancellationTokenSource();
+    Task? listener = null;
+    try
+    {
+        return DesktopManager.Run(hwnd =>
+        {
+            listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), stopping.Token);
+            if (listener.IsFaulted)
+                listener.GetAwaiter().GetResult();
+            return null;
+        });
+    }
+    finally
+    {
+        stopping.Cancel();
+        listener?.GetAwaiter().GetResult();
+    }
 }
 catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException)
 {
