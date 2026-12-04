@@ -14,7 +14,7 @@ internal sealed partial class SettingsCenter
     private NativeDialogTemplate BuildPages()
     {
         bool canRebuild = tray is not null && search is not null;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 29 : canRebuild ? 36 : 34));
+        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)(tray is null ? 31 : canRebuild ? 38 : 36));
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
         template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
@@ -24,6 +24,8 @@ internal sealed partial class SettingsCenter
         template.Item(122, 35, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
         template.Item(122, 35, 218, 14, AppearanceThemeId, 0x82, "", child);
         template.Item(122, 55, 218, 14, AppearanceIconSizeId, 0x82, "", child);
+        template.Item(122, 77, 218, 12, 240, 0x82, "全局不透明度（0–100%，留空使用主题默认值）", child);
+        template.Item(122, 93, 65, 15, 241, 0x81, "", child | tab | 0x80, 0x200);
         template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
         template.Item(122, 51, 218, 12, RuleExclusionLabelId, 0x82, "排除文件名（通配符，每行一个）", child);
         template.Item(122, 64, 218, 28, RuleExclusionId, 0x81, "", child | tab | 0x002010c4, 0x200);
@@ -98,13 +100,39 @@ internal sealed partial class SettingsCenter
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
         0 => [104],
-        1 => [AppearanceThemeId, AppearanceIconSizeId],
+        1 => [AppearanceThemeId, AppearanceIconSizeId, 240, 241],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         3 => [101, 102, TodoFoldId, ReminderSoundId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
         4 => [105, 106, 109, 107, 108, RebuildId, RebuildStatusId],
         _ => []
     };
+
+    private string? originalOpacityText;
+
+    private unsafe void SaveGlobalOpacity(nint hwnd)
+    {
+        if (originalOpacityText is null) return;
+        nint field = GetDlgItem(hwnd, 241);
+        var buffer = new char[GetWindowTextLengthW(field) + 1];
+        string text;
+        fixed (char* chars = buffer)
+            text = new string(chars, 0, GetWindowTextW(field, chars, buffer.Length)).Trim();
+        if (text == originalOpacityText) return;
+        double? value = null;
+        if (text.Length != 0)
+        {
+            if (!decimal.TryParse(text, System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.CurrentCulture, out decimal percent) || percent is < 0 or > 100)
+                throw new InvalidDataException("全局不透明度应为 0 至 100 之间的百分数。");
+            value = (double)(percent / 100m);
+        }
+        var next = LayoutStore.Load(directory);
+        next.SetGlobalOpacity(value);
+        next.Save();
+        applyAppearance?.Invoke(next);
+        originalOpacityText = text;
+    }
 
     private void ShowAppearanceStatus(nint hwnd)
     {
@@ -113,6 +141,11 @@ internal sealed partial class SettingsCenter
         try
         {
             LayoutTheme theme = LayoutStore.Load(directory).Theme;
+            if (originalOpacityText is null)
+            {
+                originalOpacityText = theme.Opacity is double alpha ? (alpha * 100).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "";
+                SetWindowTextW(GetDlgItem(hwnd, 241), originalOpacityText);
+            }
             string mode = theme.Mode switch { "light" => "浅色", "dark" => "深色", _ => "跟随系统" };
             SetWindowTextW(themeStatus, $"格子主题 · {mode}");
             SetWindowTextW(iconStatus, theme.IconSize is int size ? $"全局图标大小 · {size} DIP" : "全局图标大小 · 默认");

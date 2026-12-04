@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Rules;
+using DeskKit.Core.Layouts;
 using DeskKit.Core.Settings;
 using DeskKit.Shell.Desktop;
 using DeskKit.Widgets;
@@ -10,7 +11,7 @@ using Microsoft.Win32;
 namespace DeskKit.App;
 
 internal sealed unsafe partial class SettingsCenter(string directory, Action<CalendarDisplay> apply, TrayIcon? tray,
-    Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay, Action<DesktopClassifier>? applyRules)
+    Action<string?>? configureSync, QuickSearchSession? search, Action<TodoDisplay>? applyTodoDisplay, Action<DesktopClassifier>? applyRules, Action<LayoutStore>? applyAppearance)
 {
     private const int SyncFolderId = 201, PickFolderId = 202, SynchronizeId = 203, SyncStatusId = 204;
     private const int TodoFoldId = 205, ReminderSoundId = 206;
@@ -26,12 +27,12 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
 
     public static void Show(nint owner, string directory, Action<CalendarDisplay> apply, TrayIcon? tray = null,
         Action<string?>? configureSync = null, QuickSearchSession? search = null, bool previewSearch = false,
-        Action<TodoDisplay>? applyTodoDisplay = null, Action<DesktopClassifier>? applyRules = null)
+        Action<TodoDisplay>? applyTodoDisplay = null, Action<DesktopClassifier>? applyRules = null, Action<LayoutStore>? applyAppearance = null)
     {
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
-            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay, applyRules) { initial = CalendarDisplay.Read(directory),
+            var center = new SettingsCenter(directory, apply, tray, configureSync, search, applyTodoDisplay, applyRules, applyAppearance) { initial = CalendarDisplay.Read(directory),
                 loginEnabled = LoginStartup.IsEnabled(Registry.CurrentUser, Executable),
                 roots = tray is null ? [] : FileSearchRoots.Read(directory),
                 preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
@@ -55,6 +56,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
 
     private void Save(nint hwnd, CalendarDisplay value, bool startAtLogin, string? folder)
     {
+        SaveGlobalOpacity(hwnd);
         if (tray is not null)
         {
             int size = GetWindowTextLengthW(GetDlgItem(hwnd, 108)) + 1;

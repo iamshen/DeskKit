@@ -12,7 +12,7 @@ internal static class FenceMappingPreview
 
         using var session = new FenceSession(0, directory, desktopDirectory is null ? [] : [new(DirectorySourceKind.UserDesktop, Path.GetFullPath(desktopDirectory))], traceFrames);
         using var tray = new TrayIcon(0, restart: null, session.NewFence, session.MapFolder) { ToggleFences = session.ToggleVisibility, Organize = session.Organize };
-        tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, applyRules: session.ApplyRules);
+        tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, applyRules: session.ApplyRules, applyAppearance: session.ApplyAppearance);
         return DesktopFenceWindow.RunPreviewLoop();
     }
 }

@@ -28,7 +28,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private readonly bool collapsed;
     private double requestedWidth;
     private double requestedHeight;
-    private readonly FenceAppearance appearance;
+    private FenceAppearance appearance;
     private IReadOnlyList<FenceItem> items;
     private IReadOnlyList<FenceItem>? pendingItems;
     private nint dc, bitmap, previousBitmap, pixels;
@@ -145,6 +145,13 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         nint window = Hwnd;
         if (window != 0)
             PostMessageW(window, ItemsChanged, 0, 0);
+    }
+
+    public void SetAppearance(FenceAppearance value)
+    {
+        if (appearance == value) return;
+        appearance = value;
+        Redraw();
     }
 
     public void ShowDirectory(string nextTitle, IReadOnlyList<FenceItem> snapshot)

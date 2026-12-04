@@ -169,6 +169,13 @@ internal sealed partial class FenceSession : IDisposable
             !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
     }
 
+    public void ApplyAppearance(LayoutStore next)
+    {
+        layout = next;
+        foreach (View view in views)
+            view.Window.SetAppearance(Appearance(next.Theme, view.Placement));
+    }
+
     private void ReloadViews(LayoutStore next)
     {
         StopWatching();

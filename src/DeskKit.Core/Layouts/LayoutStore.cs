@@ -31,6 +31,18 @@ public sealed partial class LayoutStore
     public string SearchHotkey => document["theme"] is JsonObject theme
         ? ThemeText(theme["search_hotkey"]) ?? "Alt+X" : "Alt+X";
 
+    public void SetGlobalOpacity(double? value)
+    {
+        if (value is double alpha && (!double.IsFinite(alpha) || alpha is < 0 or > 1))
+            throw new ArgumentOutOfRangeException(nameof(value));
+        if (document["theme"] is JsonValue legacy && legacy.TryGetValue<string>(out var preset))
+            document["theme"] = new JsonObject { ["preset"] = preset };
+        if (document["theme"] is null) document["theme"] = new JsonObject();
+        var theme = AsObject(document["theme"], "主题");
+        if (value is null) theme.Remove("global_opacity");
+        else theme["global_opacity"] = value.Value;
+    }
+
     public void SetSearchHotkey(string hotkey)
     {
         if (document["theme"] is null) document["theme"] = new JsonObject();
