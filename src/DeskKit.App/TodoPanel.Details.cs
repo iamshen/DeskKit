@@ -9,6 +9,7 @@ namespace DeskKit.App;
 internal sealed unsafe partial class TodoPanel
 {
     private const string DueFormat = "yyyy-MM-dd HH:mm";
+    private static readonly string[] RepeatNames = ["不重复", "每天", "工作日", "每周"];
 
     private sealed class DetailsPrompt(TodoItem item)
     {
@@ -16,6 +17,7 @@ internal sealed unsafe partial class TodoPanel
         public string Content { get; set; } = item.Content;
         public int Priority { get; set; } = Math.Clamp(item.Priority, 1, 3);
         public DateTimeOffset? DueAt { get; set; } = item.DueAt;
+        public TodoRepeat Repeat { get; set; } = item.Repeat;
     }
 
     private static string DeadlineLabel(TodoItem item, bool full)
@@ -41,7 +43,7 @@ internal sealed unsafe partial class TodoPanel
             throw new Win32Exception();
         if (accepted == 1)
         {
-            store.Edit(item.Id, prompt.Content, prompt.Priority, prompt.DueAt);
+            store.Edit(item.Id, prompt.Content, prompt.Priority, prompt.DueAt, prompt.Repeat);
             Reload(item.Id);
             SetFocus(list);
         }
@@ -62,6 +64,10 @@ internal sealed unsafe partial class TodoPanel
             foreach (string name in new[] { "普通", "中", "高" })
                 SendText(priority, CbAddString, 0, name);
             SendMessageW(priority, CbSetCurSel, (nuint)(prompt.Priority - 1), 0);
+            nint repeat = GetDlgItem(hwnd, RepeatId);
+            foreach (string name in RepeatNames)
+                SendText(repeat, CbAddString, 0, name);
+            SendMessageW(repeat, CbSetCurSel, (nuint)prompt.Repeat, 0);
             return 1;
         }
         if (message == WmClose || (message == 0x111 && (wParam & 0xffff) == 2))
@@ -95,8 +101,16 @@ internal sealed unsafe partial class TodoPanel
             }
             due = parsed;
         }
+        var recurrence = (TodoRepeat)SendMessageW(GetDlgItem(hwnd, RepeatId), CbGetCurSel, 0, 0);
+        if (recurrence != TodoRepeat.None && due is null)
+        {
+            MessageBoxW(hwnd, "周期待办需要截止时间。", "编辑待办", 0x30);
+            SetFocus(dueInput);
+            return 1;
+        }
         state.Content = content;
         state.DueAt = due;
+        state.Repeat = recurrence;
         state.Priority = (int)SendMessageW(GetDlgItem(hwnd, PriorityId), CbGetCurSel, 0, 0) + 1;
         EndDialog(hwnd, 1);
         return 1;

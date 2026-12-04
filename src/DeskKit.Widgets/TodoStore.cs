@@ -9,11 +9,13 @@ public sealed record TodoItem(string Id, string ListName, string Content, bool C
     public int Priority { get; init; } = 1;
     [JsonIgnore]
     public DateTimeOffset? DueAt { get; init; }
+    [JsonIgnore]
+    public TodoRepeat Repeat { get; init; }
 }
 
 public enum TodoView { All, Today, Completed, List }
 
-public sealed class TodoStore(string dataDirectory)
+public sealed partial class TodoStore(string dataDirectory)
 {
     public const string DefaultList = "default";
 
@@ -24,6 +26,9 @@ public sealed class TodoStore(string dataDirectory)
                     repeat_rule TEXT, created_at INTEGER NOT NULL, completed_at INTEGER
                 );
                 CREATE TABLE IF NOT EXISTS todo_lists (name TEXT PRIMARY KEY NOT NULL);
+                CREATE TABLE IF NOT EXISTS todo_repeat_links (
+                    task_id TEXT PRIMARY KEY NOT NULL, successor_id TEXT NOT NULL UNIQUE
+                );
                 """);
 
     public string Add(string list, string content)
@@ -41,31 +46,21 @@ public sealed class TodoStore(string dataDirectory)
         return id;
     }
 
-    public bool SetCompleted(string id, bool completed)
-    {
-        using var connection = Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            UPDATE todos SET is_completed=$done,
-            completed_at=CASE WHEN $done=0 THEN NULL ELSE coalesce(completed_at,unixepoch()) END WHERE id=$id;
-            """;
-        command.Parameters.AddWithValue("$id", id);
-        command.Parameters.AddWithValue("$done", completed);
-        return command.ExecuteNonQuery() == 1;
-    }
-
-    public bool Edit(string id, string content, int priority, DateTimeOffset? dueAt)
+    public bool Edit(string id, string content, int priority, DateTimeOffset? dueAt, TodoRepeat repeat = TodoRepeat.None)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
         ArgumentOutOfRangeException.ThrowIfLessThan(priority, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(priority, 3);
+        if (repeat != TodoRepeat.None && dueAt is null)
+            throw new ArgumentException("周期待办需要截止时间。", nameof(dueAt));
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE todos SET content=$content,priority=$priority,due_date=$due WHERE id=$id";
+        command.CommandText = "UPDATE todos SET content=$content,priority=$priority,due_date=$due,repeat_rule=$repeat WHERE id=$id";
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$content", content);
         command.Parameters.AddWithValue("$priority", priority);
         command.Parameters.AddWithValue("$due", (object?)dueAt?.ToUnixTimeSeconds() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$repeat", (object?)TodoRecurrence.Key(repeat) ?? DBNull.Value);
         return command.ExecuteNonQuery() == 1;
     }
 
@@ -127,7 +122,7 @@ public sealed class TodoStore(string dataDirectory)
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id,coalesce(nullif(list_name,''),$default),content,coalesce(is_completed,0),coalesce(priority,1),due_date FROM todos
+            SELECT id,coalesce(nullif(list_name,''),$default),content,coalesce(is_completed,0),coalesce(priority,1),due_date,repeat_rule FROM todos
             WHERE CASE $view
                 WHEN 0 THEN 1
                 WHEN 1 THEN due_date >= $day AND due_date < $next
@@ -146,15 +141,20 @@ public sealed class TodoStore(string dataDirectory)
         List<TodoItem> result = [];
         while (rows.Read())
         {
-            long seconds = rows.IsDBNull(5) ? long.MinValue : rows.GetInt64(5);
-            var due = seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
-                ? DateTimeOffset.FromUnixTimeSeconds(seconds) : (DateTimeOffset?)null;
             result.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2), rows.GetBoolean(3))
             {
                 Priority = rows.GetInt32(4),
-                DueAt = due
+                DueAt = ReadDue(rows, 5),
+                Repeat = TodoRecurrence.Read(rows.IsDBNull(6) ? null : rows.GetString(6))
             });
         }
         return result;
+    }
+
+    private static DateTimeOffset? ReadDue(SqliteDataReader rows, int column)
+    {
+        long seconds = rows.IsDBNull(column) ? long.MinValue : rows.GetInt64(column);
+        return seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
     }
 }

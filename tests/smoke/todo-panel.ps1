@@ -295,8 +295,38 @@ with sqlite3.connect(Path(sys.argv[1]) / 'deskkit.db') as conn:
     [void][TodoWindow]::Text([TodoWindow]::GetDlgItem($editor, 202), 0xC, [IntPtr]::Zero, '')
     [void][TodoWindow]::SendMessage($editor, 0x111, [IntPtr]1, [IntPtr]::Zero)
     Assert-Row $list 1 '未完成，高优先级：更新优先待办'
+
+    $friday = [DateTime]::Today.AddDays(1).AddHours(15).AddMinutes(20)
+    while ($friday.DayOfWeek -ne [DayOfWeek]::Friday) { $friday = $friday.AddDays(1) }
+    $clockFormat = 'yyyy-MM-dd HH:mm'
+    $formatCulture = [Globalization.CultureInfo]::InvariantCulture
+    $fridayLabel = $friday.ToString($clockFormat, $formatCulture)
+    $mondayLabel = $friday.AddDays(3).ToString($clockFormat, $formatCulture)
+    [void][TodoWindow]::PostMessage($list, 0x100, [IntPtr]0x71, [IntPtr]1)
+    $editor = Find-OwnedWindow '#32770' '编辑待办'
+    $repeat = [TodoWindow]::GetDlgItem($editor, 205)
+    Assert-Row $repeat 0 '重复'
+    [void][TodoWindow]::Text([TodoWindow]::GetDlgItem($editor, 202), 0xC, [IntPtr]::Zero, $fridayLabel)
+    [void][TodoWindow]::SendMessage($repeat, 0x14E, [IntPtr]2, [IntPtr]::Zero)
+    [void][TodoWindow]::SendMessage($editor, 0x111, [IntPtr]1, [IntPtr]::Zero)
+    Assert-Row $list 1 "未完成，高优先级：更新优先待办，截止 $fridayLabel，工作日重复"
+    foreach ($operation in 1..3) {
+        [void][TodoWindow]::SendMessage($list, 0x100, [IntPtr]32, [IntPtr]1)
+        Assert-Count 3
+    }
+    Assert-Row $list 1 "未完成，高优先级：更新优先待办，截止 $mondayLabel，工作日重复"
+    Assert-Row $list 3 "已完成，高优先级：更新优先待办，截止 $fridayLabel，工作日重复"
     Stop-Preview
-    'tray, MSAA names, quick add, list creation/move, filters, F2 and edit button, priority, overdue and clear deadline after restart passed'
+
+    $process = Start-Process -FilePath $executablePath -ArgumentList '--preview-todos', ('"' + $tempPath + '"') -PassThru
+    $tray = Find-OwnedWindow 'DeskKit.Tray' $null
+    $window = Open-Panel
+    $list = [TodoWindow]::GetDlgItem($window, 104)
+    Select-Filter 'Legacy list'
+    Assert-Count 3
+    Assert-Row $list 1 "未完成，高优先级：更新优先待办，截止 $mondayLabel，工作日重复"
+    Stop-Preview
+    'tray, MSAA names, quick add, lists, filters, due date, priority, weekday recurrence and one successor after restart passed'
 } finally {
     if ($null -ne $process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force }
     if (Test-Path -LiteralPath $tempPath) {

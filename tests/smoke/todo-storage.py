@@ -1,5 +1,7 @@
 """Verify the Native AOT todo CLI against a disposable database."""
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from pathlib import Path
 import json
 import sqlite3
@@ -27,4 +29,23 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-todos-") as directory:
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute("SELECT value FROM untouched").fetchone() == (17,)
         assert connection.execute("SELECT completed_at FROM todos").fetchone() == (None,)
-print("add/list/done/repeat/reopen=passed other_table=preserved temporary_database=released")
+
+    now = datetime.now()
+    for rule, first, step in [("daily", now + timedelta(days=1), 1), ("weekly", now - timedelta(days=10), 7)]:
+        source = run("add", "周期", rule)
+        first = first.replace(second=0, microsecond=0)
+        expected = first + timedelta(days=step)
+        while expected <= now:
+            expected += timedelta(days=step)
+        with closing(sqlite3.connect(database)) as connection, connection:
+            connection.execute("UPDATE todos SET priority=3,due_date=?,repeat_rule=? WHERE id=?", (int(first.timestamp()), rule, source))
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            list(workers.map(lambda _: run("done", source), range(2)))
+        run("open", source)
+        run("done", source)
+        with closing(sqlite3.connect(database)) as connection:
+            original = connection.execute("SELECT is_completed FROM todos WHERE id=?", (source,)).fetchone()
+            next_round = connection.execute("SELECT is_completed,due_date,priority,repeat_rule FROM todos WHERE id<>? AND content=?", (source, rule)).fetchall()
+            assert original == (1,)
+            assert next_round == [(0, int(expected.timestamp()), 3, rule)], next_round
+print("add/list/done/reopen=passed daily/weekly=passed concurrent/duplicate-completion=passed other_table=preserved")
