@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import time
 
-from calendar_window import api, child, is_window, owned, publish, root, send, text
+from calendar_window import assert_widget_icon_order, api, child, is_window, owned, publish, root, send, text
 from portable_fixture import prepare_empty_layout
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -23,8 +23,6 @@ other_section = "todo_window" if calendar else "calendar_window"
 source = root / "DeskKit.App" / publish
 get_ancestor = api("GetAncestor", w.HWND, w.HWND, w.UINT)
 get_style = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)
-find = api("FindWindowExW", w.HWND, w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR)
-get_window = api("GetWindow", w.HWND, w.HWND, w.UINT)
 get_menu = api("GetSystemMenu", w.HMENU, w.HWND, w.BOOL)
 get_check = api("GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
 get_rect = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
@@ -58,12 +56,7 @@ def assert_layer(hwnd, desktop, topmost):
     assert get_style(hwnd, -20) & 0x80 and equal_dpi_context(dpi_context(hwnd), -4)
     assert check(hwnd, 0x1140) == topmost
     if not topmost:
-        icons = find(desktop, None, "SHELLDLL_DefView", None)
-        assert icons
-        sibling = get_window(hwnd, 3)
-        while sibling and sibling != icons:
-            sibling = get_window(sibling, 3)
-        assert sibling == icons
+        assert_widget_icon_order(hwnd, desktop)
 
 def frame(hwnd):
     result = w.RECT()

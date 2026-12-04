@@ -95,3 +95,18 @@ def count_cell_color(button, matches, print_flags=2):
         g("DeleteObject", w.BOOL, w.HANDLE)(bitmap)
         g("DeleteDC", w.BOOL, w.HDC)(memory)
         api("ReleaseDC", c.c_int, w.HWND, w.HDC)(button, dc)
+
+
+def assert_widget_icon_order(widget, desktop):
+    view = find(desktop, None, "SHELLDLL_DefView", None)
+    assert view, "Missing Explorer icon view"
+    icon_list = find(view, None, "SysListView32", None)
+    assert icon_list, "Missing native icon list"
+    style = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)(icon_list, -16)
+    assert style, "Could not read icon list style"
+    direction = 3 if style & 0x10000000 else 2  # GW_HWNDPREV when visible, GW_HWNDNEXT when hidden.
+    get_window = api("GetWindow", w.HWND, w.HWND, w.UINT)
+    sibling = get_window(widget, direction)
+    while sibling and sibling != view:
+        sibling = get_window(sibling, direction)
+    assert sibling == view, f"Unexpected widget Z-order for icon list style {style:#x}"

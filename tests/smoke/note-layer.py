@@ -9,12 +9,11 @@ import subprocess
 import tempfile
 import time
 
-from calendar_window import api, child, owned, process_windows, publish, root, send
+from calendar_window import assert_widget_icon_order, api, child, owned, process_windows, publish, root, send
 from portable_fixture import prepare_empty_layout
 
 source = root / "DeskKit.App" / publish
 parent = api("GetAncestor", w.HWND, w.HWND, w.UINT)
-get_window = api("GetWindow", w.HWND, w.HWND, w.UINT)
 long_ptr = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)
 get_rect = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
 visible = api("IsWindowVisible", w.BOOL, w.HWND)
@@ -22,7 +21,6 @@ get_layer = api("GetLayeredWindowAttributes", w.BOOL, w.HWND, c.POINTER(w.DWORD)
                 c.POINTER(c.c_ubyte), c.POINTER(w.DWORD))
 get_menu = api("GetSystemMenu", w.HMENU, w.HWND, w.BOOL)
 menu_state = api("GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
-find = api("FindWindowExW", w.HWND, w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR)
 dpi_context = api("GetWindowDpiAwarenessContext", w.HANDLE, w.HWND)
 equal_dpi_context = api("AreDpiAwarenessContextsEqual", w.BOOL, w.HANDLE, w.HANDLE)
 assert api("SetThreadDpiAwarenessContext", w.HANDLE, w.HANDLE)(-4)
@@ -61,12 +59,7 @@ def assert_layer(note, shell, topmost):
     menu = get_menu(note, False)
     assert menu and menu_state(menu, 0x1140, 0) == (8 if topmost else 0)
     if not topmost:
-        icons = find(shell, None, "SHELLDLL_DefView", None)
-        assert icons
-        sibling = get_window(note, 3)  # GW_HWNDPREV
-        while sibling and sibling != icons:
-            sibling = get_window(sibling, 3)
-        assert sibling == icons, "Embedded note must remain below Explorer's icon layer"
+        assert_widget_icon_order(note, shell)
 
 def content(editor):
     value = c.create_unicode_buffer(64)
