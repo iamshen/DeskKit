@@ -29,6 +29,22 @@
 
 四窗工作集读取后，在同一已安装宿主打开的映射格添加、删除实文件和实目录。先等待图标工作进程退休，校准实际稳定像素。文件夹参考与文件参考需显著不同，完整图标计算要求实际图案和名称都匹配已校准的像素。运行时从截图记录名称、完整图标及删除恢复至种子像素的观测上界。冷、热在增删请求前都读回图标工作进程状态。三轮中名称出现／删除上界为 126.61–165.73 ms，校准图标出现上界 127.18–165.73 ms。所有时限来自正常安装进程的窗口像素。
 
+## 64f6568 发布 MSI 复测
+
+使用实际发布的 `publish/DeskKit-64f6568-win-x64.msi`，5,369,856 B，SHA-256 `710b1f02de25e2a3c8825f15cbc8cae00494968de6f7d746fa37bf0e0c03ac11`。隔离来宾 Windows 11 22621.3296，单屏 96 DPI。`msiexec /i /qn /norestart` 返回 0，已安装 App SHA-256 为 `d8c6ae896f4530c1f9b3e66989cab70b29e354b7bccedda686108e47e839f219`。三轮均从安装目录以无参数启动，使用同一已重定向桌面上的十二个文件，每轮重建应用的数据和缓存，按相同的五秒静置口径收集窗口和内存。
+
+| 轮次 | 首次可用 / ms | 首次静置 / B | 四窗静置 / B | 文件名出现及删除上界 / ms | 完整 Shell 图标上界 / ms | 退出 | 恢复上界 / ms |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 361.63 | 21,843,968 | 27,815,936 | 135.11 | 135.11 | 正常 | 96.70 |
+| 2 | 244.65 | 21,524,480 | 27,181,056 | 135.66 | 135.66 | 强杀 | 69.97 |
+| 3 | 237.32 | 21,553,152 | 27,705,344 | 135.45 | 135.45 | 正常 | 84.95 |
+
+文件、目录各覆盖冷／热图标工作进程，12 组增删均读回校准像素并通过 200 ms。三轮均通过图标实际列表及原生偏好的恢复双读，守护返回 0，恢复快照清除。首次可用低于 500 ms，四窗仍超过 25,000,000 B。[三轮原始记录](measurements-64f6568.jsonl)
+
+同一安装来宾在三轮结束后，另以正常入口恢复一张临时便签。SendInput 点击前后确认指针命中便签自己的原生 EDIT 302，但在默认嵌入层，前台保持 Progman，前台和便签线程的 GetGUIThreadInfo 均仍报告焦点为 Explorer 的 SysListView32。无 EDIT 焦点时停止键入。切换同一便签 HWND 到独立置顶，原 EDIT 得焦，SendInput 实际键入 `z`，关闭宿主后 SQLite 读回追加字符。物理命中正确、编辑控件和保存均可用，差异集中在嵌入层的焦点交接。[焦点原始状态](note-focus-64f6568.json)
+
 ## 复现
 
 用干净 Windows Sandbox，将包含 `DeskKit-x64.msi`、可运行的 Python x64 及其标准库的主机目录只读映射至 `C:\fixture`，另将新建的输出目录可写映射至 `C:\results`。在 `C:\fixture\tests` 放入 `tests/smoke` 中的 `installed-desktop-performance.py`、`mounted-host-performance.py`、`fence-refresh.py`、`calendar_window.py`。将同目录 `run-installed-desktop-sandbox.ps1` 放在输入根，配置沙盒登录命令 `powershell -NoProfile -ExecutionPolicy Bypass -File C:\fixture\run-installed-desktop-sandbox.ps1`。来宾依次安装、运行探针并关闭，输出状态、安装日志和 JSONL。
+
+追加焦点诊断时，把 `installed-note-focus-sandbox.py`、`note-explorer-drop-sandbox.py`、`portable_fixture.py` 与其余探针一同放在 `C:\fixture\tests\smoke`。在同一来宾内先运行 `installed-desktop-performance.py --output C:\results\measurements.jsonl --rounds 3`，关机前运行 `python -X utf8 -B C:\fixture\tests\smoke\installed-note-focus-sandbox.py --output C:\results\focus.json`。该诊断收集两层的行为，进程返回 0 表示证据已写出。
