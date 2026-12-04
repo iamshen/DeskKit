@@ -1,0 +1,38 @@
+name: spec-delivery
+version: 1
+description: DeskKit 单任务本地交付
+artifacts:
+  - id: proposal
+    generates: "proposal.md"
+    description: 定义一个可独立验收的成果、范围与依赖
+    template: proposal.md
+    instruction: 定义一个可独立验收的成果、范围与依赖。
+    requires: []
+  - id: specs
+    generates: "specs/**/*.md"
+    description: 用 SHALL 和 WHEN/THEN 定义可观察的行为
+    template: spec.md
+    instruction: 用 SHALL 和 WHEN/THEN 定义可观察的行为。
+    requires: [proposal]
+  - id: design
+    generates: "design.md"
+    description: 说明实现选择、失败处理与验证方法
+    template: design.md
+    instruction: 说明实现选择、失败处理与验证方法。
+    requires: [proposal]
+  - id: tasks
+    generates: "tasks.md"
+    description: 列出涉及文件、验收命令及预期结果
+    template: tasks.md
+    instruction: 列出涉及文件、验收命令及预期结果。
+    requires: [specs, design]
+  - id: delivery
+    generates: "delivery.md"
+    description: 绑定特性分支、交付范围、本地提交消息和快进目标
+    template: delivery.md
+    instruction: 绑定特性分支、交付范围、本地提交消息和快进目标。
+    requires: [tasks]
+apply:
+  requires: [tasks, delivery]
+  tracks: tasks.md
+  instruction: 依次实施、实测、主控审阅、归档、本地提交及快进合并。

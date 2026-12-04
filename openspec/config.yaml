@@ -1,0 +1,3 @@
+schema: spec-delivery
+context: |
+  DeskKit 单仓库；使用简体中文及 OpenSpec 英文结构标题。遵循 AGENTS.md 与 openspec/README.md。
