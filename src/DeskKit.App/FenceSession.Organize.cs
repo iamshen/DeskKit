@@ -46,6 +46,10 @@ internal sealed partial class FenceSession
             classifier.Classify(entry.Name, entry.IsDirectory).TargetFenceId == category);
     }
 
+    public bool CanUndoOrganization() => layout.CanUndoOrganization;
+
+    public void UndoOrganization(nint owner) => RunCommand(owner, () => EditLayout(next => next.UndoOrganization()));
+
     public void Organize(nint owner) => RunCommand(owner, () =>
     {
         var rules = LoadClassifier();
@@ -61,7 +65,7 @@ internal sealed partial class FenceSession
         foreach (string id in rules.TargetIds)
             categories.TryAdd(id, id);
         var files = ReadItems(desktop, tolerateUnavailable: false);
-        EditLayout(next =>
+        EditLayout(next => next.RecordOrganization(() =>
         {
             var work = display.WorkArea;
             int columns = Math.Clamp((int)(work.Width / 260), 1, categories.Count);
@@ -76,7 +80,6 @@ internal sealed partial class FenceSession
                 index++;
             }
             next.SaveOrganizedPaths(files.Select(file => file.FullPath));
-            return true;
-        });
+        }));
     });
 }

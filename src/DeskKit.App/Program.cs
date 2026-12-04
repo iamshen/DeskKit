@@ -240,6 +240,8 @@ internal sealed class MountedDesktop : IDisposable
             try
             {
                 tray.Organize = fences.Organize;
+                tray.UndoOrganization = fences.UndoOrganization;
+                tray.CanUndoOrganization = fences.CanUndoOrganization;
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
                 tray.OpenCalendar = calendar.Show;

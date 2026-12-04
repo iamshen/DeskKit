@@ -1,0 +1,1 @@
+- [x] win-x64 Native AOT 发布与 undo-organization.py 通过。托盘整理后重启撤销，完整 JSON 仅保留另行设置的主题，源文件未改。重复整理保留原撤销记录，新建格子后不能被过期撤销覆盖。fence-organization.py 验证自动开启/关闭、六分类、排除与目录刷新。

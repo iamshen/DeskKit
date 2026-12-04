@@ -9,7 +9,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private const string Name = "DeskKit.Tray";
     private const uint Callback = 0x8001;
     private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5, OrganizeCommand = 6;
-    private const uint SettingsCommand = 12;
+    private const uint SettingsCommand = 12, UndoOrganizationCommand = 60;
     public Action<nint>? OpenSettings { private get; set; }
     private const uint MenuSeparator = 0x0800;
     private const uint TodoCommand = 7, NoteCommand = 9, CalendarCommand = 10;
@@ -22,6 +22,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private readonly uint taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
     private nint window;
     private IconData icon;
+    public Action<nint>? UndoOrganization { private get; set; }
+    public Func<bool>? CanUndoOrganization { private get; set; }
     public Action<nint>? Organize { private get; set; }
     public Action? ToggleFences { private get; set; }
     public Action<nint>? OpenCalendar { private get; set; }
@@ -135,6 +137,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         {
             if (Organize is not null)
                 AppendMenuW(menu, 0, OrganizeCommand, "一键整理桌面");
+            if (CanUndoOrganization?.Invoke() == true)
+                AppendMenuW(menu, 0, UndoOrganizationCommand, "撤销上次整理");
             if (newFence is not null)
                 AppendMenuW(menu, 0, NewFenceCommand, "新建格子");
             if (mapFolder is not null)
@@ -193,6 +197,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 break;
             case DesktopMenuCommand when desktopMenu is not null:
                 ToggleDesktopMenu();
+                break;
+            case UndoOrganizationCommand:
+                UndoOrganization?.Invoke(window);
                 break;
             case OrganizeCommand:
                 Organize?.Invoke(window);

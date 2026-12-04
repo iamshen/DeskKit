@@ -11,7 +11,7 @@ internal static class FenceMappingPreview
             return 2;
 
         using var session = new FenceSession(0, directory, desktopDirectory is null ? [] : [new(DirectorySourceKind.UserDesktop, Path.GetFullPath(desktopDirectory))], traceFrames, previewWallpaper);
-        using var tray = new TrayIcon(0, restart: null, session.NewFence, session.MapFolder) { ToggleFences = session.ToggleVisibility, Organize = session.Organize };
+        using var tray = new TrayIcon(0, restart: null, session.NewFence, session.MapFolder) { ToggleFences = session.ToggleVisibility, Organize = session.Organize, UndoOrganization = session.UndoOrganization, CanUndoOrganization = session.CanUndoOrganization };
         tray.ConfigureActionHotkeys(directory);
         tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, tray, applyRules: session.ApplyRules,
             applyAppearance: session.ApplyAppearance, layoutRestored: session.ReloadLayout);
