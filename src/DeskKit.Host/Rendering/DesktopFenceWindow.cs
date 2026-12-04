@@ -39,7 +39,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private nint dc, bitmap, previousBitmap, pixels;
     private int width, height;
     private uint dpi;
-    private int firstRow, wheelRemainder;
+    private const nuint ScrollTimer = 0xD12A;
+    private float scroll, scrollStart, scrollTarget;
+    private long scrollStarted;
     private int hover = -1, selection = -1;
     private bool entered, disposed, shown;
 
@@ -169,7 +171,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         Interlocked.Exchange(ref pendingItems, null);
         title = nextTitle;
         items = snapshot;
-        firstRow = 0;
+        scroll = scrollStart = scrollTarget = 0;
+        KillTimer(Hwnd, ScrollTimer);
         selection = -1;
         hover = -1;
         SetWindowTextW(Hwnd, TabCaption(nextTitle));
@@ -273,10 +276,12 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private void Render(bool waitForIcons = false)
     {
         SetSurfaceSize();
-        firstRow = Math.Min(firstRow, LastRow());
         FenceCells cells = Cells();
-        int first = firstRow * cells.Columns;
-        int last = Math.Min(items.Count, first + cells.Columns * cells.VisibleRows);
+        float maximum = cells.MaximumScroll(items.Count, height * 96f / dpi);
+        scroll = Math.Min(scroll, maximum);
+        scrollTarget = Math.Min(scrollTarget, maximum);
+        int first = (int)(scroll / cells.RowStride) * cells.Columns;
+        int last = Math.Min(items.Count, first + cells.Columns * (cells.VisibleRows + (scroll % cells.RowStride > 0 ? 1 : 0)));
         Task? pending = icons.Use(items, first, collapsed ? first : last);
         if (!waitForIcons && pending is not null)
         {
@@ -316,7 +321,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         drawing!.Prepare(dc, width, height, dpi);
         icons.Complete(waitForIcons);
         drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed,
-            firstRow, hover, selection, entered || collapsed || rollup.IsClipped, TabStrip(), rollup.EdgeStrip, RenderBackdrop());
+            scroll, hover, selection, entered || collapsed || rollup.IsClipped, TabStrip(), rollup.EdgeStrip, RenderBackdrop());
     }
 
     private (FenceBackdrop Frame, int Left, int Top)? RenderBackdrop()
@@ -380,12 +385,30 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     private FenceCells Cells() => new(width * 96f / dpi, height * 96f / dpi, appearance.IconSize, list, TabStrip().HasValue, appearance.TextSize, appearance.GridSpacing);
 
-    private int LastRow()
+    private void ScrollWheel(short delta)
     {
+        if (collapsed || dpi == 0 || delta == 0) return;
         var layout = Cells();
-        int rows = (items.Count + layout.Columns - 1) / layout.Columns;
-        int completeRows = Math.Max(1, (int)((height * 96f / dpi - layout.Top - FenceTokens.Padding + layout.Gap) / layout.RowStride));
-        return Math.Max(0, rows - completeRows);
+        float next = Math.Clamp(scrollTarget - delta / 120f * layout.RowStride, 0,
+            layout.MaximumScroll(items.Count, height * 96f / dpi));
+        if (next == scrollTarget) return;
+        scrollStart = scroll;
+        scrollTarget = next;
+        scrollStarted = Environment.TickCount64;
+        hover = -1;
+        if (SetTimer(Hwnd, ScrollTimer, 16, 0) == 0)
+        {
+            scroll = next;
+            Redraw();
+        }
+    }
+
+    private void AdvanceScroll()
+    {
+        float t = Math.Clamp((Environment.TickCount64 - scrollStarted) / 120f, 0, 1);
+        scroll = t >= 1 ? scrollTarget : scrollStart + (scrollTarget - scrollStart) * (t * (2 - t));
+        if (t >= 1) KillTimer(Hwnd, ScrollTimer);
+        Redraw();
     }
 
     private int Hit(nint packed) => Hit(MousePoint(packed));
@@ -397,9 +420,11 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         var layout = Cells();
         float x = point.X * 96f / dpi - FenceTokens.Padding;
         float y = point.Y * 96f / dpi - layout.Top;
-        if (x < 0 || y < 0 || x >= layout.ColumnStride * layout.Columns || x % layout.ColumnStride >= layout.Width || y % layout.RowStride >= layout.Height || y + layout.Top >= height * 96f / dpi - FenceTokens.Padding)
+        if (x < 0 || y < 0 || x >= layout.ColumnStride * layout.Columns || x % layout.ColumnStride >= layout.Width || y + layout.Top >= height * 96f / dpi - FenceTokens.Padding)
             return -1;
-        int index = (firstRow + (int)(y / layout.RowStride)) * layout.Columns + (int)(x / layout.ColumnStride);
+        y += scroll;
+        if (y % layout.RowStride >= layout.Height) return -1;
+        int index = (int)(y / layout.RowStride) * layout.Columns + (int)(x / layout.ColumnStride);
         return index < items.Count ? index : -1;
     }
 
@@ -554,15 +579,10 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 window.HeaderCommandRequested?.Invoke((uint)wParam & 0xffff);
                 return 0;
             case 0x020A: // WM_MOUSEWHEEL
-                window.wheelRemainder += unchecked((short)(wParam >> 16));
-                int rows = window.wheelRemainder / 120;
-                window.wheelRemainder %= 120;
-                if (rows != 0)
-                {
-                    window.firstRow = Math.Clamp(window.firstRow - rows, 0, window.LastRow());
-                    window.hover = -1;
-                    window.Redraw();
-                }
+                window.ScrollWheel(unchecked((short)(wParam >> 16)));
+                return 0;
+            case 0x0113 when wParam == ScrollTimer:
+                window.AdvanceScroll();
                 return 0;
         }
 

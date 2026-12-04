@@ -78,7 +78,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     internal void Draw(int pixelWidth, int pixelHeight, uint dpi, string title,
         IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels,
-        bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
+        bool list, bool collapsed, float scroll, int hover, int selection, bool active,
         FenceTabStrip? tabs, FenceRollup.Side edgeStrip,
         (FenceBackdrop Frame, int Left, int Top)? backdrop)
     {
@@ -112,7 +112,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 DrawTabs(strip, colors);
             float contentTop = tabs.HasValue ? FenceTabStrip.Bottom : header;
             if (!collapsed && height > contentTop + FenceTokens.Padding)
-                DrawItems(items, width, height, appearance, iconPixels, list, firstRow, hover, selection, colors, tabs.HasValue);
+                DrawItems(items, width, height, appearance, iconPixels, list, scroll, hover, selection, colors, tabs.HasValue, active);
             if (edgeStrip != FenceRollup.Side.None)
                 DrawEdgeStrip(edgeStrip, width, height, appearance);
         }
@@ -182,19 +182,21 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     }
 
     private void DrawItems(IReadOnlyList<FenceItem> items, float width, float height, FenceAppearance appearance,
-        FenceIconCache iconPixels, bool list, int firstRow, int hover, int selection, FenceTokens.Colors colors, bool tabbed)
+        FenceIconCache iconPixels, bool list, float scroll, int hover, int selection, FenceTokens.Colors colors, bool tabbed, bool active)
     {
         var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed, appearance.TextSize, appearance.GridSpacing);
         var clip = Rect(FenceTokens.Padding, layout.Top, width - FenceTokens.Padding, height - FenceTokens.Padding);
         target->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
         try
         {
-            int first = firstRow * layout.Columns;
-            int last = Math.Min(items.Count, first + layout.Columns * layout.VisibleRows);
+            float partial = scroll % layout.RowStride;
+            int first = (int)(scroll / layout.RowStride) * layout.Columns;
+            int last = Math.Min(items.Count, first + layout.Columns * (layout.VisibleRows + (partial > 0 ? 1 : 0)));
             for (int index = first; index < last; index++)
             {
                 FenceItem item = items[index];
                 (float x, float y) = layout.Origin(index - first);
+                y -= partial;
                 bool selected = index == selection;
                 if (selected || index == hover)
                 {
@@ -233,6 +235,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             if (selection >= first && selection < last)
             {
                 (_, float rowY) = layout.Origin(selection - first);
+                rowY -= partial;
                 float labelY = list ? rowY : rowY + layout.Icon + FenceTokens.Padding * 1.5f;
                 float availableHeight = clip.bottom - layout.Top;
                 float labelX = list ? clip.left + layout.Icon + FenceTokens.Padding : clip.left;
@@ -247,6 +250,18 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                     target->FillRoundedRectangle(&highlight, (ID2D1Brush*)brush);
                     Text(name, expandedText, labelX, labelY, labelWidth, fullHeight, colors.Text, true);
                 }
+            }
+            float maximum = layout.MaximumScroll(items.Count, height);
+            float viewport = clip.bottom - clip.top;
+            if (active && maximum > 0 && viewport > 0)
+            {
+                float thumb = Math.Clamp(viewport * viewport / (viewport + maximum), Math.Min(12, viewport), viewport);
+                float y = clip.top + (viewport - thumb) * scroll / maximum;
+                var bar = Rounded(clip.right - 3, y, clip.right, y + thumb, 1.5f);
+                var color = colors.Text;
+                color.a *= .5f;
+                SetColor(color);
+                target->FillRoundedRectangle(&bar, (ID2D1Brush*)brush);
             }
         }
         finally

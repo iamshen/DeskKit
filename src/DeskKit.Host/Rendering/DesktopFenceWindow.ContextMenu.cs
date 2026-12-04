@@ -50,10 +50,11 @@ public sealed unsafe partial class DesktopFenceWindow
     private Point ItemMenuAnchor(int index)
     {
         var cells = Cells();
-        int offset = index - firstRow * cells.Columns;
+        int offset = index - (int)(scroll / cells.RowStride) * cells.Columns;
         if (offset < 0 || offset / cells.Columns >= cells.VisibleRows)
             offset = 0;
         var (x, y) = cells.Origin(offset);
+        y -= scroll % cells.RowStride;
         return new Point
         {
             X = Math.Clamp((int)((x + cells.Width / 2) * dpi / 96), 0, width - 1),

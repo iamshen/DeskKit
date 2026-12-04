@@ -24,6 +24,12 @@ internal readonly struct FenceCells
     internal int VisibleRows { get; }
     internal float Top { get; }
 
+    internal float MaximumScroll(int count, float height)
+    {
+        int rows = (count + Columns - 1) / Columns;
+        return Math.Max(0, rows * RowStride - Gap - Math.Max(0, height - Top - FenceTokens.Padding));
+    }
+
     internal (float X, float Y) Origin(int visibleIndex) =>
         (FenceTokens.Padding + visibleIndex % Columns * ColumnStride, Top + visibleIndex / Columns * RowStride);
 }
