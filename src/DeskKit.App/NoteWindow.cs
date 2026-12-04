@@ -438,7 +438,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 note.ChangeOpacity();
                 return 0;
             case 0x112 when (wp & 0xfff0) is >= FirstFontSize and <= LastFontSize:
-                Try(hwnd, () => note.SetFontSize(12 + ((int)(wp & 0xfff0) - FirstFontSize) / 16));
+                Try(hwnd, () => note.SetFontSize(NoteFontSizes.Minimum + ((int)(wp & 0xfff0) - FirstFontSize) / 16));
                 return 0;
             case 0x112 when (wp & 0xfff0) == 0x3100:
                 Try(hwnd, () => NoteExport.SaveMarkdown(hwnd, note.directory, note.ReadBody(), note.images.Select(note.OriginalPath).ToArray()));

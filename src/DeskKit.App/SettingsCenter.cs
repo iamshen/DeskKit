@@ -41,7 +41,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 roots = tray is null ? [] : FileSearchRoots.Read(directory),
                 preferEverything = tray is not null && FileSearchRoots.PreferEverything(directory, previewSearch),
                 syncFolder = WidgetSyncFolder.Read(directory), todoDisplay = TodoDisplay.Read(directory),
-                reminderSound = WidgetReminderSound.Read(directory) };
+                reminderSound = WidgetReminderSound.Read(directory), noteDefaults = NoteDefaults.Read(directory) };
             using var template = center.BuildPages();
             var state = GCHandle.Alloc(center);
             try
@@ -87,6 +87,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         SaveRulesPolicy(hwnd);
         SaveDesktopMenu(hwnd);
         SaveFolder(folder);
+        SaveNoteDefaults(hwnd);
         var nextTodoDisplay = new TodoDisplay(IsDlgButtonChecked(hwnd, TodoFoldId) == 1);
         if (nextTodoDisplay != todoDisplay)
         {
@@ -182,6 +183,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             CheckDlgButton(hwnd, 102, center.initial.Holidays ? 1u : 0u);
             CheckDlgButton(hwnd, TodoFoldId, center.todoDisplay.AutoCollapseCompleted ? 1u : 0u);
             CheckDlgButton(hwnd, ReminderSoundId, center.reminderSound.Enabled ? 1u : 0u);
+            center.InitializeNoteDefaults(hwnd);
             SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), center.syncFolder ?? "");
             if (center.HasPendingImport())
                 SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), "已找到新快照。下次启动桌匣时导入。");

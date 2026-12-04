@@ -67,7 +67,7 @@ def owned(process, kind, title=None, descendants=False):
         time.sleep(.03)
     raise RuntimeError(f"Window {kind} {title} missing, exit={process.poll()}")
 
-def count_cell_color(button, matches):
+def count_cell_color(button, matches, print_flags=2):
     rect = w.RECT()
     api("GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))(button, c.byref(rect))
     gdi = c.WinDLL("gdi32")
@@ -81,7 +81,7 @@ def count_cell_color(button, matches):
     select = g("SelectObject", w.HANDLE, w.HDC, w.HANDLE)
     previous = select(memory, bitmap)
     try:
-        assert api("PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)(button, memory, 2)
+        assert api("PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)(button, memory, print_flags)
         pixel = g("GetPixel", w.DWORD, w.HDC, c.c_int, c.c_int)
         count = 0
         for y in range(rect.bottom):

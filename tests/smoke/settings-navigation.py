@@ -123,6 +123,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
                 assert text(child(dialog, 116)) == "格子主题" and send(child(dialog, 242), 0x147, 0, 0) == 2 and text(child(dialog, 117)) == "全局图标大小" and send(child(dialog, 243), 0x147, 0, 0) == 2
             if index == RULES:
                 assert visible(child(dialog, 119)) and send(child(dialog, 119), 0xf0, 0, 0) == 0
+            if index == WIDGETS:
+                assert msaa_names(child(dialog, 208))[0] == "默认便签配色"
+                assert msaa_names(child(dialog, 210))[0] == "默认便签字号"
             assert not visible(child(dialog, 104))
         assert visible(child(dialog, 108)) and not visible(child(dialog, 101))
         set_text(child(dialog, 108), str(scope))

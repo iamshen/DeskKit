@@ -65,11 +65,13 @@ internal static class Program
             {
                 if (args.Length is not (2 or 3))
                     return 2;
+                string directory = Path.GetFullPath(args[1]);
                 using var tray = new TrayIcon(0, restart: null);
-                using var notes = new NoteSession(Path.GetFullPath(args[1]), args.Length == 3
+                using var notes = new NoteSession(directory, args.Length == 3
                     ? () => NoteClipboard.ReadFixture(args[2]) : null);
                 tray.NewNote = notes.Create;
                 tray.OpenNoteBin = notes.ShowBin;
+                tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { });
                 notes.Restore(tray.Handle);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }

@@ -1,6 +1,7 @@
 using System.Text.Json;
-using DeskKit.Core.Notes;
 using System.Text.Json.Serialization;
+using DeskKit.Core.Notes;
+using DeskKit.Core.Settings;
 using Microsoft.Data.Sqlite;
 
 namespace DeskKit.Widgets;
@@ -25,10 +26,16 @@ public sealed class NoteStore(string dataDirectory)
     public string Create(string title, string markdown)
     {
         var id = Guid.NewGuid().ToString("N");
+        var defaults = NoteDefaults.Default;
+        try { defaults = NoteDefaults.Read(dataDirectory); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine(error.Message);
+        }
         Change("""
-            INSERT INTO notes(id,title,content_markdown,pos_x,pos_y,width,height,created_at,updated_at)
-            VALUES($id,$title,$body,80,80,320,240,unixepoch(),unixepoch())
-            """, id, ("$title", title), ("$body", markdown));
+            INSERT INTO notes(id,title,content_markdown,pos_x,pos_y,width,height,color_preset,font_size,created_at,updated_at)
+            VALUES($id,$title,$body,80,80,320,240,$preset,$size,unixepoch(),unixepoch())
+            """, id, ("$title", title), ("$body", markdown), ("$preset", defaults.ColorPreset), ("$size", defaults.FontSize));
         return id;
     }
 
@@ -58,7 +65,7 @@ public sealed class NoteStore(string dataDirectory)
 
     public bool SetFontSize(string id, int size)
     {
-        if (size is < 12 or > 20) throw new ArgumentOutOfRangeException(nameof(size));
+        if (!NoteFontSizes.IsSupported(size)) throw new ArgumentOutOfRangeException(nameof(size));
         return Change("UPDATE notes SET font_size=$size, updated_at=unixepoch() WHERE id=$id AND coalesce(is_deleted,0)=0",
             id, ("$size", size));
     }

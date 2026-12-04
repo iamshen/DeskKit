@@ -9,10 +9,10 @@
 - [x] 4.3 [标题栏六色切换](../archive/2026-12-04-switch-note-colors/tasks.md)、[便签回收与恢复](../archive/2026-12-04-restore-deleted-notes/tasks.md)及[历史便签快捷搜索入口](../archive/2026-12-04-build-quick-search/tasks.md)。
 - [x] 4.4 [Markdown 行内加粗、斜体和删除线](../archive/2026-12-04-format-note-markdown/tasks.md)，验证真实系统菜单、中文选区、撤销、光标与重启读回。
 - [x] [无序/有序列表与内联勾选清单](../archive/2026-12-04-edit-note-lists/tasks.md)、[Markdown 导出](../archive/2026-12-04-export-note-markdown/tasks.md)已分案验证。
-- [x] 4.20 [轻量 Markdown 正文预览](../archive/2026-12-04-render-note-markdown/tasks.md)，验证粗体、斜体、删除线、列表、清单、字号、滚动与原生可访问文本。
+- [x] 4.20 [轻量 Markdown 正文预览](../archive/2026-12-04-render-note-markdown/tasks.md)与[单张便签正文字号](../archive/2026-12-04-adjust-note-font-size/tasks.md)，验证粗体、斜体、删除线、列表、清单、字号、滚动与原生可访问文本。
 - [x] 4.22 [便签选区文字颜色](../archive/2026-12-04-color-note-text/tasks.md)，验证主题对应色、更换、清除、撤销、导出和重启。
 - [x] 4.23 [便签选区高亮](../archive/2026-12-04-highlight-note-text/tasks.md)，验证折行和滚动、与文字颜色组合、撤销、导出和重启。
-- [ ] 4.5 补齐并验证便签独立透明度、收成标题条和贴边自动隐藏，以及轻办公原生桌面嵌入、置顶切换和副屏绑定行为。
+- [x] 4.5 [便签独立透明度](../archive/2026-12-04-adjust-note-opacity/tasks.md)、[标题条与贴边自动隐藏](../archive/2026-12-04-roll-up-desktop-notes/tasks.md)、[便签桌面嵌入和置顶](../archive/2026-12-04-switch-note-layer/tasks.md)及[选屏](../archive/2026-12-04-pin-note-to-monitor/tasks.md)。已验证独立窗口属性、重启、真实 Explorer 父层和图标层顺序、当前屏选择及离线屏回退。
 - [ ] 4.6 在支持的 Win11 24H2+ 交互桌面使用真实截图剪贴板 Ctrl+V、拖入独立窗口、固定副屏并重启。验证原图、位置、跨 DPI 和 Win+D。当前证据覆盖原生消息链路和单一显示器。
 
 ## 2. 桌面待办
@@ -21,13 +21,15 @@
 - [x] 4.8 [正文、优先级和截止时间](../archive/2026-12-04-edit-todo-details/tasks.md)、[每天/工作日/每周](../archive/2026-12-04-repeat-todo-tasks/tasks.md)及[每月重复](../archive/2026-12-04-repeat-todos-monthly/tasks.md)。
 - [x] 4.9 [到期弹窗和 Shell 通知](../archive/2026-12-04-remind-due-todos/tasks.md)。已验证托盘时钟、实际弹窗、Shell 接受、完成排除、改期通知、重启去重和日程回归。
 - [x] 4.10 [设置中心配置待办完成项自动折叠](../archive/2026-12-04-fold-completed-todos/tasks.md)，保留展开、已完成筛选、恢复及搜索定位入口。
+- [x] 4.24 [待办的桌面嵌入、置顶与选屏](../archive/2026-12-04-place-desktop-todo/tasks.md)，在正常宿主验证父层、图标层顺序、置顶、离线屏回退和重启。
 
 ## 3. 桌面月历和轻办公设置
 
 - [x] 4.11 [原生月历](../archive/2026-12-04-show-desktop-calendar/tasks.md)、[二十四节气](../archive/2026-12-04-show-calendar-solar-terms/tasks.md)、[放假与调休标记](../archive/2026-12-04-mark-calendar-holidays/tasks.md)和[农历及节假日设置](../archive/2026-12-04-configure-calendar-display/tasks.md)。
 - [x] 4.12 [日程新建](../archive/2026-12-04-create-calendar-event/tasks.md)、[跨月重复](../archive/2026-12-04-expand-calendar-recurrence/tasks.md)、[后台定时提醒](../archive/2026-12-04-deliver-calendar-reminders/tasks.md)和[底部近期日程及待办预览](../archive/2026-12-04-preview-upcoming-calendar-items/tasks.md)。
+- [x] 4.25 [月历的桌面嵌入、置顶与选屏](../archive/2026-12-04-place-desktop-calendar/tasks.md)，已验证原生父层与置顶、现有月历操作、离线屏回退和重启。
 - [x] 4.13 [选择同步目录、SQLite/原图一致快照、版本冲突保留](../archive/2026-12-04-sync-widget-snapshots/tasks.md)及[后台监听](../archive/2026-12-04-watch-widget-sync-directory/tasks.md)。无冲突版本在下一次启动导入，运行中的窗口仍显示原数据库内容。
-- [ ] 4.14 设置中心增加默认便签配色和字号，验证新建便签应用与重启读回。
+- [x] 4.14 [新建便签默认配色与字号](../archive/2026-12-04-configure-note-defaults/tasks.md)，验证即时新建、旧便签独立、实际渲染和重启读回。
 - [x] 4.21 [配置待办和日程的提醒提示音](../archive/2026-12-04-configure-widget-reminder-sound/tasks.md)，已通过原生弹窗、Shell 通知接收、即时应用及重启读回。
 - [ ] 4.15 在启用的实际文件同步目录复验断网、恢复和另一设备的文件抵达。运行中的轻办公窗口实时应用入站更新仍未实现；已验证本地目录离线模拟与下一次启动安全导入。
 - [ ] 4.16 倒数日/纪念日为 PRD 可选项，当前尚未提供。

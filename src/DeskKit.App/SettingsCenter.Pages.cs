@@ -16,16 +16,16 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         bool canRebuild = tray is not null && search is not null;
-        int count = tray is null ? 48 : canRebuild ? 55 : 53;
+        int count = tray is null ? 52 : canRebuild ? 59 : 57;
         if (tray?.HasDesktopMenu == true)
             count++;
         if (tray?.HasDesktopHost == true)
             count++;
-        var template = new NativeDialogTemplate("设置中心", 350, 205, (ushort)count);
+        var template = new NativeDialogTemplate("设置中心", 350, 242, (ushort)count);
         const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
-        template.Item(8, 23, 98, 148, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
-        template.Item(111, 9, 1, 162, DividerId, 0x82, "", child | visible | 0x11); // SS_ETCHEDVERT
+        template.Item(8, 23, 98, 185, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
+        template.Item(111, 9, 1, 199, DividerId, 0x82, "", child | visible | 0x11); // SS_ETCHEDVERT
         template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", child | visible);
 
         template.Item(122, 29, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
@@ -71,11 +71,15 @@ internal sealed partial class SettingsCenter
         template.Item(122, 54, 218, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
         template.Item(122, 73, 110, 16, TodoFoldId, 0x80, "自动折叠已完成待办", child | tab | 3);
         template.Item(239, 73, 101, 16, ReminderSoundId, 0x80, "提醒提示音", child | tab | 3);
-        template.Item(122, 98, 218, 12, 200, 0x82, "轻办公同步目录", child);
-        template.Item(122, 113, 156, 15, SyncFolderId, 0x81, "", child | tab | 0x80, 0x200);
-        template.Item(285, 112, 55, 17, PickFolderId, 0x80, "选择目录…", child | tab);
-        template.Item(122, 135, 55, 17, SynchronizeId, 0x80, "立即同步", child | tab);
-        template.Item(183, 135, 157, 32, SyncStatusId, 0x82, "", child);
+        template.Item(122, 96, 105, 12, NoteDefaultColorLabelId, 0x82, "默认便签配色", child);
+        template.Item(122, 110, 106, 105, NoteDefaultColorId, 0x85, "", child | tab | 0x200003);
+        template.Item(239, 96, 101, 12, NoteDefaultSizeLabelId, 0x82, "默认便签字号", child);
+        template.Item(239, 110, 101, 105, NoteDefaultSizeId, 0x85, "", child | tab | 0x200003);
+        template.Item(122, 135, 218, 12, 200, 0x82, "轻办公同步目录", child);
+        template.Item(122, 150, 156, 15, SyncFolderId, 0x81, "", child | tab | 0x80, 0x200);
+        template.Item(285, 149, 55, 17, PickFolderId, 0x80, "选择目录…", child | tab);
+        template.Item(122, 172, 55, 17, SynchronizeId, 0x80, "立即同步", child | tab);
+        template.Item(183, 172, 157, 32, SyncStatusId, 0x82, "", child);
 
         if (tray is not null)
         {
@@ -90,8 +94,8 @@ internal sealed partial class SettingsCenter
                 template.Item(215, 147, 125, 16, RebuildStatusId, 0x82, "", child);
             }
         }
-        template.Item(236, 178, 49, 18, 1, 0x80, "保存", child | visible | tab | 1);
-        template.Item(291, 178, 49, 18, 2, 0x80, "取消", child | visible | tab);
+        template.Item(236, 215, 49, 18, 1, 0x80, "保存", child | visible | tab | 1);
+        template.Item(291, 215, 49, 18, 2, 0x80, "取消", child | visible | tab);
         return template;
     }
 
@@ -138,7 +142,8 @@ internal sealed partial class SettingsCenter
         1 => [AppearanceThemeId, ThemeModeId, AppearanceIconSizeId, IconSizeId, 240, 241, SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId],
         2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
-        3 => [101, 102, TodoFoldId, ReminderSoundId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
+        3 => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
+            NoteDefaultSizeId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
         4 => [105, 106, 109, 107, 108, RebuildId, RebuildStatusId],
         _ => []
     };
