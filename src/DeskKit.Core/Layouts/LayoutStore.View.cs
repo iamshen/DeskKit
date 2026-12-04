@@ -4,7 +4,7 @@ namespace DeskKit.Core.Layouts;
 
 public enum FenceViewOption : uint
 {
-    Grid = 100, List, Small, Medium, Large, ExtraLarge, Name, Time, Type, Size, Ascending, Descending
+    Grid = 100, List, Small, Medium, Large, ExtraLarge, Name, Time, Type, Size, Ascending, Descending, SpacingDefault, SpacingFour, SpacingEight
 }
 
 public sealed partial class LayoutStore
@@ -66,6 +66,9 @@ public sealed partial class LayoutStore
                 case FenceViewOption.Medium: fence["icon_size_override"] = 32; break;
                 case FenceViewOption.Large: fence["icon_size_override"] = 48; break;
                 case FenceViewOption.ExtraLarge: fence["icon_size_override"] = 64; break;
+                case FenceViewOption.SpacingDefault: fence.Remove("grid_spacing"); break;
+                case FenceViewOption.SpacingFour: fence["grid_spacing"] = 4; break;
+                case FenceViewOption.SpacingEight: fence["grid_spacing"] = 8; break;
                 case FenceViewOption.Name: fence["sort_by"] = "name"; break;
                 case FenceViewOption.Time: fence["sort_by"] = "time"; break;
                 case FenceViewOption.Type: fence["sort_by"] = "type"; break;

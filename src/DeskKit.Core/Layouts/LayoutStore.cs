@@ -411,6 +411,7 @@ public sealed partial class LayoutStore
             ValueOr(fence["is_collapsed"], false, "卷帘状态"), ValueOr(fence["is_pinned"], false, "固定状态"),
             ValueOr(fence["is_locked"], false, "锁定状态"), opacity, ValueOr(fence["view_mode"], "icon_grid", "视图模式"), tabs, ReadTheme(fence["theme_override"]), ReadIconSize(fence["icon_size_override"]))
         {
+            GridSpacing = fence["grid_spacing"] is JsonValue gap && gap.TryGetValue<int>(out int spacing) && spacing is 4 or 8 ? spacing : 0,
             AutoCollapse = ValueOr(fence["auto_collapse"], false, "自动折叠"),
             EdgeAutoHide = ValueOr(fence["edge_auto_hide"], false, "贴边自动隐藏"),
             CollapseDelayMs = collapseDelayMs,

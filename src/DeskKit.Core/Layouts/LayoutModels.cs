@@ -28,6 +28,7 @@ public sealed record LayoutTheme(string? Mode = null, string? Preset = null, dou
 public sealed record FencePlacement(string Id, string Title, LayoutRect Bounds, bool IsCollapsed, bool IsPinned,
     bool IsLocked, double? Opacity, string ViewMode, IReadOnlyList<FenceTab> Tabs, LayoutTheme? Theme = null, int? IconSizeOverride = null)
 {
+    public int GridSpacing { get; init; }
     public DeskKit.Core.Desktop.FenceSort SortBy { get; init; }
     public bool Descending { get; init; }
     public bool AutoCollapse { get; init; }

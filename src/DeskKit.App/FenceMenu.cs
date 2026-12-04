@@ -40,6 +40,8 @@ internal static partial class FenceMenu
             AddOptions(menu, "视图", (uint)FenceViewOption.Grid, ["图标网格", "紧凑列表"], placement.ViewMode == "list" ? 1 : 0);
             AddOptions(menu, "图标大小", (uint)FenceViewOption.Small, ["小（24）", "中（32）", "大（48）", "超大（64）"],
                 iconSize switch { 24 => 0, 48 => 2, 64 => 3, _ => 1 });
+            if (placement.ViewMode != "list")
+                AddOptions(menu, "网格间距", (uint)FenceViewOption.SpacingDefault, ["默认", "增加 4 DIP", "增加 8 DIP"], placement.GridSpacing / 4);
             AddOptions(menu, "排序方式", (uint)FenceViewOption.Name, ["名称", "修改时间", "类型", "大小"], (int)placement.SortBy);
             AddOptions(menu, "排序方向", (uint)FenceViewOption.Ascending, ["升序", "降序"], placement.Descending ? 1 : 0);
             int preset = Array.FindIndex(Palettes, item => string.Equals(item.Key, placement.Theme?.Preset, StringComparison.OrdinalIgnoreCase));

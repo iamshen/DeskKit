@@ -13,7 +13,7 @@ public readonly record struct FenceAppearance(
     FencePalette Palette = FencePalette.Default,
     double? Opacity = null,
     int IconSize = FenceTokens.IconSize, float CornerRadius = FenceTokens.Radius, int TextSize = 12, string FontFamily = "default",
-    FenceMaterial Material = FenceMaterial.Solid)
+    FenceMaterial Material = FenceMaterial.Solid, int GridSpacing = 0)
 {
     public double BodyOpacity => FenceTokens.Resolve(this, false).Body.a;
 }

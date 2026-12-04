@@ -314,7 +314,7 @@ internal sealed partial class FenceSession : IDisposable
         return new(theme, palette, placement?.Opacity ?? local?.Opacity ?? global.Opacity,
             placement?.IconSizeOverride ?? local?.IconSize ?? global.IconSize ?? 32, local?.CornerRadius ?? global.CornerRadius ?? 8,
             local?.TextSize ?? global.TextSize ?? 12, local?.FontFamily ?? global.FontFamily ?? "default",
-            (local?.Material ?? global.Material) == "acrylic" ? FenceMaterial.Acrylic : FenceMaterial.Solid);
+            (local?.Material ?? global.Material) == "acrylic" ? FenceMaterial.Acrylic : FenceMaterial.Solid, placement?.GridSpacing ?? 0);
     }
 
     public void Dispose()

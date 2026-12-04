@@ -184,7 +184,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     private void DrawItems(IReadOnlyList<FenceItem> items, float width, float height, FenceAppearance appearance,
         FenceIconCache iconPixels, bool list, int firstRow, int hover, int selection, FenceTokens.Colors colors, bool tabbed)
     {
-        var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed, appearance.TextSize);
+        var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed, appearance.TextSize, appearance.GridSpacing);
         var clip = Rect(FenceTokens.Padding, layout.Top, width - FenceTokens.Padding, height - FenceTokens.Padding);
         target->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
         try

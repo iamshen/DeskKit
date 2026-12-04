@@ -378,13 +378,13 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         (width, height) = (pixelWidth, pixelHeight);
     }
 
-    private FenceCells Cells() => new(width * 96f / dpi, height * 96f / dpi, appearance.IconSize, list, TabStrip().HasValue, appearance.TextSize);
+    private FenceCells Cells() => new(width * 96f / dpi, height * 96f / dpi, appearance.IconSize, list, TabStrip().HasValue, appearance.TextSize, appearance.GridSpacing);
 
     private int LastRow()
     {
         var layout = Cells();
         int rows = (items.Count + layout.Columns - 1) / layout.Columns;
-        int completeRows = Math.Max(1, (int)((height * 96f / dpi - layout.Top - FenceTokens.Padding) / layout.Height));
+        int completeRows = Math.Max(1, (int)((height * 96f / dpi - layout.Top - FenceTokens.Padding + layout.Gap) / layout.RowStride));
         return Math.Max(0, rows - completeRows);
     }
 
@@ -397,9 +397,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         var layout = Cells();
         float x = point.X * 96f / dpi - FenceTokens.Padding;
         float y = point.Y * 96f / dpi - layout.Top;
-        if (x < 0 || y < 0 || x >= layout.Width * layout.Columns || y + layout.Top >= height * 96f / dpi - FenceTokens.Padding)
+        if (x < 0 || y < 0 || x >= layout.ColumnStride * layout.Columns || x % layout.ColumnStride >= layout.Width || y % layout.RowStride >= layout.Height || y + layout.Top >= height * 96f / dpi - FenceTokens.Padding)
             return -1;
-        int index = (firstRow + (int)(y / layout.Height)) * layout.Columns + (int)(x / layout.Width);
+        int index = (firstRow + (int)(y / layout.RowStride)) * layout.Columns + (int)(x / layout.ColumnStride);
         return index < items.Count ? index : -1;
     }
 
