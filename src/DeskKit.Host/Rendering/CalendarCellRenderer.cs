@@ -1,0 +1,54 @@
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Direct2D;
+using Windows.Win32.Graphics.Direct2D.Common;
+using Windows.Win32.Graphics.Gdi;
+
+namespace DeskKit.Host.Rendering;
+
+public sealed class CalendarCellRenderer : IDisposable
+{
+    private readonly FenceDrawing drawing = new();
+    public void Draw(nint dc, int width, int height, uint dpi, string day, string lunar,
+        bool today, bool selected, bool adjacent)
+        => drawing.DrawCalendarCell(dc, width, height, dpi, day, lunar, today, selected, adjacent);
+    public void Dispose() => drawing.Dispose();
+}
+
+internal sealed unsafe partial class FenceDrawing
+{
+    internal void DrawCalendarCell(nint dc, int width, int height, uint dpi, string day, string lunar,
+        bool today, bool selected, bool adjacent)
+    {
+        if (width <= 0 || height <= 0) return;
+        Prepare(dc, width, height, dpi, preferHardware: false);
+        RECT bounds = new() { right = width, bottom = height };
+        target->BindDC(new HDC(dc), &bounds);
+        var colors = FenceTokens.Resolve(new FenceAppearance(), false);
+        var background = colors.Body;
+        background.a = 1;
+        float w = width * 96f / dpi, h = height * 96f / dpi;
+        target->BeginDraw();
+        target->Clear(&background);
+        if (selected)
+        {
+            var area = Rounded(1, 1, w - 1, h - 1, 4);
+            SetColor(colors.Selection);
+            target->FillRoundedRectangle(&area, (ID2D1Brush*)brush);
+        }
+        if (today)
+        {
+            D2D1_ELLIPSE ring = new() { point = new() { x = w / 2, y = h * .3f }, radiusX = 10, radiusY = 10 };
+            var accent = colors.Selection;
+            accent.a = 1;
+            SetColor(accent);
+            target->DrawEllipse(&ring, (ID2D1Brush*)brush, 1.5f, null);
+        }
+        var foreground = colors.Text;
+        if (adjacent) foreground.a = .5f;
+        Text(day, gridText, 0, 0, w, h * .6f, foreground, false);
+        foreground.a = .5f;
+        Text(lunar, gridText, 0, h * .53f, w, h * .47f, foreground, false);
+        var result = target->EndDraw(null, null);
+        if (result.Failed) ReleaseTarget();
+    }
+}

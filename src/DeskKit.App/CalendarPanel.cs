@@ -1,0 +1,149 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using DeskKit.Host.Rendering;
+using DeskKit.Widgets;
+
+namespace DeskKit.App;
+
+internal sealed unsafe partial class CalendarPanel(string directory) : IDisposable
+{
+    private GCHandle self;
+    private nint window;
+    private CalendarCellRenderer? renderer;
+    private DateTime selected;
+    private DateTime firstCell;
+
+    public void Show(nint owner)
+    {
+        if (window == 0)
+        {
+            self = GCHandle.Alloc(this);
+            try
+            {
+                fixed (byte* template = BuildTemplate())
+                    window = CreateDialogIndirectParamW(GetModuleHandleW(null), template, owner, &DialogProc, GCHandle.ToIntPtr(self));
+                if (window == 0) throw new Win32Exception();
+                for (int i = 100; i < 142; i++)
+                    if (!SetWindowSubclass(GetDlgItem(window, i), &DateKeyProc, 1, GCHandle.ToIntPtr(self)))
+                        throw new Win32Exception();
+                renderer = new();
+                SelectDate(DateTime.Today);
+            }
+            catch (Exception error) when (TodoPanel.IsOperationError(error))
+            {
+                Dispose();
+                MessageBoxW(owner, error.Message, "打开月历失败", 0x10);
+                return;
+            }
+        }
+        ShowWindow(window, 5);
+        SetForegroundWindow(window);
+        SetFocus(GetDlgItem(window, 100 + (selected - firstCell).Days));
+    }
+
+    public void Dispose()
+    {
+        var hwnd = window;
+        window = 0;
+        if (hwnd != 0) DestroyWindow(hwnd);
+        if (self.IsAllocated) self.Free();
+        renderer?.Dispose();
+        renderer = null;
+    }
+
+    private void SelectDate(DateTime date)
+    {
+        if (date.Year is < 2 or > 9998) return;
+        selected = date;
+        firstCell = MonthCalendar.FirstCell(date);
+        SetWindowTextW(GetDlgItem(window, 4), date.ToString("yyyy年M月"));
+        for (int i = 0; i < 42; i++)
+        {
+            var day = firstCell.AddDays(i);
+            var button = GetDlgItem(window, 100 + i);
+            string suffix = day == DateTime.Today ? " 今天" : "";
+            if (day == selected) suffix += " 已选择";
+            SetWindowTextW(button, $"{day:yyyy-MM-dd} {MonthCalendar.LunarLabel(day)}{suffix}");
+            InvalidateRect(button, 0, false);
+        }
+        SetWindowTextW(GetDlgItem(window, 5), $"{date:M月d日}日程");
+        var list = GetDlgItem(window, 6);
+        SendMessageW(list, 0x184, 0, 0);
+        var store = new CalendarStore(directory);
+        foreach (var item in store.List(new DateTimeOffset(date).ToUnixTimeSeconds(),
+                     new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds()))
+        {
+            var start = DateTimeOffset.FromUnixTimeSeconds(item.StartAt).ToLocalTime();
+            var end = DateTimeOffset.FromUnixTimeSeconds(item.EndAt).ToLocalTime();
+            SendText(list, 0x180, 0, $"{start:M/d HH:mm} – {end:M/d HH:mm}  {item.Title}");
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint DateKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
+    {
+        if (message == 0x100 && GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel panel)
+        {
+            DateTime date = panel.selected;
+            DateTime? next = key switch
+            {
+                0x25 => date.AddDays(-1), 0x27 => date.AddDays(1),
+                0x26 => date.AddDays(-7), 0x28 => date.AddDays(7),
+                0x21 => date.AddMonths(-1), 0x22 => date.AddMonths(1),
+                0x24 => DateTime.Today, _ => null
+            };
+            if (next.HasValue)
+            {
+                try
+                {
+                    panel.SelectDate(next.Value);
+                    SetFocus(GetDlgItem(panel.window, 100 + (panel.selected - panel.firstCell).Days));
+                }
+                catch (Exception error) when (TodoPanel.IsOperationError(error))
+                {
+                    MessageBoxW(panel.window, error.Message, "月历操作失败", 0x10);
+                }
+                return 0;
+            }
+        }
+        return DefSubclassProc(hwnd, message, key, lParam);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint DialogProc(nint hwnd, uint message, nuint wParam, nint lParam)
+    {
+        int offset = 2 * IntPtr.Size;
+        if (message == 0x110) { SetWindowLongPtrW(hwnd, offset, lParam); return 1; }
+        var state = GetWindowLongPtrW(hwnd, offset);
+        if (state == 0 || GCHandle.FromIntPtr(state).Target is not CalendarPanel { window: not 0 } panel) return 0;
+        try
+        {
+            switch (message)
+            {
+                case 0x10: panel.Dispose(); return 1;
+                case 0x111 when (wParam >> 16) == 0:
+                    int id = (ushort)wParam;
+                    if (id == 1 && panel.selected.Year > 1) panel.SelectDate(panel.selected.AddMonths(-1));
+                    else if (id == 2 && panel.selected.Year < 9999) panel.SelectDate(panel.selected.AddMonths(1));
+                    else if (id == 3) panel.SelectDate(DateTime.Today);
+                    else if (id is >= 100 and < 142) panel.SelectDate(panel.firstCell.AddDays(id - 100));
+                    return 1;
+                case 0x2B:
+                    var item = (DrawItem*)lParam;
+                    if (item->Id is < 100 or >= 142) return 0;
+                    var date = panel.firstCell.AddDays(item->Id - 100);
+                    panel.renderer?.Draw(item->Dc, item->Bounds.Right, item->Bounds.Bottom, GetDpiForWindow(hwnd),
+                        date.Day.ToString(), MonthCalendar.LunarLabel(date), date == DateTime.Today,
+                        date == panel.selected, date.Month != panel.selected.Month);
+                    if ((item->State & 0x10) != 0) DrawFocusRect(item->Dc, in item->Bounds);
+                    return 1;
+            }
+        }
+        catch (Exception error) when (TodoPanel.IsOperationError(error))
+        {
+            if (message != 0x2B) MessageBoxW(hwnd, error.Message, "月历操作失败", 0x10);
+        }
+        return 0;
+    }
+}

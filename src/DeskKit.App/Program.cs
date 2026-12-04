@@ -22,6 +22,12 @@ internal static class Program
                 return FenceIconCommand.RunWorker();
             if (args.Length != 0 && args[0] == "--preview-folder")
                 return FencePreview.Run(args);
+            if (args is ["--preview-calendar", var calendarDirectory])
+            {
+                using var calendar = new CalendarPanel(Path.GetFullPath(calendarDirectory));
+                using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show };
+                return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+            }
             if (args.Length != 0 && args[0] == "--preview-todos")
             {
                 if (args.Length != 2)
@@ -114,11 +120,13 @@ internal sealed class MountedDesktop : IDisposable
     private readonly IconRecovery? recovery;
     private readonly FenceSession fences;
     private readonly TodoPanelSession todos;
+    private readonly CalendarPanel calendar;
 
     public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory, DesktopMenuMailbox menu)
     {
         fences = new FenceSession(hwnd, dataDirectory);
         todos = new TodoPanelSession(dataDirectory);
+        calendar = new CalendarPanel(dataDirectory);
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
@@ -127,6 +135,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.Organize = fences.Organize;
                 tray.ToggleFences = fences.ToggleVisibility;
                 tray.OpenTodos = todos.Show;
+                tray.OpenCalendar = calendar.Show;
                 tray.AttachDesktopMenu(menu);
                 if (fences.HasWindows)
                 {
@@ -156,7 +165,7 @@ internal sealed class MountedDesktop : IDisposable
         }
         finally
         {
-            try { todos.Dispose(); }
+            try { calendar.Dispose(); todos.Dispose(); }
             finally
             {
                 try { tray.Dispose(); }
