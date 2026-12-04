@@ -64,6 +64,8 @@ public static partial class ConflictDetector
     {
         if (isShell)
         {
+            if (FindFencesModule(process.Id) is bool found)
+                return found ? Fences : null;
             foreach (ProcessModule module in process.Modules)
             {
                 if (module.ModuleName.ToUpperInvariant() is "DESKTOPDOCK.DLL" or "DESKTOPDOCK64.DLL"
