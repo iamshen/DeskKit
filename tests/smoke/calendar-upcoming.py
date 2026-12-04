@@ -100,6 +100,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-upcoming-") as tempora
             send(child(window, 6), 0x100, 9, 0)
             assert focused(window) == toggle
             send(toggle, 0x100, 9, 0)
+            assert focused(window) == child(window, 11)
+            send(child(window, 11), 0x100, 9, 0)
             assert focused(window) == preview
 
             send(toggle, 0xf5, 0, 0)

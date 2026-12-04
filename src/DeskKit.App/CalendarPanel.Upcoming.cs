@@ -25,6 +25,7 @@ internal sealed unsafe partial class CalendarPanel
             throw new Win32Exception();
 
         upcomingExpanded = expanded;
+        ScheduleMilestoneRefresh();
         ShowWindow(GetDlgItem(window, UpcomingLabelId), expanded ? 8 : 0);
         ShowWindow(GetDlgItem(window, UpcomingListId), expanded ? 8 : 0);
         SetWindowTextW(GetDlgItem(window, UpcomingToggleId), expanded ? "收起近期日程和待办" : "展开近期日程和待办");
@@ -40,6 +41,7 @@ internal sealed unsafe partial class CalendarPanel
             (Time: item.DueAt, Label: $"待办  {DisplayTime(item.DueAt)}  {item.Content}"));
         nint list = GetDlgItem(window, UpcomingListId);
         SendMessageW(list, 0x184, 0, 0);
+        ShowMilestone(list);
         foreach (var item in calendar.Concat(todos).OrderBy(item => item.Time))
             SendText(list, 0x180, 0, item.Label);
     }
@@ -59,7 +61,7 @@ internal sealed unsafe partial class CalendarPanel
             bool back = GetKeyState(0x10) < 0;
             int next = (GetDlgCtrlID(hwnd), back) switch
             {
-                (1, true) => panel.upcomingExpanded ? UpcomingListId : UpcomingToggleId,
+                (1, true) => panel.upcomingExpanded ? UpcomingListId : MilestoneButtonId,
                 (1, false) => 2,
                 (2, true) => 1,
                 (2, false) => 3,
@@ -70,8 +72,10 @@ internal sealed unsafe partial class CalendarPanel
                 (6, true) => 7,
                 (6, false) => UpcomingToggleId,
                 (UpcomingToggleId, true) => 6,
-                (UpcomingToggleId, false) when panel.upcomingExpanded => UpcomingListId,
-                (UpcomingListId, true) => UpcomingToggleId,
+                (UpcomingToggleId, false) => MilestoneButtonId,
+                (MilestoneButtonId, true) => UpcomingToggleId,
+                (MilestoneButtonId, false) when panel.upcomingExpanded => UpcomingListId,
+                (UpcomingListId, true) => MilestoneButtonId,
                 _ => 1
             };
             SetFocus(GetDlgItem(panel.window, next));

@@ -6,7 +6,7 @@ internal sealed unsafe partial class CalendarPanel
     {
         const uint visibleChild = 0x50000000, tabStop = 0x10000;
         using var template = new NativeDialogTemplate(editor ? "新建日程" : "桌面月历", 252,
-            (short)(editor ? 175 : CalendarCollapsedHeight), (ushort)(editor ? 17 : 59));
+            (short)(editor ? 175 : CalendarCollapsedHeight), (ushort)(editor ? 17 : 60));
         if (editor)
         {
             string[] labels = ["标题", "开始（年-月-日 时:分）", "结束（年-月-日 时:分）", "提前分钟", "提醒方式", "重复", "分类"];
@@ -35,7 +35,8 @@ internal sealed unsafe partial class CalendarPanel
         template.Item(193, 205, 52, 16, 7, 0x80, "新建日程", visibleChild | tabStop);
         template.Item(5, 209, 178, 12, 5, 0x82, "当日日程", visibleChild);
         template.Item(5, 223, 240, 39, 6, 0x83, "", visibleChild | tabStop | 0x200000 | 0x100);
-        template.Item(5, 269, 240, 16, UpcomingToggleId, 0x80, "展开近期日程和待办", visibleChild | tabStop);
+        template.Item(5, 269, 128, 16, UpcomingToggleId, 0x80, "展开近期日程和待办", visibleChild | tabStop);
+        template.Item(138, 269, 107, 16, MilestoneButtonId, 0x80, "倒数日或纪念日…", visibleChild | tabStop);
         template.Item(5, 291, 240, 12, UpcomingLabelId, 0x82, "未来七天的日程与待办", 0x40000000);
         template.Item(5, 305, 240, 54, UpcomingListId, 0x83, "", 0x40000000 | tabStop | 0x200000 | 0x100);
         return template.Bytes();

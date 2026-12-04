@@ -46,10 +46,11 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 for (int i = 100; i < 142; i++)
                     if (!SetWindowSubclass(GetDlgItem(window, i), &DateKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
-                foreach (int id in new[] { 1, 2, 3, 6, 7, UpcomingToggleId, UpcomingListId })
+                foreach (int id in new[] { 1, 2, 3, 6, 7, UpcomingToggleId, UpcomingListId, MilestoneButtonId })
                     if (!SetWindowSubclass(GetDlgItem(window, id), &FooterKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
                 display = CalendarDisplay.Read(directory);
+                milestone = CalendarMilestone.Read(directory);
                 SelectDate(DateTime.Today);
                 placement = new(window, directory, "calendar_window", "月历", desktopHosted);
                 placement.Initialize();
@@ -79,6 +80,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         if (self.IsAllocated) self.Free();
         ReleaseDrawing();
         upcomingExpanded = false;
+        milestone = null;
     }
 
     private void ReleaseDrawing()
@@ -189,11 +191,16 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                     else if (id == 3) panel.SelectDate(DateTime.Today);
                     else if (id == 7) panel.NewEvent();
                     else if (id == UpcomingToggleId) panel.ToggleUpcoming();
+                    else if (id == MilestoneButtonId) panel.EditMilestone();
                     else if (id is >= 100 and < 142) panel.SelectDate(panel.firstCell.AddDays(id - 100));
                     return 1;
                 case 0x113 when wParam == WidgetDrawingIdle.Timer:
                     if (panel.drawingIdle.ShouldRelease(hwnd))
                         panel.ReleaseDrawing();
+                    return 1;
+                case 0x113 when wParam == MilestoneTimer:
+                    panel.ScheduleMilestoneRefresh();
+                    if (panel.upcomingExpanded && panel.milestone is not null) panel.RefreshUpcoming();
                     return 1;
                 case 0x2B:
                     var item = (DrawItem*)lParam;
