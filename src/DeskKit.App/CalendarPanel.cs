@@ -77,6 +77,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         var hwnd = window;
         window = 0;
         if (hwnd != 0) DestroyWindow(hwnd);
+        drawingIdle = default;
         if (self.IsAllocated) self.Free();
         ReleaseDrawing();
         upcomingExpanded = false;
