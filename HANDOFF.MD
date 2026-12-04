@@ -23,3 +23,5 @@
 - Native AOT 窗口入口默认以 MTA 运行时，创建 `IFileOpenDialog` 前的 STA 初始化会返回 `0x80010106`。为 App 明确声明 `[STAThread] Main`，用 `tests/smoke/fence-mapping.ps1` 从发布产物复验证目录选择、导航和取消映射。
 
 - 格子逐像素透明层采用 Direct2D BGRA 预乘、DC 目标与 UpdateLayeredWindow。截图捕获屏幕 DC 不可用时，可用独立预览的 --frame 输出验证同一合成缓冲。fence-render.ps1 对照浅/深色、0%/100% 透明度、真实 DPI 与 Shell 图标。格子目录监听应在建立监听后再读一次，跨根合并以完整路径为准。
+
+- 格子工作集的大头可来自硬件驱动和 Shell 图标扩展，单独删 DIB 不够。UpdateLayeredWindow 后可释放自有 DC、DIB 和 D2D/DWrite 目标，按需重建硬件帧。Shell 图标批量放进短生命周期同 exe 子进程，仍保留原生图标和覆盖。fence-memory.ps1 读真实工作集、捕获静置后选中重绘并复查无子进程残留。

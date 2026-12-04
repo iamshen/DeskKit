@@ -17,6 +17,8 @@ internal static class Program
 
         try
         {
+            if (args.Length == 1 && args[0] == FenceIconCommand.Switch)
+                return FenceIconCommand.RunWorker();
             if (args.Length != 0 && args[0] == "--preview-folder")
                 return FencePreview.Run(args);
             if (args.Length != 0 && args[0] == "--preview-fences")

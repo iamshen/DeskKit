@@ -1,6 +1,6 @@
-D2D1CreateFactory
-DWriteCreateFactory
+ID2D1Factory
 ID2D1DCRenderTarget
 IDWriteFactory
 IDWriteTextLayout
 IWICImagingFactory
+DWRITE_FACTORY_TYPE

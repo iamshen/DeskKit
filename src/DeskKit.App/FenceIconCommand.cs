@@ -1,0 +1,170 @@
+using System.Diagnostics;
+using DeskKit.Host.Rendering;
+using DeskKit.Shell.Desktop;
+
+namespace DeskKit.App;
+
+internal static class FenceIconCommand
+{
+    internal const string Switch = "--read-fence-icons";
+    private const int MaximumBatch = 256;
+    private static readonly TimeSpan WorkerIdleTime = TimeSpan.FromMilliseconds(750);
+    private static readonly SemaphoreSlim RequestGate = new(1);
+    private static Process? worker;
+
+    internal static async Task<IReadOnlyDictionary<string, FenceIconPixels>> LoadAsync(string[] paths)
+    {
+        await RequestGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var icons = new Dictionary<string, FenceIconPixels>(StringComparer.OrdinalIgnoreCase);
+            foreach (string[] batch in paths.Chunk(MaximumBatch))
+            {
+                try
+                {
+                    foreach (var entry in await RequestAsync(batch).ConfigureAwait(false))
+                        icons[entry.Key] = entry.Value;
+                }
+                catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception or TimeoutException)
+                {
+                    // File labels can still be rendered if a system icon handler fails.
+                }
+            }
+            return icons;
+        }
+        finally { RequestGate.Release(); }
+    }
+
+    private static async Task<Dictionary<string, FenceIconPixels>> RequestAsync(string[] paths)
+    {
+        // The child can reach its idle deadline between checking HasExited and writing.
+        bool reused = worker is { HasExited: false };
+        try
+        {
+            return await ExchangeAsync(GetWorker(), paths).ConfigureAwait(false);
+        }
+        catch (IOException) when (reused)
+        {
+            StopWorker();
+            return await ExchangeAsync(GetWorker(), paths).ConfigureAwait(false);
+        }
+    }
+
+    private static Process GetWorker()
+    {
+        if (worker is { HasExited: false })
+            return worker;
+        worker?.Dispose();
+        worker = null;
+
+        string executable = Environment.ProcessPath ?? throw new IOException("找不到当前程序。");
+        var start = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true
+        };
+        if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "DeskKit.dll"));
+        start.ArgumentList.Add(Switch);
+        return worker = Process.Start(start) ?? throw new IOException("无法启动文件图标读取器。");
+    }
+
+    private static async Task<Dictionary<string, FenceIconPixels>> ExchangeAsync(Process child, string[] paths)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try
+        {
+            using (var request = new MemoryStream())
+            {
+                using (var writer = new BinaryWriter(request, System.Text.Encoding.UTF8, leaveOpen: true))
+                {
+                    writer.Write(paths.Length);
+                    foreach (string path in paths)
+                        writer.Write(path);
+                }
+                request.Position = 0;
+                await request.CopyToAsync(child.StandardInput.BaseStream, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            return await Task.Run(() => ReadResponse(child.StandardOutput.BaseStream, paths))
+                .WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            StopWorker();
+            throw new TimeoutException("读取文件图标超时。");
+        }
+        catch (IOException)
+        {
+            StopWorker();
+            throw;
+        }
+    }
+
+    private static void StopWorker()
+    {
+        if (worker is not { } child)
+            return;
+        worker = null;
+        try
+        {
+            if (!child.HasExited)
+                child.Kill();
+        }
+        catch (InvalidOperationException) when (child.HasExited) { }
+        finally { child.Dispose(); }
+    }
+
+    private static Dictionary<string, FenceIconPixels> ReadResponse(Stream source, string[] paths)
+    {
+        var result = new Dictionary<string, FenceIconPixels>(StringComparer.OrdinalIgnoreCase);
+        using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
+        foreach (string path in paths)
+        {
+            uint width = reader.ReadUInt32();
+            uint height = reader.ReadUInt32();
+            if (width == 0 && height == 0)
+                continue;
+            int size = FenceIconPixels.ByteCount(width, height);
+            if (size == 0)
+                throw new InvalidDataException("文件图标尺寸无效。");
+            byte[] pixels = reader.ReadBytes(size);
+            if (pixels.Length != size)
+                throw new EndOfStreamException();
+            result[path] = new(width, height, pixels);
+        }
+        return result;
+    }
+
+    internal static int RunWorker()
+    {
+        try
+        {
+            using var reader = new BinaryReader(Console.OpenStandardInput());
+            using var writer = new BinaryWriter(Console.OpenStandardOutput());
+            using var decoder = new FenceIconDecoder();
+            while (true)
+            {
+                int count = Task.Run(reader.ReadInt32).WaitAsync(WorkerIdleTime).GetAwaiter().GetResult();
+                if (count is < 1 or > MaximumBatch)
+                    return 2;
+
+                // Read the whole request before writing a response to avoid filling both pipes.
+                string[] paths = new string[count];
+                for (int i = 0; i < count; i++)
+                    paths[i] = reader.ReadString();
+                foreach (string path in paths)
+                {
+                    using var icon = Path.IsPathFullyQualified(path) ? ShellFileIcon.Load(path) : null;
+                    FenceIconPixels? pixels = icon is null ? null : decoder.Read(icon);
+                    writer.Write(pixels?.Width ?? 0);
+                    writer.Write(pixels?.Height ?? 0);
+                    if (pixels is not null)
+                        writer.Write(pixels.Bgra);
+                }
+                writer.Flush();
+            }
+        }
+        catch (Exception error) when (error is TimeoutException or EndOfStreamException) { return 0; }
+        catch (Exception error) when (error is IOException or System.Runtime.InteropServices.COMException) { return 1; }
+    }
+}

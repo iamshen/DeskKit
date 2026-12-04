@@ -1,13 +1,11 @@
 using System.Runtime.InteropServices;
-using Windows.Win32;
+using System.ComponentModel;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Direct2D;
 using Windows.Win32.Graphics.Direct2D.Common;
 using Windows.Win32.Graphics.DirectWrite;
 using Windows.Win32.Graphics.Dxgi.Common;
 using Windows.Win32.Graphics.Gdi;
-using Windows.Win32.Graphics.Imaging;
-using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace DeskKit.Host.Rendering;
 
@@ -17,17 +15,12 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 {
     private static readonly Guid Direct2D = new("06152247-6f50-465a-9245-118bfd3b6007");
     private static readonly Guid DirectWrite = new("b859ee5a-d838-4b5b-a2e8-1adc7d93db48");
-    private static readonly Guid WicClass = new("cacaf262-9370-4615-a13b-9f5539da4c0a");
-    private static readonly Guid WicFactory = new("ec5ec8a9-c395-4314-9c77-54d7a935ff70");
-    private static readonly Guid PremultipliedBgra = new("6fddc324-4e03-4bfe-b185-3d77768dc910");
 
-    private readonly Func<string, SafeHandle?> loadIcon;
     private readonly Dictionary<string, nint> icons = new(StringComparer.OrdinalIgnoreCase);
     private readonly string chineseFamily;
-    private readonly bool uninitializeOle;
+    private nint d2dLibrary, writeLibrary;
     private ID2D1Factory* factory;
     private IDWriteFactory* write;
-    private IWICImagingFactory* imaging;
     private IDWriteTextFormat* titleText;
     private IDWriteTextFormat* gridText;
     private IDWriteTextFormat* listText;
@@ -39,26 +32,23 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     internal bool HardwareTarget { get; private set; }
 
-    internal FenceDrawing(Func<string, SafeHandle?> loadIcon)
+    internal FenceDrawing()
     {
-        this.loadIcon = loadIcon;
-        uninitializeOle = OleInitialize(0) >= 0;
         try
         {
             Guid iid = Direct2D;
             ID2D1Factory* d2d;
-            PInvoke.D2D1CreateFactory(0, &iid, null, (void**)&d2d).ThrowOnFailure();
+            d2dLibrary = LoadSystemLibrary("d2d1.dll");
+            var createD2d = (delegate* unmanaged[Stdcall]<int, Guid*, void*, void**, int>)FindExport(d2dLibrary, "D2D1CreateFactory");
+            Marshal.ThrowExceptionForHR(createD2d(0, &iid, null, (void**)&d2d));
             factory = d2d;
 
             iid = DirectWrite;
             IDWriteFactory* writer;
-            PInvoke.DWriteCreateFactory(0, &iid, (void**)&writer).ThrowOnFailure();
+            writeLibrary = LoadSystemLibrary("dwrite.dll");
+            var createWrite = (delegate* unmanaged[Stdcall]<DWRITE_FACTORY_TYPE, Guid*, void**, int>)FindExport(writeLibrary, "DWriteCreateFactory");
+            Marshal.ThrowExceptionForHR(createWrite(DWRITE_FACTORY_TYPE.DWRITE_FACTORY_TYPE_ISOLATED, &iid, (void**)&writer));
             write = writer;
-
-            Guid cls = WicClass;
-            iid = WicFactory;
-            Marshal.ThrowExceptionForHR(CoCreateInstance(&cls, 0, 1, &iid, out nint imageFactory));
-            imaging = (IWICImagingFactory*)imageFactory;
 
             string western = FindFamily("Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI");
             chineseFamily = FindFamily("Microsoft YaHei UI", "Microsoft YaHei");
@@ -76,10 +66,11 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     }
 
     internal void Draw(nint dc, int pixelWidth, int pixelHeight, uint dpi, string title,
-        IReadOnlyList<FenceItem> items, FenceAppearance appearance, bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
+        IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels, Task pendingIcons, bool list, bool collapsed, int firstRow, int hover, int selection, bool active,
         FenceTabStrip? tabs)
     {
         EnsureTarget(dc, pixelWidth, pixelHeight, dpi);
+        pendingIcons.GetAwaiter().GetResult();
         var colors = FenceTokens.Resolve(appearance, active);
         float width = pixelWidth * 96f / dpi;
         float height = pixelHeight * 96f / dpi;
@@ -108,7 +99,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 DrawTabs(strip, colors);
             float contentTop = tabs.HasValue ? FenceTabStrip.Bottom : header;
             if (!collapsed && height > contentTop + FenceTokens.Padding)
-                DrawItems(items, width, height, appearance, list, firstRow, hover, selection, colors, tabs.HasValue);
+                DrawItems(items, width, height, appearance, iconPixels, list, firstRow, hover, selection, colors, tabs.HasValue);
         }
         finally
         {
@@ -162,12 +153,11 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     }
 
     private void DrawItems(IReadOnlyList<FenceItem> items, float width, float height, FenceAppearance appearance,
-        bool list, int firstRow, int hover, int selection, FenceTokens.Colors colors, bool tabbed)
+        FenceIconCache iconPixels, bool list, int firstRow, int hover, int selection, FenceTokens.Colors colors, bool tabbed)
     {
         var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed);
         var clip = Rect(FenceTokens.Padding, layout.Top, width - FenceTokens.Padding, height - FenceTokens.Padding);
         target->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
-        var visiblePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             int first = firstRow * layout.Columns;
@@ -175,7 +165,6 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             for (int index = first; index < last; index++)
             {
                 FenceItem item = items[index];
-                visiblePaths.Add(item.FullPath);
                 (float x, float y) = layout.Origin(index - first);
                 bool selected = index == selection;
                 if (selected || index == hover)
@@ -190,7 +179,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 float icon = layout.Icon;
                 float iconX = list ? x : x + (layout.Width - icon) / 2;
                 float iconY = y + (list ? (layout.Height - icon) / 2 : FenceTokens.Padding);
-                ID2D1Bitmap* bitmap = Icon(item.FullPath);
+                ID2D1Bitmap* bitmap = Icon(item.FullPath, iconPixels.Visible);
                 if (bitmap != null)
                 {
                     var bounds = Rect(iconX, iconY, iconX + icon, iconY + icon);
@@ -236,45 +225,27 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             target->PopAxisAlignedClip();
         }
 
-        foreach (string path in icons.Keys.Where(path => !visiblePaths.Contains(path)).ToArray())
+        foreach (string path in icons.Keys.Where(path => !iconPixels.Visible.ContainsKey(path)).ToArray())
         {
             ((ID2D1Bitmap*)icons[path])->Release();
             icons.Remove(path);
         }
     }
 
-    private ID2D1Bitmap* Icon(string path)
+    private ID2D1Bitmap* Icon(string path, IReadOnlyDictionary<string, FenceIconPixels?> pixels)
     {
         if (icons.TryGetValue(path, out nint kept))
             return (ID2D1Bitmap*)kept;
+        if (!pixels.TryGetValue(path, out var icon) || icon is null)
+            return null;
 
-        using SafeHandle? icon = loadIcon(path);
-        if (icon is null || icon.IsInvalid)
-            return null;
-        IWICBitmap* bitmap = null;
-        IWICFormatConverter* convert = null;
-        ID2D1Bitmap* nativeIcon = null;
-        try
-        {
-            imaging->CreateBitmapFromHICON(new HICON(icon.DangerousGetHandle()), &bitmap);
-            imaging->CreateFormatConverter(&convert);
-            Guid format = PremultipliedBgra;
-            convert->Initialize((IWICBitmapSource*)bitmap, &format, 0, null, 0, 0);
-            var properties = new D2D1_BITMAP_PROPERTIES { pixelFormat = PixelFormat(), dpiX = 96, dpiY = 96 };
-            target->CreateBitmapFromWicBitmap((IWICBitmapSource*)convert, &properties, &nativeIcon);
-            icons[path] = (nint)nativeIcon;
-            return nativeIcon;
-        }
-        catch (COMException)
-        {
-            if (nativeIcon != null) nativeIcon->Release();
-            return null;
-        }
-        finally
-        {
-            if (convert != null) convert->Release();
-            if (bitmap != null) bitmap->Release();
-        }
+        var properties = new D2D1_BITMAP_PROPERTIES { pixelFormat = PixelFormat(), dpiX = 96, dpiY = 96 };
+        var size = new D2D_SIZE_U { width = icon.Width, height = icon.Height };
+        ID2D1Bitmap* bitmap;
+        fixed (byte* data = icon.Bgra)
+            target->CreateBitmap(size, data, icon.Width * 4, &properties, &bitmap);
+        icons[path] = (nint)bitmap;
+        return bitmap;
     }
 
     private static D2D1_PIXEL_FORMAT PixelFormat() => new()
@@ -407,11 +378,16 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     private static D2D1_ROUNDED_RECT Rounded(float left, float top, float right, float bottom, float radius) =>
         new() { rect = Rect(left, top, right, bottom), radiusX = radius, radiusY = radius };
 
-    private void ReleaseTarget()
+    private void InvalidateIcons()
     {
         foreach (nint icon in icons.Values)
             ((ID2D1Bitmap*)icon)->Release();
         icons.Clear();
+    }
+
+    private void ReleaseTarget()
+    {
+        InvalidateIcons();
         if (brush != null) brush->Release();
         if (target != null) target->Release();
         brush = null;
@@ -427,13 +403,28 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         if (listText != null) listText->Release();
         if (tabText != null) tabText->Release();
         if (expandedText != null) expandedText->Release();
-        if (imaging != null) imaging->Release();
         if (write != null) write->Release();
         if (factory != null) factory->Release();
-        if (uninitializeOle) OleUninitialize();
+        if (writeLibrary != 0) FreeLibrary(writeLibrary);
+        if (d2dLibrary != 0) FreeLibrary(d2dLibrary);
     }
 
-    [DllImport("ole32")] private static extern int CoCreateInstance(Guid* clsid, nint outer, uint context, Guid* iid, out nint instance);
-    [DllImport("ole32")] private static extern int OleInitialize(nint reserved);
-    [DllImport("ole32")] private static extern void OleUninitialize();
+    private static nint LoadSystemLibrary(string name)
+    {
+        nint library = LoadLibraryExW(name, 0, 0x00000800); // LOAD_LIBRARY_SEARCH_SYSTEM32
+        return library != 0 ? library : throw new Win32Exception();
+    }
+
+    private static nint FindExport(nint library, string name)
+    {
+        nint address = GetProcAddress(library, name);
+        return address != 0 ? address : throw new Win32Exception();
+    }
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern nint LoadLibraryExW(string name, nint file, uint flags);
+    [DllImport("kernel32", CharSet = CharSet.Ansi, ExactSpelling = true, SetLastError = true)]
+    private static extern nint GetProcAddress(nint library, string name);
+    [DllImport("kernel32", ExactSpelling = true)] private static extern bool FreeLibrary(nint library);
+
 }

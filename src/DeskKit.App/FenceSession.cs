@@ -104,7 +104,7 @@ internal sealed partial class FenceSession : IDisposable
             var (x, y) = screen.ToScreen(placement.Bounds);
             string title = GetTitle(placement.Title, mappedRoot, currentDirectory);
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
-                ReadItems(roots, placement: placement), Appearance(globalTheme, placement), ShellFileIcon.Load,
+                ReadItems(roots, placement: placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
                 placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible);
             var view = new View(window, fence.Display, placement, roots, mappedRoot);
             views.Add(view);

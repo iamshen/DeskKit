@@ -1,6 +1,5 @@
 using DeskKit.Core.Desktop;
 using DeskKit.Host.Rendering;
-using DeskKit.Shell.Desktop;
 
 namespace DeskKit.App;
 
@@ -36,7 +35,7 @@ internal static class FencePreview
         string title = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         var source = new DirectorySource(DirectorySourceKind.Mapped, path);
         using var window = new DesktopFenceWindow(0, 120, 110, 392, 312, title, FenceSession.ReadItems([source]),
-            new FenceAppearance(theme, Opacity: opacity), ShellFileIcon.Load, list);
+            new FenceAppearance(theme, Opacity: opacity), FenceIconCommand.LoadAsync, list);
         if (frame is not null)
         {
             using FileStream output = new(frame, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
