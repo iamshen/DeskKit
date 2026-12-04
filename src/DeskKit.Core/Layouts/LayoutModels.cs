@@ -1,0 +1,28 @@
+namespace DeskKit.Core.Layouts;
+
+public readonly record struct LayoutRect(double X, double Y, double Width, double Height)
+{
+    internal bool IsValid => double.IsFinite(X) && double.IsFinite(Y) && double.IsFinite(Width) &&
+        double.IsFinite(Height) && double.IsFinite(X + Width) && double.IsFinite(Y + Height) &&
+        Width > 0 && Height > 0;
+
+    internal LayoutRect ClampTo(LayoutRect workArea)
+    {
+        double width = Math.Min(Width, workArea.Width);
+        double height = Math.Min(Height, workArea.Height);
+        return new(
+            Math.Clamp(X, workArea.X, workArea.X + (workArea.Width - width)),
+            Math.Clamp(Y, workArea.Y, workArea.Y + (workArea.Height - height)),
+            width, height);
+    }
+}
+
+// Resolution is in physical pixels. WorkArea is relative to the monitor's 96 DPI origin.
+public sealed record LayoutDisplay(string DeviceId, int Width, int Height, double DpiScale, LayoutRect WorkArea, bool IsPrimary = false);
+
+public sealed record FenceTab(string Id, string Name, string TargetPath, bool IsMappedFolder);
+
+public sealed record FencePlacement(string Id, string Title, LayoutRect Bounds, bool IsCollapsed, bool IsPinned,
+    bool IsLocked, double? Opacity, string ViewMode, IReadOnlyList<FenceTab> Tabs);
+
+public sealed record ResolvedFence(LayoutDisplay Display, FencePlacement Fence);

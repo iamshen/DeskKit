@@ -1,0 +1,162 @@
+using System.Text.Json.Nodes;
+using DeskKit.Core.Layouts;
+using Xunit;
+
+namespace DeskKit.Core.Tests;
+
+public sealed class LayoutStoreTests : IDisposable
+{
+    private const string Sample = """
+        {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "version": 2,
+          "theme": {"mode":"system","extension":{"value":true}},
+          "displays": [
+            {"device_id":"Primary","resolution":{"width":1920,"height":1080,"resolution_extension":1},
+             "dpi_scale":1.25,"display_extension":"reserved","fences":[
+               {"id":"docs","title":"Documents","rect":{"x":1200,"y":780,"width":400,"height":320,"rect_extension":[1,2]},
+                "opacity":0.85,"is_pinned":true,"view_mode":"list","fence_extension":"unmanaged",
+                "tabs":[{"tab_id":"folder","name":"Docs","target_path":"desktop://documents","is_mapped_folder":false,"tab_extension":1}]}
+             ]},
+            {"device_id":"Primary","resolution":{"width":2560,"height":1440},"fences":[
+               {"id":"docs","title":"Wide","rect":{"x":100,"y":120,"width":320,"height":450}}
+             ]},
+            {"device_id":"Secondary","resolution":{"width":1920,"height":1080},"fences":[
+               {"id":"secondary","rect":{"x":1600,"y":1000,"width":540,"height":440}},
+               {"id":"docs","rect":{"x":0,"y":0,"width":100,"height":100}}
+             ]}
+          ]
+        }
+        """;
+
+    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("deskkit-layout-");
+    private string LayoutPath => Path.Combine(root.FullName, "layout.json");
+
+    [Fact]
+    public void AnEmptyProfileDoesNotWriteWhenLoaded()
+    {
+        var store = LayoutStore.Load(root.FullName);
+        Assert.Equal(0, store.SnapshotCount);
+        Assert.Empty(store.Resolve([new("Primary", 1920, 1080, 1, new(0, 0, 1920, 1040))]));
+        Assert.False(File.Exists(LayoutPath));
+    }
+
+    [Fact]
+    public void ResolvesExactThenNearestAndKeepsDisconnectedSnapshotIntact()
+    {
+        var store = LoadSample();
+        LayoutDisplay primary = new("primary", 2560, 1440, 1.25, new(0, 20, 2048, 1090), true);
+        LayoutDisplay secondary = new("Secondary", 1920, 1080, 1, new(0, 0, 1920, 1040));
+        var exact = store.Resolve([primary, secondary]);
+        Assert.Equal("Wide", exact[0].Fence.Title);
+        Assert.Equal(new LayoutRect(100, 120, 320, 450), exact[0].Fence.Bounds);
+        Assert.Equal(new LayoutRect(1380, 600, 540, 440), exact.Single(item => item.Fence.Id == "secondary").Fence.Bounds);
+
+        LayoutDisplay small = primary with { Width = 1600, Height = 900, WorkArea = new(20, 30, 1260, 680) };
+        var fallback = store.Resolve([small]);
+        Assert.Equal(["docs", "secondary"], fallback.Select(item => item.Fence.Id));
+        Assert.All(fallback, item => Assert.Equal(small, item.Display));
+        Assert.Equal(new LayoutRect(880, 390, 400, 320), fallback[0].Fence.Bounds);
+        Assert.Equal(new LayoutRect(740, 270, 540, 440), fallback[1].Fence.Bounds);
+        Assert.True(fallback[0].Fence.IsPinned);
+        Assert.Equal("list", fallback[0].Fence.ViewMode);
+        Assert.Equal("desktop://documents", Assert.Single(fallback[0].Fence.Tabs).TargetPath);
+
+        var reconnected = store.Resolve([primary, secondary]);
+        Assert.Equal(secondary, reconnected.Single(item => item.Fence.Id == "secondary").Display);
+        Assert.Equal(Sample, File.ReadAllText(LayoutPath));
+    }
+
+    [Fact]
+    public void ClampsOversizedFencesToTheLogicalWorkArea()
+    {
+        var store = LoadSample();
+        LayoutRect area = new(10, 15, 200, 100);
+        LayoutDisplay display = new("Primary", 1920, 1080, 1.5, area);
+        Assert.All(store.Resolve([display]), item => Assert.Equal(area, item.Fence.Bounds));
+    }
+
+    [Fact]
+    public void CanSaveNewResolutionWithoutChangingOriginalOrUnknownFields()
+    {
+        var store = LoadSample();
+        LayoutDisplay display = new("Primary", 1600, 900, 1.25, new(20, 30, 1260, 680), true);
+        Assert.True(store.SetFenceBounds(display, "docs", new(-10, 630.5, 300.25, 120)));
+        store.Save();
+
+        var loaded = LayoutStore.Load(root.FullName);
+        Assert.Equal(4, loaded.SnapshotCount);
+        Assert.Equal(new LayoutRect(20, 590, 300.25, 120), loaded.Resolve([display])[0].Fence.Bounds);
+        var rootJson = JsonNode.Parse(File.ReadAllText(LayoutPath))!;
+        var saved = rootJson["displays"]![3]!;
+        Assert.Equal("reserved", saved["display_extension"]!.GetValue<string>());
+        Assert.Equal(1, saved["resolution"]!["resolution_extension"]!.GetValue<int>());
+        Assert.Equal(2, saved["fences"]![0]!["rect"]!["rect_extension"]!.AsArray().Count);
+        Assert.Equal(1, saved["fences"]![0]!["tabs"]![0]!["tab_extension"]!.GetValue<int>());
+        Assert.Equal("unmanaged", saved["fences"]![0]!["fence_extension"]!.GetValue<string>());
+        Assert.True(rootJson["theme"]!["extension"]!["value"]!.GetValue<bool>());
+        Assert.Equal(1200, rootJson["displays"]![0]!["fences"]![0]!["rect"]!["x"]!.GetValue<int>());
+        Assert.Single(root.EnumerateFiles());
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("{\"version\":3,\"displays\":[]}")]
+    [InlineData("{\"version\":2,\"displays\":[{}]}")]
+    public void InvalidLayoutIsReportedAndPreserved(string badJson)
+    {
+        File.WriteAllText(LayoutPath, badJson);
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => LayoutStore.Load(root.FullName));
+        Assert.Contains(LayoutPath, error.Message);
+        Assert.Equal(badJson, File.ReadAllText(LayoutPath));
+    }
+
+    [Fact]
+    public void RefusesToReplaceAnExternallyChangedFile()
+    {
+        var store = LoadSample();
+        Assert.True(store.SetFenceBounds("Primary", 1920, 1080, "docs", new(100, 100, 200, 200)));
+        File.WriteAllText(LayoutPath, "{ external change");
+
+        Assert.Throws<IOException>(() => store.Save());
+        Assert.Equal("{ external change", File.ReadAllText(LayoutPath));
+        Assert.Single(root.EnumerateFiles());
+    }
+
+    [Fact]
+    public async Task SimultaneousSavesKeepExactlyOneRevision()
+    {
+        var first = LoadSample();
+        var second = LayoutStore.Load(root.FullName);
+        Assert.True(first.SetFenceBounds("Primary", 1920, 1080, "docs", new(100, 100, 200, 200)));
+        Assert.True(second.SetFenceBounds("Primary", 1920, 1080, "docs", new(200, 100, 200, 200)));
+
+        bool[] saved = await Task.WhenAll(Task.Run(() => TrySave(first)), Task.Run(() => TrySave(second)));
+        Assert.Single(saved, success => success);
+        var current = LayoutStore.Load(root.FullName);
+        var primary = new LayoutDisplay("Primary", 1920, 1080, 1, new(0, 0, 1920, 1040));
+        Assert.Equal(saved[0] ? 100 : 200, current.Resolve([primary])[0].Fence.Bounds.X);
+        Assert.Single(root.EnumerateFiles());
+    }
+
+    private LayoutStore LoadSample()
+    {
+        File.WriteAllText(LayoutPath, Sample);
+        return LayoutStore.Load(root.FullName);
+    }
+
+    private static bool TrySave(LayoutStore store)
+    {
+        try
+        {
+            store.Save();
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    public void Dispose() => root.Delete(recursive: true);
+}

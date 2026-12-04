@@ -1,5 +1,7 @@
 # 工程交接
 
+- AOT 布局 DOM 往 `JsonArray` 追加派生节点时传入 `JsonNode`，避免命中反射型 `Add<T>` 并产生 IL2026/IL3050。用发布版 CLI 运行 `tests/smoke/layout.ps1`，在临时便携目录验证真实读写、未知字段和损坏文件保留。
+
 - AOT 宿主健康协议采用 `JsonSerializerContext` 和必填构造参数校验，漏字段应归为协议异常。运行 `tests/smoke/ping.ps1` 同时核对真实窗口 PID、各退出码和共享管道的唤醒回执。
 
 - Windows 上命名管道的 `CurrentUserOnly` 使用令牌 Owner SID。需要按账户隔离时，管道 Owner 和 DACL 显式使用 `WindowsIdentity.User`，并核实对端实际会话 ID。发布后运行 `tests/smoke/single-instance.ps1` 核对真实 DACL、重复启动回执和强杀后的锁释放。
