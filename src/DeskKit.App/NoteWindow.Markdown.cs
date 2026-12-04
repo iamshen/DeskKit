@@ -29,6 +29,7 @@ internal sealed unsafe partial class NoteWindow
 
     private void ApplyFormat(uint command)
     {
+        SetBodyPreview(false);
         if (enlarged)
             Command(ImageId);
         int start = 0, end = 0;

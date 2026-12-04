@@ -43,7 +43,7 @@ internal sealed unsafe partial class NoteWindow
         {
             Layout();
             ReadPicture();
-            SetFocus(collapsed ? colorPreset : enlarged ? image : editor);
+            SetFocus(collapsed ? colorPreset : enlarged ? image : ActiveBody);
         }
         ResumeEdgeHide();
     }
@@ -51,6 +51,8 @@ internal sealed unsafe partial class NoteWindow
     private void RollUpToHeader()
     {
         ShowWindow(editor, 0);
+        if (previewBody != 0) ShowWindow(previewBody, 0);
+        ReleaseBodyDrawing();
         ShowWindow(image, 0);
         ShowWindow(previous, 0);
         ShowWindow(next, 0);

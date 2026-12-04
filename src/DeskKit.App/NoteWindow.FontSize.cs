@@ -44,6 +44,7 @@ internal sealed unsafe partial class NoteWindow
         SendMessageW(editor, 0x30, (nuint)(bodyFont != 0 ? bodyFont : font), 1);
         if (previous != 0) DeleteObject(previous);
         CheckMenuRadioItem(fontSizeMenu, FirstFontSize, LastFontSize, (uint)(FirstFontSize + (size - 12) * 16), 0);
+        if (previewBody != 0) InvalidateRect(previewBody, 0, true);
     }
 
     [DllImport("user32")] private static extern bool CheckMenuRadioItem(nint menu, uint first, uint last, uint selected, uint flags);

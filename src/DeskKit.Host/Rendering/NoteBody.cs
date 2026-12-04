@@ -1,0 +1,94 @@
+using System.Runtime.InteropServices;
+using DeskKit.Core.Notes;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Direct2D;
+using Windows.Win32.Graphics.Direct2D.Common;
+using Windows.Win32.Graphics.DirectWrite;
+using Windows.Win32.Graphics.Gdi;
+
+namespace DeskKit.Host.Rendering;
+
+public sealed class NoteBody : IDisposable
+{
+    private FenceDrawing? drawing;
+
+    public (int ContentHeight, int Offset) Draw(nint dc, int width, int height, uint dpi, NoteColors colors,
+        NoteMarkup markup, int fontSize, int offset)
+    {
+        if (width <= 0 || height <= 0)
+            return (0, 0);
+        return (drawing ??= new(fenceFormats: false)).DrawNoteBody(dc, width, height, dpi, colors, markup, fontSize, offset);
+    }
+
+    public void Dispose() => drawing?.Dispose();
+}
+
+internal sealed unsafe partial class FenceDrawing
+{
+    internal (int ContentHeight, int Offset) DrawNoteBody(nint dc, int width, int height, uint dpi, NoteColors colors,
+        NoteMarkup markup, int fontSize, int offset)
+    {
+        Prepare(dc, width, height, dpi);
+        RECT bounds = new() { right = width, bottom = height };
+        target->BindDC(new HDC(dc), &bounds);
+        var backdrop = FenceTokens.Color(colors.Body, 1);
+        int contentHeight = 0;
+        IDWriteTextFormat* format = null;
+        IDWriteTextLayout* layout = null;
+        try
+        {
+            if (markup.Text.Length > 0)
+            {
+                format = CreateFormat(westernFamily, fontSize, 400, true, false, trim: false, uniformLineSpacing: false);
+                format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                fixed (char* text = markup.Text)
+                    write->CreateTextLayout(new PCWSTR(text), (uint)markup.Text.Length, format, width * 96f / dpi, float.MaxValue, &layout);
+                ApplyChineseFamily(layout, markup.Text);
+                foreach (NoteTextRange style in markup.Ranges)
+                {
+                    DWRITE_TEXT_RANGE range = new() { startPosition = (uint)style.Start, length = (uint)style.Length };
+                    if ((style.Emphasis & NoteEmphasis.Bold) != 0)
+                        layout->SetFontWeight(DWRITE_FONT_WEIGHT.DWRITE_FONT_WEIGHT_BOLD, range);
+                    if ((style.Emphasis & NoteEmphasis.Italic) != 0)
+                        layout->SetFontStyle(DWRITE_FONT_STYLE.DWRITE_FONT_STYLE_ITALIC, range);
+                    if ((style.Emphasis & NoteEmphasis.Strike) != 0)
+                        layout->SetStrikethrough(true, range);
+                }
+                DWRITE_TEXT_METRICS metrics;
+                layout->GetMetrics(&metrics);
+                contentHeight = (int)Math.Ceiling(metrics.height * dpi / 96);
+            }
+
+            offset = Math.Clamp(offset, 0, Math.Max(0, contentHeight - height));
+            target->BeginDraw();
+            try
+            {
+                target->Clear(&backdrop);
+                if (layout != null)
+                {
+                    var clip = Rect(0, 0, width * 96f / dpi, height * 96f / dpi);
+                    target->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
+                    SetColor(FenceTokens.Color(colors.Text, 1));
+                    target->DrawTextLayout(new D2D_POINT_2F { y = -offset * 96f / dpi }, layout,
+                        (ID2D1Brush*)brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_NONE);
+                    target->PopAxisAlignedClip();
+                }
+            }
+            finally
+            {
+                try { target->EndDraw(null, null); }
+                catch (COMException error) when (error.HResult == unchecked((int)0x8899000C))
+                {
+                    ReleaseTarget();
+                    throw;
+                }
+            }
+            return (contentHeight, offset);
+        }
+        finally
+        {
+            if (layout != null) layout->Release();
+            if (format != null) format->Release();
+        }
+    }
+}

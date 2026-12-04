@@ -53,6 +53,7 @@
 
 - 便签置顶窗口若与其他便签共享托盘 owner，Windows 会连带重排层级，曾使重启恢复的首张置顶失效。便签采用独立顶层工具窗或经宿主挂载为 Explorer 子窗口。用 `python -X utf8 -B tests/smoke/note-layer.py` 核对真实父层、图标层顺序、DPI 感知与重启，多屏与 Win+D 另有实机条件。
 - 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 从临时文件将 PNG 与 DIB 交给真实 `WM_PASTE` 处理链路，再用 `PrintWindow` 检查 WIC 缩放像素和重启恢复；WinSta0 剪贴板内容不参与测试。
+- 便签 DirectWrite 正文保留工厂默认行距，避免用零高度和基线重设行距触发参数异常。分层窗口的子控件像素用父窗 `PrintWindow` 后按子控件裁剪，见 `tests/smoke/note-preview.py`。
 
 - 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，再将副本规范为 DELETE 日志模式。遗留 WAL 必须由 SQLite 自己检查点，不能手工删除活动边车文件。`python -X utf8 -B tests/smoke/widget-sync.py` 复验真实设置、旧库保留、发布冲突与登记导入后本机更改。
 

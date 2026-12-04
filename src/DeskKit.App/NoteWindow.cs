@@ -74,6 +74,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 throw new Win32Exception();
             if (!AppendMenuW(GetSystemMenu(window, false), 0, 0x3100, "导出 Markdown…"))
                 throw new Win32Exception();
+            if (!AppendMenuW(menu, 0, PreviewBodyCommand, "预览正文\tF4"))
+                throw new Win32Exception();
             AddFormatMenu();
             AddFontSizeMenu();
 
@@ -124,7 +126,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         if (activate)
         {
             SetForegroundWindow(window);
-            SetFocus(note.Collapsed ? colorPreset : enlarged ? image : editor);
+            SetFocus(note.Collapsed ? colorPreset : enlarged ? image : ActiveBody);
             if (note.Opacity == 0)
                 ChangeOpacity();
         }
@@ -180,6 +182,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         InvalidateRect(window, 0, true);
         InvalidateRect(label, 0, true);
         InvalidateRect(editor, 0, true);
+        if (previewBody != 0) InvalidateRect(previewBody, 0, true);
         InvalidateRect(image, 0, true);
     }
 
@@ -218,8 +221,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             RollUpToHeader();
             return;
         }
-        MoveWindow(editor, padding, contentTop, width, editorHeight, true);
-        ShowWindow(editor, enlarged ? 0 : 8);
+        LayoutBody(padding, contentTop, width, editorHeight);
         if (imageHeight > 0)
         {
             int imageTop = enlarged ? contentTop : contentTop + editorHeight + padding;
@@ -321,7 +323,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 enlarged = !enlarged;
                 Layout();
                 ReadPicture();
-                SetFocus(note.Collapsed ? colorPreset : enlarged ? image : editor);
+                SetFocus(note.Collapsed ? colorPreset : enlarged ? image : ActiveBody);
                 break;
             case PreviousId when images.Count > 1:
             case NextId when images.Count > 1:
@@ -381,6 +383,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             window = 0;
         }
         header.Dispose();
+        ReleaseBodyDrawing();
         if (bodyFont != 0) DeleteObject(bodyFont);
         if (font != 0) DeleteObject(font);
         if (background != 0) DeleteObject(background);
@@ -403,6 +406,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x112 when (wp & 0xfff0) is BoldCommand or ItalicCommand or StrikeCommand or
                 BulletCommand or NumberCommand or ChecklistCommand or ToggleCheckCommand:
                 Try(hwnd, () => note.ApplyFormat((uint)wp & 0xfff0));
+                return 0;
+            case 0x112 when (wp & 0xfff0) == PreviewBodyCommand:
+                Try(hwnd, () => note.SetBodyPreview(note.bodyMarkup is null));
                 return 0;
             case 0x112 when (wp & 0xfff0) is CollapseCommand or EdgeAutoHideCommand:
                 Try(hwnd, () => note.ChangeRollup((uint)wp & 0xfff0));
@@ -528,6 +534,11 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         }
         if (message is 0x0200 or 0x02A3)
             note.TrackEdgePointer(hwnd, message);
+        if (message == 0x100 && wp == 0x73 && (lp & 0x40000000) == 0) // F4
+        {
+            Try(note.window, () => note.SetBodyPreview(note.bodyMarkup is null));
+            return 0;
+        }
         if (message == 0x100 && wp == 9 && note.note.Collapsed)
             return 0;
         if (message == 0x100 && wp == 9)
@@ -535,7 +546,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             Span<nint> order = stackalloc nint[5];
             int count = 0;
             order[count++] = note.colorPreset;
-            if (!note.enlarged) order[count++] = note.editor;
+            if (!note.enlarged) order[count++] = note.ActiveBody;
             if (note.images.Count > 0) order[count++] = note.image;
             if (note.images.Count > 1)
             {
@@ -549,7 +560,10 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         }
         if (message == 0x102 && wp == 9)
             return 0;
-        if (hwnd == note.editor && (message == Paste || (message == 0x102 && wp == 0x16)) && note.Attach())
+        if ((hwnd == note.editor || hwnd == note.previewBody) &&
+            (message == Paste || (message == 0x102 && wp == 0x16)) && note.Attach())
+            return 0;
+        if (note.HandleBodyPreview(hwnd, message, wp))
             return 0;
         return DefSubclassProc(hwnd, message, wp, lp);
     }

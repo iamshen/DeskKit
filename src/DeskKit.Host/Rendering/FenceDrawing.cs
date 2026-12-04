@@ -18,6 +18,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     private readonly Dictionary<string, nint> icons = new(StringComparer.OrdinalIgnoreCase);
     private readonly string chineseFamily = string.Empty;
+    private readonly string westernFamily = string.Empty;
     private nint d2dLibrary, writeLibrary;
     private ID2D1Factory* factory;
     private IDWriteFactory* write;
@@ -32,7 +33,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     internal bool HardwareTarget { get; private set; }
 
-    internal FenceDrawing(bool drawText = true)
+    internal FenceDrawing(bool drawText = true, bool fenceFormats = true)
     {
         try
         {
@@ -53,13 +54,15 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             Marshal.ThrowExceptionForHR(createWrite(DWRITE_FACTORY_TYPE.DWRITE_FACTORY_TYPE_ISOLATED, &iid, (void**)&writer));
             write = writer;
 
-            string western = FindFamily("Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI");
+            westernFamily = FindFamily("Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI");
             chineseFamily = FindFamily("Microsoft YaHei UI", "Microsoft YaHei");
-            titleText = CreateFormat(western, 13, 600, false, false);
-            tabText = CreateFormat(western, 12, 500, false, true);
-            gridText = CreateFormat(western, 12, 400, true, true);
-            listText = CreateFormat(western, 12, 400, false, false);
-            expandedText = CreateFormat(western, 12, 400, true, false, trim: false);
+            if (!fenceFormats)
+                return;
+            titleText = CreateFormat(westernFamily, 13, 600, false, false);
+            tabText = CreateFormat(westernFamily, 12, 500, false, true);
+            gridText = CreateFormat(westernFamily, 12, 400, true, true);
+            listText = CreateFormat(westernFamily, 12, 400, false, false);
+            expandedText = CreateFormat(westernFamily, 12, 400, true, false, trim: false);
         }
         catch
         {
@@ -292,7 +295,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         return names[^1];
     }
 
-    private IDWriteTextFormat* CreateFormat(string family, float size, int weight, bool wrap, bool center, bool trim = true)
+    private IDWriteTextFormat* CreateFormat(string family, float size, int weight, bool wrap, bool center, bool trim = true,
+        bool uniformLineSpacing = true)
     {
         IDWriteTextFormat* format = null;
         IDWriteInlineObject* ellipsis = null;
@@ -305,7 +309,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             format->SetWordWrapping(wrap ? 0 : DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_NO_WRAP);
             format->SetTextAlignment(center ? DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER : 0);
             format->SetParagraphAlignment(center ? 0 : DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            if (wrap)
+            if (wrap && uniformLineSpacing)
                 format->SetLineSpacing(DWRITE_LINE_SPACING_METHOD.DWRITE_LINE_SPACING_METHOD_UNIFORM, 15, 12);
             if (trim)
             {
@@ -348,23 +352,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         {
             fixed (char* characters = text)
                 write->CreateTextLayout(new PCWSTR(characters), (uint)text.Length, format, width, height, &content);
-            fixed (char* family = chineseFamily)
-            {
-                int start = 0;
-                while (start < text.Length)
-                {
-                    if (!Chinese(text[start]))
-                    {
-                        start++;
-                        continue;
-                    }
-                    int end = start + 1;
-                    while (end < text.Length && Chinese(text[end]))
-                        end++;
-                    content->SetFontFamilyName(new PCWSTR(family), new DWRITE_TEXT_RANGE { startPosition = (uint)start, length = (uint)(end - start) });
-                    start = end;
-                }
-            }
+            ApplyChineseFamily(content, text);
             if (completed)
                 content->SetStrikethrough(true, new DWRITE_TEXT_RANGE { length = (uint)text.Length });
             if (shadow)
@@ -376,6 +364,27 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             target->DrawTextLayout(new D2D_POINT_2F { x = x, y = y }, content, (ID2D1Brush*)brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
         finally { if (content != null) content->Release(); }
+    }
+
+    private void ApplyChineseFamily(IDWriteTextLayout* content, string text)
+    {
+        fixed (char* family = chineseFamily)
+        {
+            int start = 0;
+            while (start < text.Length)
+            {
+                if (!Chinese(text[start]))
+                {
+                    start++;
+                    continue;
+                }
+                int end = start + 1;
+                while (end < text.Length && Chinese(text[end]))
+                    end++;
+                content->SetFontFamilyName(new PCWSTR(family), new DWRITE_TEXT_RANGE { startPosition = (uint)start, length = (uint)(end - start) });
+                start = end;
+            }
+        }
     }
 
     private static bool Chinese(char value) => value is >= '\u2e80' and <= '\u9fff' or >= '\uf900' and <= '\ufaff';

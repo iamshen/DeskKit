@@ -36,6 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if markdown:
             inserted = c.create_unicode_buffer(body)
             send(child(note, 302), 0xc2, 1, c.addressof(inserted))
+            send(note, 0x112, 0x3300, 0)
         else:
             send(child(note, 303), 0xf5, 0, 0)
         for cancel in (True, False):
