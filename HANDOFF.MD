@@ -68,7 +68,8 @@
 
 - 重复待办在同一 SQLite 事务内保留完成记录和唯一后续实例。每月重复需保留原定日号，避免 1 月 31 日经过 2 月后把周期永久改到 28 日。用 `tests/smoke/todo-panel.ps1` 复验短月、重启和 31 日恢复；`python -B tests/smoke/todo-reminders.py` 核对实际定时器、弹窗和 Shell 接受回执。
 
-- 便签置顶窗口若与其他便签共享托盘 owner，Windows 会连带重排层级，曾使重启恢复的首张置顶失效。便签采用独立顶层工具窗或经宿主挂载为 Explorer 子窗口。用 `python -X utf8 -B tests/smoke/note-layer.py` 核对真实父层、图标层顺序、DPI 感知与重启，多屏与 Win+D 另有实机条件。
+- 便签置顶窗口若与其他便签共享托盘 owner，Windows 会连带重排层级，曾使重启恢复的首张置顶失效。便签采用独立顶层工具窗或经宿主挂载为 Explorer 子窗口。用 `python -X utf8 -B tests/smoke/note-layer.py` 核对真实父层、图标层顺序、DPI 感知与重启。支持版本的双屏与跨 DPI 留作实机验证。
+- Sandbox 的挂载测试需同时匹配 `DeskKit.DesktopHost` 类和 `DeskKit` 标题，显示观察窗共用该类。重启时等便签可见和置顶位生效后再断言窗口几何。`tests/smoke/note-explorer-drop-sandbox.py` 用 Explorer 的 UI Automation 读源坐标，以 SendInput 验证便签拖入 PNG 与 Win+D。
 - 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 验证原生 `WM_PASTE` 与 WIC。Windows 合成的 CF_DIBV5 可在 V5 头后重复 12 字节 RGB 掩码。先取得经典 DIB，再取得 V5，以经典 DIB 像素交叉验证 BMP 偏移。`tests/smoke/note-screenshot-sandbox.ps1` 在关闭剪贴板重定向的来宾中校验真实截图、Ctrl+V 和像素。
 - 便签 DirectWrite 正文保留工厂默认行距，避免用零高度和基线重设行距触发参数异常。分层窗口的子控件像素用父窗 `PrintWindow` 后按子控件裁剪，见 `tests/smoke/note-preview.py`。
 - 便签 `WM_SIZE` 只布局，拖动结束、DPI 变化和展开才触发图片读取。同一文件和视口复用当前降采样预览，卷帘收起释放像素。采样时等满 1 秒的绘图资源清退后再比较，用 `tests/smoke/note-residency.py` 分开私有驻留、映像页和窗口对象。

@@ -1,0 +1,81 @@
+{
+  "windows_build": "22621.3296",
+  "app_sha256": "4736008a830306e79de75cec9c3e41a277bdb6f32e7a48f20277c68e73d5994b",
+  "desktop_host": {
+    "pid": 6592,
+    "explorer_pid": 4124,
+    "mount": 66196
+  },
+  "before_drop": {
+    "note": 131740,
+    "bounds": [
+      44,
+      96,
+      410,
+      384
+    ],
+    "dpi": 96,
+    "destination": [
+      227,
+      267
+    ]
+  },
+  "drop": {
+    "explorer": 393926,
+    "source": [
+      1230,
+      237
+    ],
+    "destination": [
+      227,
+      267
+    ],
+    "picture": "images/784f7cfd188e48399a18a6879c616626.png",
+    "bytes": 297,
+    "sha256": "217828a8b27e456bd363ca5e7d25c8ebd7e6524a55ed3963a0c3364421bd0f52",
+    "thumbnail_rgb": [
+      17,
+      183,
+      92
+    ],
+    "original_unchanged": true
+  },
+  "pin": {
+    "display": "主显示器 · Generic Non-PnP Monitor · 2032×1074",
+    "bounds": [
+      44,
+      96,
+      410,
+      384
+    ],
+    "dpi": 96
+  },
+  "restart": {
+    "bounds": [
+      44,
+      96,
+      410,
+      384
+    ],
+    "pin": "monitor:\\\\?\\DISPLAY#Default_Monitor#1&c528b8a&0&UID256#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+    "thumbnail_rgb": [
+      17,
+      183,
+      92
+    ],
+    "exit_before_restart": 0,
+    "original_unchanged": true
+  },
+  "win_d": {
+    "check_point": [
+      227,
+      213
+    ],
+    "explorer_restored": true,
+    "embedded_note_revealed": true
+  },
+  "exit": {
+    "status": 0,
+    "result": "PASS"
+  }
+}
