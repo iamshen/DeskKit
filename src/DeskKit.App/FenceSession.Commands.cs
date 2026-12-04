@@ -1,0 +1,131 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using DeskKit.Core.Desktop;
+using DeskKit.Core.Layouts;
+using DeskKit.Host.Rendering;
+using DeskKit.Shell.Desktop;
+
+namespace DeskKit.App;
+
+internal sealed partial class FenceSession
+{
+    public void NewFence(nint owner) => RunCommand(owner, () => CreateFence("新建格子", null));
+
+    public void MapFolder(nint owner) => RunCommand(owner, () =>
+    {
+        string? initial = preview ? Path.GetDirectoryName(dataDirectory) : null;
+        if (FolderPicker.Pick(owner, initial) is not { } selected)
+            return;
+
+        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(selected));
+        var source = new DirectorySource(DirectorySourceKind.Mapped, path);
+        ReadItems([source], tolerateUnavailable: false);
+        CreateFence(DirectoryLabel(path), path);
+    });
+
+    private void CreateFence(string title, string? mappedDirectory)
+    {
+        FenceMonitor[] monitors = FenceMonitors.Read();
+        if (monitors.Length == 0)
+            throw new InvalidOperationException("未找到可放置格子的屏幕。");
+
+        LayoutDisplay display = monitors.FirstOrDefault(monitor => monitor.Display.IsPrimary, monitors[0]).Display;
+        LayoutRect work = display.WorkArea;
+        EditLayout(next =>
+        {
+            if (next.SnapshotCount == 0 && !preview)
+                next.AddFence(display, DefaultBounds(work), "桌面");
+
+            int count = next.Resolve([display]).Count;
+            LayoutRect initial = DefaultBounds(work);
+            double spacing = Math.Min(count * 32d, Math.Min(work.Width - initial.Width, work.Height - initial.Height));
+            next.AddFence(display, initial with { X = initial.X + spacing, Y = initial.Y + spacing }, title, mappedDirectory);
+            return true;
+        });
+    }
+
+    private void OpenItem(View view, string path) => RunCommand(view.Window.Hwnd, () =>
+    {
+        if (view.MappedRoot is not null && Directory.Exists(path))
+        {
+            ChangeDirectory(view, path);
+        }
+        else
+        {
+            using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+    });
+
+    private void Back(View view) => RunCommand(view.Window.Hwnd, () =>
+    {
+        if (view.CanGoBack && Path.GetDirectoryName(view.Sources[0].Path) is { } parent)
+            ChangeDirectory(view, parent);
+    });
+
+    private void ChangeDirectory(View view, string path)
+    {
+        DirectorySource[] sources = [new(DirectorySourceKind.Mapped, path)];
+        FenceItem[] items = ReadItems(sources, tolerateUnavailable: false);
+        StopWatching();
+        try
+        {
+            view.Sources = sources;
+            view.Window.ShowDirectory(view.PresentationTitle, items);
+        }
+        finally
+        {
+            StartWatching();
+        }
+    }
+
+    private void HandleFenceMenuCommand(View view, uint command)
+    {
+        if ((FenceMenuCommand)command == FenceMenuCommand.Back)
+            Back(view);
+        else if ((FenceMenuCommand)command == FenceMenuCommand.Unmap && view.MappedRoot is not null)
+            RunCommand(view.Window.Hwnd, () =>
+            {
+                if (FenceMenu.ConfirmUnmap(view.Window.Hwnd))
+                    EditLayout(next => next.RemoveMappedFence(view.Placement.Id));
+            });
+    }
+
+    private bool EditLayout(Func<LayoutStore, bool> edit)
+    {
+        var next = LayoutStore.Load(dataDirectory);
+        if (!edit(next))
+            return false;
+
+        next.Save();
+        ReloadViews(next);
+        return true;
+    }
+
+    private static LayoutRect DefaultBounds(LayoutRect work)
+    {
+        double width = Math.Min(work.Width, 320);
+        double height = Math.Min(work.Height, 450);
+        return new LayoutRect(Math.Clamp(100, work.X, work.X + work.Width - width),
+            Math.Clamp(80, work.Y, work.Y + work.Height - height), width, height);
+    }
+
+    private static string DirectoryLabel(string path)
+    {
+        string name = Path.GetFileName(path);
+        return name.Length == 0 ? path : name;
+    }
+
+    private static void RunCommand(nint owner, Action command)
+    {
+        try
+        {
+            command();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or
+                                          InvalidOperationException or Win32Exception or COMException)
+        {
+            FenceMenu.ShowError(owner, exception.Message);
+        }
+    }
+}

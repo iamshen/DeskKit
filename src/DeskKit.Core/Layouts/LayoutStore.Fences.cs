@@ -1,0 +1,54 @@
+using System.Text.Json.Nodes;
+
+namespace DeskKit.Core.Layouts;
+
+public sealed partial class LayoutStore
+{
+    public FencePlacement AddFence(LayoutDisplay display, LayoutRect bounds, string title, string? mappedDirectory = null)
+    {
+        ValidateDisplay(display);
+        ValidateBounds(bounds);
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        if (mappedDirectory is not null && !Path.IsPathFullyQualified(mappedDirectory))
+            throw new ArgumentException("映射文件夹需要绝对路径。", nameof(mappedDirectory));
+
+        var id = Guid.NewGuid().ToString("N");
+        var tab = new JsonObject
+        {
+            ["tab_id"] = Guid.NewGuid().ToString("N"),
+            ["name"] = title,
+            ["target_path"] = mappedDirectory ?? $"desktop://{id}",
+            ["is_mapped_folder"] = mappedDirectory is not null
+        };
+        var rect = new JsonObject();
+        WriteRect(rect, bounds.ClampTo(display.WorkArea));
+        var fence = new JsonObject
+        {
+            ["id"] = id,
+            ["title"] = title,
+            ["rect"] = rect,
+            ["tabs"] = new JsonArray(tab)
+        };
+
+        MaterializeSnapshot(display, FindNearest(display.DeviceId, display.Width, display.Height));
+        foreach (var snapshot in snapshots)
+        {
+            if (DeviceComparer.Equals(snapshot.DeviceId, display.DeviceId))
+                snapshot.Fences.Add(fence.DeepClone());
+        }
+
+        return ReadFence(fence);
+    }
+
+    public bool RemoveMappedFence(string fenceId)
+    {
+        var removed = false;
+        foreach (var snapshot in snapshots)
+        {
+            if (FindFence(snapshot, fenceId) is { } fence && ReadFence(fence).Tabs.Any(tab => tab.IsMappedFolder))
+                removed |= snapshot.Fences.Remove(fence);
+        }
+
+        return removed;
+    }
+}

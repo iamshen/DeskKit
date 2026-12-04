@@ -42,6 +42,48 @@ public sealed class LayoutStoreTests : IDisposable
     }
 
     [Fact]
+    public void CreatesAnOrdinaryFenceInAnEmptyLayout()
+    {
+        var store = LayoutStore.Load(root.FullName);
+        LayoutDisplay display = new("Primary", 1920, 1080, 1, new(0, 0, 1920, 1040));
+        FencePlacement fence = store.AddFence(display, new(32, 40, 320, 450), "New fence");
+        store.Save();
+
+        var saved = Assert.Single(LayoutStore.Load(root.FullName).Resolve([display])).Fence;
+        Assert.Equal(fence.Id, saved.Id);
+        var tab = Assert.Single(saved.Tabs);
+        Assert.False(tab.IsMappedFolder);
+        Assert.Equal($"desktop://{fence.Id}", tab.TargetPath);
+    }
+
+    [Fact]
+    public void RemovesOnlyTheMappingFromEveryResolution()
+    {
+        var store = LoadSample();
+        LayoutDisplay fullHd = new("Primary", 1920, 1080, 1, new(0, 0, 1920, 1040));
+        LayoutDisplay wide = fullHd with { Width = 2560, Height = 1440, WorkArea = new(0, 0, 2560, 1400) };
+        var source = root.CreateSubdirectory("mapping");
+        var original = Path.Combine(source.FullName, "original.txt");
+        File.WriteAllText(original, "original");
+        var fence = store.AddFence(fullHd, new(32, 40, 320, 450), "Map", source.FullName);
+        store.Save();
+
+        var loaded = LayoutStore.Load(root.FullName);
+        var wideFence = loaded.Resolve([wide]).Single(result => result.Fence.Id == fence.Id).Fence;
+        Assert.Equal(source.FullName, Assert.Single(wideFence.Tabs).TargetPath);
+        Assert.False(loaded.RemoveMappedFence("docs"));
+        Assert.True(loaded.RemoveMappedFence(fence.Id));
+        Assert.False(loaded.RemoveMappedFence(fence.Id));
+        loaded.Save();
+
+        var saved = LayoutStore.Load(root.FullName);
+        Assert.DoesNotContain(saved.Resolve([fullHd]), result => result.Fence.Id == fence.Id);
+        Assert.DoesNotContain(saved.Resolve([wide]), result => result.Fence.Id == fence.Id);
+        Assert.Contains(saved.Resolve([wide]), result => result.Fence.Id == "docs");
+        Assert.Equal("original", File.ReadAllText(original));
+    }
+
+    [Fact]
     public void ResolvesExactThenNearestAndKeepsDisconnectedSnapshotIntact()
     {
         var store = LoadSample();

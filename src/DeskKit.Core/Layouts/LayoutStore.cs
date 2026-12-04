@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace DeskKit.Core.Layouts;
 
-public sealed class LayoutStore
+public sealed partial class LayoutStore
 {
     private const int LayoutVersion = 2;
     private static readonly StringComparer DeviceComparer = StringComparer.OrdinalIgnoreCase;
@@ -98,31 +98,38 @@ public sealed class LayoutStore
         ValidateDisplay(display);
         ValidateBounds(bounds);
         Snapshot? snapshot = FindNearest(display.DeviceId, display.Width, display.Height);
-        if (snapshot is null || FindFence(snapshot, fenceId) is not JsonObject fence)
+        if (snapshot is null || FindFence(snapshot, fenceId) is null)
             return false;
 
-        if (snapshot.Width != display.Width || snapshot.Height != display.Height)
-        {
-            JsonObject clone = (JsonObject)snapshot.Node.DeepClone();
-            JsonObject resolution = (JsonObject)clone["resolution"]!;
-            resolution["width"] = display.Width;
-            resolution["height"] = display.Height;
-            clone["dpi_scale"] = display.DpiScale;
-            var fences = (JsonArray)clone["fences"]!;
-            foreach (JsonNode? node in fences)
-            {
-                var rect = (JsonObject)node!["rect"]!;
-                WriteRect(rect, ReadRect(rect).ClampTo(display.WorkArea));
-            }
-
-            snapshot = new(display.DeviceId, display.Width, display.Height, clone, fences);
-            ((JsonArray)document["displays"]!).Add((JsonNode)clone);
-            snapshots.Add(snapshot);
-            fence = FindFence(snapshot, fenceId)!;
-        }
-
+        Snapshot current = MaterializeSnapshot(display, snapshot);
+        var fence = FindFence(current, fenceId)!;
         WriteRect((JsonObject)fence["rect"]!, bounds.ClampTo(display.WorkArea));
         return true;
+    }
+
+    private Snapshot MaterializeSnapshot(LayoutDisplay display, Snapshot? nearest)
+    {
+        if (nearest is not null && nearest.Width == display.Width && nearest.Height == display.Height)
+            return nearest;
+
+        var node = nearest is null
+            ? new JsonObject { ["device_id"] = display.DeviceId, ["resolution"] = new JsonObject(), ["fences"] = new JsonArray() }
+            : (JsonObject)nearest.Node.DeepClone();
+        var resolution = (JsonObject)node["resolution"]!;
+        resolution["width"] = display.Width;
+        resolution["height"] = display.Height;
+        node["dpi_scale"] = display.DpiScale;
+        var fences = (JsonArray)node["fences"]!;
+        foreach (JsonNode? fence in fences)
+        {
+            var rect = (JsonObject)fence!["rect"]!;
+            WriteRect(rect, ReadRect(rect).ClampTo(display.WorkArea));
+        }
+
+        var current = new Snapshot(display.DeviceId, display.Width, display.Height, node, fences);
+        ((JsonArray)document["displays"]!).Add((JsonNode)node);
+        snapshots.Add(current);
+        return current;
     }
 
     // Edit a saved snapshot without requiring the corresponding monitor to be connected.

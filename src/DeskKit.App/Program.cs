@@ -1,69 +1,79 @@
 using System.ComponentModel;
 using DeskKit.Host.Desktop;
 using System.Runtime.InteropServices;
-using DeskKit.App;
 using DeskKit.Core.Storage;
 
-if (IconRecovery.TryRunWatchdog(args, out var watchdogExitCode))
+namespace DeskKit.App;
+
+internal static class Program
 {
-    return watchdogExitCode;
-}
-
-try
-{
-    if (args.Length != 0 && args[0] == "--preview-folder")
-        return FencePreview.Run(args);
-    using var instance = SingleInstance.TryAcquire();
-    var pipe = new HostPipe();
-    if (instance is null)
+    [STAThread]
+    public static int Main(string[] args)
     {
-        if (pipe.TryActivateAsync().GetAwaiter().GetResult())
-            return 0;
-
-        Console.Error.WriteLine("桌匣已有实例，当前会话无法唤醒。");
-        return 2;
-    }
-
-    var paths = PathResolver.Initialize();
-    IconRecovery.RepairPending(paths.CacheDirectory);
-
-    while (true)
-    {
-        string[] conflicts = ConflictDetector.Detect();
-        if (conflicts.Length != 0)
+        if (IconRecovery.TryRunWatchdog(args, out var watchdogExitCode))
         {
-            StartupDialog.ShowConflicts(conflicts);
-            return 10;
+            return watchdogExitCode;
         }
 
-        bool restart = false;
-        using var stopping = new CancellationTokenSource();
-        Task? listener = null;
         try
         {
-            int result = DesktopManager.Run(hwnd =>
+            if (args.Length != 0 && args[0] == "--preview-folder")
+                return FencePreview.Run(args);
+            if (args.Length != 0 && args[0] == "--preview-fences")
+                return args.Length == 2 ? FenceMappingPreview.Run(args[1]) : 2;
+            using var instance = SingleInstance.TryAcquire();
+            var pipe = new HostPipe();
+            if (instance is null)
             {
-                listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, stopping.Token);
-                if (listener.IsFaulted)
-                    listener.GetAwaiter().GetResult();
-                return new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory, paths.DataDirectory);
-            });
-            if (result == DesktopManager.RemountAfterShellRestart)
-                continue;
-            if (result != 0 || !restart)
-                return result;
+                if (pipe.TryActivateAsync().GetAwaiter().GetResult())
+                    return 0;
+
+                Console.Error.WriteLine("桌匣已有实例，当前会话无法唤醒。");
+                return 2;
+            }
+
+            var paths = PathResolver.Initialize();
+            IconRecovery.RepairPending(paths.CacheDirectory);
+
+            while (true)
+            {
+                string[] conflicts = ConflictDetector.Detect();
+                if (conflicts.Length != 0)
+                {
+                    StartupDialog.ShowConflicts(conflicts);
+                    return 10;
+                }
+
+                bool restart = false;
+                using var stopping = new CancellationTokenSource();
+                Task? listener = null;
+                try
+                {
+                    int result = DesktopManager.Run(hwnd =>
+                    {
+                        listener = pipe.RunAsync(() => DesktopManager.Activate(hwnd), DesktopManager.GetStatus, stopping.Token);
+                        if (listener.IsFaulted)
+                            listener.GetAwaiter().GetResult();
+                        return new MountedDesktop(hwnd, () => restart = true, paths.CacheDirectory, paths.DataDirectory);
+                    });
+                    if (result == DesktopManager.RemountAfterShellRestart)
+                        continue;
+                    if (result != 0 || !restart)
+                        return result;
+                }
+                finally
+                {
+                    stopping.Cancel();
+                    listener?.GetAwaiter().GetResult();
+                }
+            }
         }
-        finally
+        catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException or COMException)
         {
-            stopping.Cancel();
-            listener?.GetAwaiter().GetResult();
+            StartupDialog.ShowError(exception.Message);
+            return 1;
         }
     }
-}
-catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException or COMException)
-{
-    StartupDialog.ShowError(exception.Message);
-    return 1;
 }
 
 internal sealed class MountedDesktop : IDisposable
@@ -74,10 +84,10 @@ internal sealed class MountedDesktop : IDisposable
 
     public MountedDesktop(nint hwnd, Action restart, string cacheDirectory, string dataDirectory)
     {
-        tray = new TrayIcon(hwnd, restart);
+        fences = new FenceSession(hwnd, dataDirectory);
         try
         {
-            fences = new FenceSession(hwnd, dataDirectory);
+            tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
             try
             {
                 if (fences.HasWindows)
@@ -85,13 +95,13 @@ internal sealed class MountedDesktop : IDisposable
             }
             catch
             {
-                fences.Dispose();
+                tray.Dispose();
                 throw;
             }
         }
         catch
         {
-            tray.Dispose();
+            fences.Dispose();
             throw;
         }
     }

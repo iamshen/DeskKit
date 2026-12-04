@@ -16,7 +16,7 @@ public sealed unsafe class DesktopFenceWindow : IDisposable
     private static bool registered;
 
     private readonly FenceDrawing drawing;
-    private readonly string title;
+    private string title;
     private readonly bool standalone;
     private readonly bool list;
     private readonly bool collapsed;
@@ -34,6 +34,10 @@ public sealed unsafe class DesktopFenceWindow : IDisposable
 
     public nint Hwnd { get; private set; }
     public bool HardwareTarget => drawing.HardwareTarget;
+    public event Action<string>? ItemInvoked;
+    public event Action? BackRequested;
+    public event Action<int, int>? HeaderMenuRequested;
+    public event Action<uint>? HeaderCommandRequested;
 
     public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
         string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string, SafeHandle?> loadIcon,
@@ -102,11 +106,28 @@ public sealed unsafe class DesktopFenceWindow : IDisposable
             PostMessageW(window, ItemsChanged, 0, 0);
     }
 
+    public void ShowDirectory(string nextTitle, IReadOnlyList<FenceItem> snapshot)
+    {
+        Interlocked.Exchange(ref pendingItems, null);
+        title = nextTitle;
+        items = snapshot;
+        firstRow = 0;
+        selection = -1;
+        hover = -1;
+        SetWindowTextW(Hwnd, nextTitle);
+        Redraw();
+    }
+
     public int RunPreview()
     {
         if (!standalone)
             throw new InvalidOperationException("独立格子需要在独立窗口中运行。");
 
+        return RunPreviewLoop();
+    }
+
+    public static int RunPreviewLoop()
+    {
         int result;
         while ((result = GetMessageW(out Message message, 0, 0, 0)) > 0)
         {
@@ -340,9 +361,46 @@ public sealed unsafe class DesktopFenceWindow : IDisposable
                 window.Redraw();
                 break;
             case 0x0201: // WM_LBUTTONDOWN
+                SetFocus(hwnd);
                 window.selection = window.Hit(lParam);
                 window.Redraw();
                 break;
+            case 0x0203: // WM_LBUTTONDBLCLK
+                int index = window.Hit(lParam);
+                if (index >= 0)
+                    window.ItemInvoked?.Invoke(window.items[index].FullPath);
+                return 0;
+            case 0x0100 when wParam == 0x08: // WM_KEYDOWN / VK_BACK
+            case 0x0104 when wParam == 0x25: // WM_SYSKEYDOWN / VK_LEFT
+                if (window.BackRequested is not null)
+                {
+                    window.BackRequested();
+                    return 0;
+                }
+                break;
+            case 0x007B: // WM_CONTEXTMENU
+                if (window.HeaderMenuRequested is not null)
+                {
+                    Point point = new() { X = unchecked((short)(long)lParam), Y = unchecked((short)((long)lParam >> 16)) };
+                    if (lParam == -1)
+                    {
+                        point = default;
+                        if (ClientToScreen(hwnd, ref point))
+                            window.HeaderMenuRequested(point.X, point.Y);
+                        return 0;
+                    }
+
+                    Point client = point;
+                    if (ScreenToClient(hwnd, ref client) && client.Y >= 0 && client.Y * 96f / window.dpi < FenceTokens.Header)
+                    {
+                        window.HeaderMenuRequested(point.X, point.Y);
+                        return 0;
+                    }
+                }
+                break;
+            case 0x0111 when lParam == 0: // WM_COMMAND from a native menu
+                window.HeaderCommandRequested?.Invoke((uint)wParam & 0xffff);
+                return 0;
             case 0x020A: // WM_MOUSEWHEEL
                 window.wheelRemainder += unchecked((short)(wParam >> 16));
                 int rows = window.wheelRemainder / 120;
@@ -395,6 +453,9 @@ public sealed unsafe class DesktopFenceWindow : IDisposable
     [DllImport("user32", ExactSpelling = true)] private static extern bool DestroyWindow(nint hwnd);
     [DllImport("user32", ExactSpelling = true)] private static extern nint GetParent(nint hwnd);
     [DllImport("user32", ExactSpelling = true)] private static extern bool ScreenToClient(nint hwnd, ref Point point);
+    [DllImport("user32", ExactSpelling = true)] private static extern bool ClientToScreen(nint hwnd, ref Point point);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint SetFocus(nint hwnd);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool SetWindowTextW(nint hwnd, string title);
     [DllImport("user32", ExactSpelling = true)] private static extern uint GetDpiForWindow(nint hwnd);
     [DllImport("user32", ExactSpelling = true)] private static extern bool ShowWindow(nint hwnd, int command);
     [DllImport("user32", ExactSpelling = true)] private static extern nuint SetTimer(nint hwnd, nuint id, uint period, nint callback);

@@ -17,5 +17,6 @@
 - Windows PowerShell 5.1 无 BOM 时可能用系统代码页解析 UTF-8 源码。含中文对话框标题、产品名或版本资源的 smoke 脚本保留 UTF-8 BOM，使用 powershell.exe -NoProfile -File tests/smoke/conflicts.ps1 复验真实标题与产品名。
 - Win11 22631 的显示桌面会重新挂载 SHELLDLL_DefView。重挂自有子窗口期间若强制写 WINDOWPOS 的 Z 序，SetParent 可能静默失败；临时放行并读回实际父句柄，display.ps1 两轮往返已验证。
 - 文件监听先订阅再枚举，避免两者之间漏掉变化。`FileSystemWatcher` 同一次写入可产生多条通知，按首个事件起 150 ms 合并受影响根，由消费者重读一级快照。`tests/smoke/directory-catalog.ps1` 用两个临时目录验证突发写入无重复输出、重命名和删除同步。
+- Native AOT 窗口入口默认以 MTA 运行时，创建 `IFileOpenDialog` 前的 STA 初始化会返回 `0x80010106`。为 App 明确声明 `[STAThread] Main`，用 `tests/smoke/fence-mapping.ps1` 从发布产物复验证目录选择、导航和取消映射。
 
 - 格子逐像素透明层采用 Direct2D BGRA 预乘、DC 目标与 UpdateLayeredWindow。截图捕获屏幕 DC 不可用时，可用独立预览的 --frame 输出验证同一合成缓冲。fence-render.ps1 对照浅/深色、0%/100% 透明度、真实 DPI 与 Shell 图标。格子目录监听应在建立监听后再读一次，跨根合并以完整路径为准。

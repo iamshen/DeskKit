@@ -5,15 +5,28 @@ using DeskKit.Shell.Desktop;
 
 namespace DeskKit.App;
 
-internal sealed class FenceSession : IDisposable
+internal sealed partial class FenceSession : IDisposable
 {
-    private sealed record View(DesktopFenceWindow Window, DirectorySource[] Sources);
+    private sealed class View(DesktopFenceWindow window, LayoutDisplay display, FencePlacement placement,
+        DirectorySource[] sources, string? mappedRoot)
+    {
+        public DesktopFenceWindow Window { get; } = window;
+        public LayoutDisplay Display { get; } = display;
+        public FencePlacement Placement { get; } = placement;
+        public DirectorySource[] Sources { get; set; } = sources;
+        public string? MappedRoot { get; } = mappedRoot;
+        public bool CanGoBack => MappedRoot is not null && Sources.Length != 0 &&
+            !StringComparer.OrdinalIgnoreCase.Equals(MappedRoot, Sources[0].Path);
+        public string PresentationTitle => GetTitle(Placement.Title, MappedRoot, CanGoBack ? Sources[0].Path : null);
+    }
 
     private readonly nint host;
+    private readonly string dataDirectory;
+    private readonly bool preview;
     private readonly DirectorySource[] desktop;
-    private readonly LayoutStore layout;
+    private LayoutStore layout;
     private readonly List<View> views = [];
-    private readonly CancellationTokenSource stopping = new();
+    private CancellationTokenSource? stopping;
     private DirectoryChangeMonitor? monitor;
     private Task? listener;
 
@@ -23,26 +36,14 @@ internal sealed class FenceSession : IDisposable
     public FenceSession(nint host, string dataDirectory, DirectorySource[]? sourcesOverride = null)
     {
         this.host = host;
+        this.dataDirectory = Path.GetFullPath(dataDirectory);
+        preview = host == 0;
         desktop = sourcesOverride ?? DirectoryCatalog.GetDesktopSources();
-        layout = LayoutStore.Load(dataDirectory);
+        layout = LayoutStore.Load(this.dataDirectory);
         try
         {
             BuildViews();
-            var roots = views.SelectMany(view => view.Sources).Where(root => Directory.Exists(root.Path)).Distinct().ToArray();
-            if (roots.Length != 0)
-            {
-                try
-                {
-                    monitor = new DirectoryChangeMonitor(roots);
-                    foreach (View view in views)
-                        view.Window.QueueItems(ReadItems(view.Sources));
-                    listener = ListenAsync(monitor, stopping.Token);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-                {
-                    // The last successful snapshot remains visible if a watched folder was removed.
-                }
-            }
+            StartWatching();
         }
         catch
         {
@@ -51,21 +52,17 @@ internal sealed class FenceSession : IDisposable
         }
     }
 
-    private void BuildViews()
+    private void BuildViews(Dictionary<(string Display, string Fence), DirectorySource>? previous = null)
     {
         FenceMonitor[] monitors = FenceMonitors.Read();
         if (monitors.Length == 0)
             return;
         IReadOnlyList<ResolvedFence> placements = layout.Resolve(monitors.Select(monitor => monitor.Display).ToArray());
-        if (layout.SnapshotCount == 0)
+        if (layout.SnapshotCount == 0 && !preview)
         {
             FenceMonitor primary = monitors.FirstOrDefault(monitor => monitor.Display.IsPrimary, monitors[0]);
-            LayoutRect work = primary.Display.WorkArea;
-            double width = Math.Min(work.Width, 320);
-            double height = Math.Min(work.Height, 450);
-            LayoutRect bounds = new(Math.Clamp(100, work.X, work.X + work.Width - width),
-                Math.Clamp(80, work.Y, work.Y + work.Height - height), width, height);
-            placements = [new(primary.Display, new FencePlacement("desktop", "桌面", bounds, false, true, false, null, "icon_grid", []))];
+            placements = [new(primary.Display, new FencePlacement("desktop", "桌面", DefaultBounds(primary.Display.WorkArea),
+                false, true, false, null, "icon_grid", []))];
         }
 
         LayoutTheme globalTheme = layout.Theme;
@@ -74,15 +71,91 @@ internal sealed class FenceSession : IDisposable
             FenceMonitor screen = monitors.First(monitor => monitor.Display.DeviceId == fence.Display.DeviceId);
             FencePlacement placement = fence.Fence;
             var tab = placement.Tabs.FirstOrDefault();
-            DirectorySource[] roots = tab is { IsMappedFolder: true } && Path.IsPathFullyQualified(tab.TargetPath)
-                ? [new(DirectorySourceKind.Mapped, Path.TrimEndingDirectorySeparator(Path.GetFullPath(tab.TargetPath)))]
+            string? mappedRoot = tab is { IsMappedFolder: true } && Path.IsPathFullyQualified(tab.TargetPath)
+                ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(tab.TargetPath)) : null;
+            DirectorySource[] roots = mappedRoot is not null
+                ? [new(DirectorySourceKind.Mapped, mappedRoot)]
                 : tab is { IsMappedFolder: true } ? [] : desktop;
+            string? currentDirectory = null;
+            if (mappedRoot is not null && previous is not null && previous.TryGetValue((fence.Display.DeviceId, placement.Id), out var current) &&
+                IsBelow(mappedRoot, current.Path) && Directory.Exists(current.Path))
+            {
+                roots = [current];
+                currentDirectory = current.Path;
+            }
+
             var (x, y) = screen.ToScreen(placement.Bounds);
-            var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, placement.Title,
+            string title = GetTitle(placement.Title, mappedRoot, currentDirectory);
+            var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
                 ReadItems(roots), Appearance(globalTheme, placement), ShellFileIcon.Load,
                 placement.ViewMode == "list", placement.IsCollapsed);
-            views.Add(new(window, roots));
+            var view = new View(window, fence.Display, placement, roots, mappedRoot);
+            views.Add(view);
+            window.ItemInvoked += path => OpenItem(view, path);
+            window.BackRequested += () => Back(view);
+            window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,
+                view.CanGoBack, view.MappedRoot is not null);
+            window.HeaderCommandRequested += command => HandleFenceMenuCommand(view, command);
         }
+    }
+
+    private static string GetTitle(string title, string? mappedRoot, string? currentDirectory) =>
+        mappedRoot is null ? title : currentDirectory is null ? $"↗ {title}" : $"↗ {title} · {DirectoryLabel(currentDirectory)}";
+
+    private static bool IsBelow(string root, string candidate)
+    {
+        string relative = Path.GetRelativePath(root, candidate);
+        return relative is not "." and not ".." && !Path.IsPathRooted(relative) &&
+            !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+    }
+
+    private void ReloadViews(LayoutStore next)
+    {
+        StopWatching();
+        var previous = new Dictionary<(string Display, string Fence), DirectorySource>();
+        foreach (View view in views)
+        {
+            if (view.CanGoBack)
+                previous[(view.Display.DeviceId, view.Placement.Id)] = view.Sources[0];
+            view.Window.Dispose();
+        }
+
+        views.Clear();
+        layout = next;
+        BuildViews(previous);
+        StartWatching();
+    }
+
+    private void StartWatching()
+    {
+        var roots = views.SelectMany(view => view.Sources).Where(root => Directory.Exists(root.Path)).Distinct().ToArray();
+        if (roots.Length == 0)
+            return;
+
+        try
+        {
+            monitor = new DirectoryChangeMonitor(roots);
+            stopping = new CancellationTokenSource();
+            foreach (View view in views)
+                view.Window.QueueItems(ReadItems(view.Sources));
+            listener = ListenAsync(monitor, stopping.Token);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            StopWatching();
+            // The last successful snapshot remains visible if a watched folder was removed.
+        }
+    }
+
+    private void StopWatching()
+    {
+        stopping?.Cancel();
+        monitor?.Dispose();
+        listener?.GetAwaiter().GetResult();
+        stopping?.Dispose();
+        stopping = null;
+        monitor = null;
+        listener = null;
     }
 
     private async Task ListenAsync(DirectoryChangeMonitor changes, CancellationToken cancellation)
@@ -103,7 +176,7 @@ internal sealed class FenceSession : IDisposable
         catch (IOException) { /* Keep the last visible contents if the backing folder is removed. */ }
     }
 
-    internal static FenceItem[] ReadItems(IEnumerable<DirectorySource> sources)
+    internal static FenceItem[] ReadItems(IEnumerable<DirectorySource> sources, bool tolerateUnavailable = true)
     {
         var items = new List<FenceItem>();
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -117,7 +190,7 @@ internal sealed class FenceSession : IDisposable
                         items.Add(new(entry.Name, entry.FullPath));
                 }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (tolerateUnavailable && exception is (IOException or UnauthorizedAccessException))
             {
                 // One unavailable root does not hide items from other desktop roots.
             }
@@ -150,17 +223,15 @@ internal sealed class FenceSession : IDisposable
 
     public void Dispose()
     {
-        stopping.Cancel();
         try
         {
-            monitor?.Dispose();
-            listener?.GetAwaiter().GetResult();
+            StopWatching();
         }
         finally
         {
             foreach (View view in views)
                 view.Window.Dispose();
-            stopping.Dispose();
+            views.Clear();
         }
     }
 }

@@ -8,19 +8,24 @@ internal sealed unsafe class TrayIcon : IDisposable
 {
     private const string Name = "DeskKit.Tray";
     private const uint Callback = 0x8001;
-    private const uint RestartCommand = 1, ExitCommand = 2;
+    private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4;
+    private const uint MenuSeparator = 0x0800;
     private static TrayIcon? current;
     private readonly nint module = GetModuleHandleW(null);
     private readonly nint host;
-    private readonly Action restart;
+    private readonly Action? restart;
+    private readonly Action<nint>? newFence;
+    private readonly Action<nint>? mapFolder;
     private readonly uint taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
     private nint window;
     private IconData icon;
 
-    public TrayIcon(nint host, Action restart)
+    public TrayIcon(nint host, Action? restart, Action<nint>? newFence = null, Action<nint>? mapFolder = null)
     {
         this.host = host;
         this.restart = restart;
+        this.newFence = newFence;
+        this.mapFolder = mapFolder;
         fixed (char* name = Name)
         {
             WindowClass wc = new() { Size = (uint)sizeof(WindowClass), Module = module, Procedure = &Proc, Name = name };
@@ -86,7 +91,14 @@ internal sealed unsafe class TrayIcon : IDisposable
             return;
         try
         {
-            AppendMenuW(menu, 0, RestartCommand, "重启桌面图标");
+            if (newFence is not null)
+                AppendMenuW(menu, 0, NewFenceCommand, "新建格子");
+            if (mapFolder is not null)
+                AppendMenuW(menu, 0, MapFolderCommand, "映射文件夹");
+            if (newFence is not null || mapFolder is not null)
+                AppendMenuW(menu, MenuSeparator, 0, null);
+            if (restart is not null)
+                AppendMenuW(menu, 0, RestartCommand, "重启桌面图标");
             AppendMenuW(menu, 0, ExitCommand, "退出桌匣");
             GetCursorPos(out Point point);
             SetForegroundWindow(window);
@@ -99,10 +111,25 @@ internal sealed unsafe class TrayIcon : IDisposable
 
     private void Command(uint command)
     {
-        if (command == RestartCommand)
-            restart();
-        if (command is RestartCommand or ExitCommand)
-            PostMessageW(host, 0x10, 0, 0);
+        switch (command)
+        {
+            case NewFenceCommand:
+                newFence?.Invoke(window);
+                break;
+            case MapFolderCommand:
+                mapFolder?.Invoke(window);
+                break;
+            case RestartCommand when restart is not null:
+                restart();
+                PostMessageW(host, 0x10, 0, 0);
+                break;
+            case ExitCommand:
+                if (host == 0)
+                    PostQuitMessage(0);
+                else
+                    PostMessageW(host, 0x10, 0, 0);
+                break;
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -146,10 +173,11 @@ internal sealed unsafe class TrayIcon : IDisposable
     [DllImport("user32", ExactSpelling = true)] private static extern nint DefWindowProcW(nint hwnd, uint msg, nuint wp, nint lp);
     [DllImport("user32")] private static extern bool DestroyWindow(nint hwnd);
     [DllImport("user32")] private static extern nint CreatePopupMenu();
-    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool AppendMenuW(nint menu, uint flags, nuint id, string text);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool AppendMenuW(nint menu, uint flags, nuint id, string? text);
     [DllImport("user32")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32")] private static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32")] private static extern uint TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint owner, nint rect);
     [DllImport("user32", ExactSpelling = true)] private static extern bool PostMessageW(nint hwnd, uint msg, nuint wp, nint lp);
     [DllImport("user32")] private static extern bool DestroyMenu(nint menu);
+    [DllImport("user32")] private static extern void PostQuitMessage(int exitCode);
 }
