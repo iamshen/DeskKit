@@ -59,6 +59,7 @@
 - 格子工作集的大头可来自硬件驱动和 Shell 图标扩展，单独删 DIB 不够。UpdateLayeredWindow 后可释放自有 DC、DIB 和 D2D/DWrite 目标，按需重建硬件帧。Shell 图标批量放进短生命周期同 exe 子进程，仍保留原生图标和覆盖。fence-memory.ps1 读真实工作集、捕获静置后选中重绘并复查无子进程残留。
 
 - 四窗短流程可能一直没有自然 GC。用 `GC.GetTotalMemory(false)`、代际收集计数和 `QueryWorkingSet` 区分托管堆与绘图页。App 的 `System.GC.Gen0MaxBudget` 在 ILC 响应文件中核对，再用 `mounted-host-performance.py` 对照原始工作集、首次可用和文件名增删。
+- 用 `widget-private-page-attribution.py` 先读驻留，再按归档诊断补丁核对 Win32 活跃堆、托管标记区及 SQLite 分配。月历原生堆的活跃增量远小于驻留增量，搜索关闭释放了 SQLite 和绘图，主要新增的是尚未自然回收的托管区驻留。安全挂载和 MSI 的绝对值分别报告。
 - Native AOT 的 `IlcOrderFile` 会重排方法。先用成品 PDB 确认 RVA，再用 `aot-image-layout.py` 分段直读原始工作集。Windows 采页绑定与模块归因直接从 `working_set_pages.py` 引用。旧 Size 与实际轨迹的显式布局都未稳定降低完整工作集。Windows 22631 自带 SQLite 缺 FTS5，不能直接替换发行版。
 - 同一桌面线程的待办行与月历格使用相同的软件 Direct2D 目标。共享时各次绘制重新绑定目标 HDC，最后一个绘图生命周期释放资源。用正式四窗交替配对核验私有工作集，再用 `widget-drawing-idle.py` 验证关闭月历后待办还能正常重绘。
 
