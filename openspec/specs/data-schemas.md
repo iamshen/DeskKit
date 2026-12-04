@@ -169,6 +169,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
 
 `search.index_roots` 可选，仅接受驱动器限定的本机绝对目录路径。缺少该键时，默认索引本机桌面、文档及 Windows 下载目录；空数组停用内置目录扫描。
 
+`search.prefer_everything` 为可选布尔值，默认优先使用本机 Everything；`false` 使用内置文件索引。
+
 ```json
 {
   "calendar": {
@@ -176,7 +178,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
     "show_holidays": true
   },
   "search": {
-    "index_roots": ["D:\\工作文档"]
+    "index_roots": ["D:\\工作文档"],
+    "prefer_everything": true
   }
 }
 ```

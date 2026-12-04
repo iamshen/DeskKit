@@ -9,8 +9,11 @@ from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
+from threading import Event, Thread
 import time
+import uuid
 
 
 parser = argparse.ArgumentParser()
@@ -19,9 +22,17 @@ parser.add_argument("--mounted", action="store_true", help="Use the real portabl
 parser.add_argument("--files", action="store_true", help="Also verify file search and Shell operations on a disposable directory")
 parser.add_argument("--apps", action="store_true", help="Verify application shortcuts from the preview's two isolated Programs roots")
 parser.add_argument("--recent", action="store_true", help="Verify isolated Recent shortcuts and DeskKit's disposable cache")
+parser.add_argument("--everything", action="store_true", help="Query the running Everything database for a unique disposable fixture")
+parser.add_argument("--fallback", action="store_true", help="Enable Everything but use an isolated nonexistent instance; requires --files")
+parser.add_argument("--timeout", action="store_true", help="Verify fallback from an isolated provider that accepts queries and never replies")
 args = parser.parse_args()
-if (args.apps or args.recent) and args.mounted:
+args.fallback |= args.timeout
+if (args.apps or args.recent or args.everything or args.fallback) and args.mounted:
     parser.error("Use the isolated preview for shortcut and Recent fixtures.")
+if args.fallback and not args.files:
+    parser.error("--fallback needs the --files fixture.")
+if args.everything and (args.fallback or args.files):
+    parser.error("Test real Everything with an empty local file scope.")
 root = Path(__file__).resolve().parents[2]
 publish = "bin/Release/net11.0-windows/win-x64/publish"
 exe = root / "src/DeskKit.App" / publish / "DeskKit.exe"
@@ -234,6 +245,84 @@ def verify_recent(search_dialog, tray, app_history, system_history):
     print("Recent Shell links and DeskKit history, recency, deduplication, empty/filter search and original path passed")
 
 
+def verify_everything(search_dialog, tray, fixture, cache):
+    assert post(tray, 0x111, 11, 0)
+    panel = wait_for(search_dialog, "Could not open Everything search")
+    edit, listing = get_item(panel, 202), get_item(panel, 205)
+    # Two real queries into Everything, both contain only a unique disposable filename.
+    set_text(edit, fixture.stem + "missing")
+    for _ in range(3):
+        key(edit, 9)
+    wait_for(lambda: text(get_item(panel, 203), 0x0D) == "文件", "Files category missing")
+    wait_for(lambda: text(get_item(panel, 204), 0x0D) == "没有匹配结果", "Everything did not return a valid empty result")
+    # The running index may ingest a newly created fixture after the first query.
+    found = False
+    for attempt in range(24):
+        set_text(edit, fixture.stem if attempt % 2 == 0 else fixture.name)
+        time.sleep(0.25)
+        matches = rows(listing)
+        if len(matches) == 1 and matches[0].startswith(fixture.name):
+            found = True
+            break
+    assert found, f"Everything did not index the disposable fixture; rows={rows(listing)!r}, fallback={(cache / 'search-files.db').exists()}"
+    assert not (cache / "search-files.db").exists(), "Usable Everything unexpectedly started the fallback scanner"
+    key(edit, 27)
+    wait_for(lambda: not alive(panel), "Everything result window did not close")
+    print("Running Everything answered isolated queries; result and valid empty reply, no fallback database")
+
+
+def stalled_everything(instance):
+    ready = Event()
+    requests, windows = [], []
+    module = signature("GetModuleHandleW", w.HINSTANCE, w.LPCWSTR, dll=c.WinDLL("kernel32"))(None)
+    callback_type = c.WINFUNCTYPE(lresult, w.HWND, w.UINT, uintptr, lresult)
+    default = signature("DefWindowProcW", lresult, w.HWND, w.UINT, uintptr, lresult)
+    destroy = signature("DestroyWindow", w.BOOL, w.HWND)
+    quit_message = signature("PostQuitMessage", None, c.c_int)
+
+    @callback_type
+    def handle(hwnd, message, wparam, lparam):
+        if message == 0x0400 and wparam == 401:
+            return 1  # Report the database loaded.
+        if message == 0x004A:
+            requests.append(wparam)
+            return 1  # Accept, then deliberately omit the response.
+        if message == 0x0010:
+            destroy(hwnd)
+            quit_message(0)
+            return 0
+        return default(hwnd, message, wparam, lparam)
+
+    class WindowClass(c.Structure):
+        _fields_ = [("style", w.UINT), ("procedure", callback_type), ("class_extra", c.c_int),
+                    ("extra", c.c_int), ("module", w.HINSTANCE), ("icon", w.HICON), ("cursor", w.HANDLE),
+                    ("brush", w.HBRUSH), ("menu", w.LPCWSTR), ("name", w.LPCWSTR)]
+
+    name = f"EVERYTHING_TASKBAR_NOTIFICATION_({instance})"
+    window_class = WindowClass(0, handle, 0, 0, module, None, None, None, None, name)
+    register_class = signature("RegisterClassW", w.ATOM, c.POINTER(WindowClass))
+    unregister_class = signature("UnregisterClassW", w.BOOL, w.LPCWSTR, w.HINSTANCE)
+    create = signature("CreateWindowExW", w.HWND, w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD,
+                       c.c_int, c.c_int, c.c_int, c.c_int, w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID)
+    get_message = signature("GetMessageW", c.c_int, c.POINTER(w.MSG), w.HWND, w.UINT, w.UINT)
+    dispatch = signature("DispatchMessageW", lresult, c.POINTER(w.MSG))
+
+    def run():
+        if register_class(c.byref(window_class)):
+            windows.append(create(0, name, None, 0, 0, 0, 0, 0, None, None, module, None))
+        ready.set()
+        if windows and windows[0]:
+            message = w.MSG()
+            while get_message(c.byref(message), None, 0, 0) > 0:
+                dispatch(c.byref(message))
+        unregister_class(name, module)
+
+    worker = Thread(target=run, daemon=True)
+    worker.start()
+    assert ready.wait(3) and windows and windows[0], "Could not start the isolated IPC fixture"
+    return windows[0], worker, requests
+
+
 def verify_file_actions(search_dialog, tray, cache, source_file, shortcut, target):
     def open_query(query):
         assert post(tray, 0x111, 11, 0)
@@ -285,7 +374,7 @@ def verify_file_actions(search_dialog, tray, cache, source_file, shortcut, targe
     print("Configured file roots, Unicode names, stable unchanged row, rename/delete, native Explorer selection and file open passed")
 
 
-with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
+with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.everything else None) as path:
     data = Path(path) / "data"
 
     def run(domain, *arguments):
@@ -335,7 +424,13 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         current_ms = int(time.time() * 1000) + 5000
         (cache / "recent-search.json").write_text(
             json.dumps([{"Path": str(app_history), "UnixMilliseconds": current_ms}]), encoding="utf-8")
-    (data / "settings.json").write_text(json.dumps({"search": {"index_roots": [str(root_folder)] if args.files else []}}), encoding="utf-8")
+    everything_fixture = Path(path) / f"DeskKit-Everything-{uuid.uuid4().hex}.txt"
+    if args.everything:
+        everything_fixture.touch()
+    (data / "settings.json").write_text(json.dumps({"search": {
+        "index_roots": [str(root_folder)] if args.files else [],
+        "prefer_everything": args.everything or args.fallback,
+    }}), encoding="utf-8")
     database = data / "deskkit.db"
 
     def search_source():
@@ -353,6 +448,12 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
     elif args.desktop_input:
         raise c.WinError(c.get_last_error())
     launch = [exe, "--preview-quick-search", data]
+    stalled = None
+    if args.fallback:
+        instance = "DeskKitIsolated" + uuid.uuid4().hex
+        launch.append(instance)
+        if args.timeout:
+            stalled = stalled_everything(instance)
     if args.mounted:
         portable = Path(path)
         for name in ("DeskKit.exe", "DeskKit.Guard.exe", "e_sqlite3.dll"):
@@ -383,6 +484,13 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         def current_search():
             window = owned(process.pid, "#32770", "桌匣快捷搜索")
             return window if window and visible(window) else None
+
+        if args.everything:
+            verify_everything(current_search, tray, everything_fixture, data / "cache")
+            assert post(tray, 0x111, 2, 0) and process.wait(timeout=5) == 0
+            if verify_registration:
+                assert register(None, 77, 0x4001, 0x58) and unregister(None, 77), "Alt+X was not released"
+            sys.exit(0)
         panel = wait_for(current_search, "Alt+X did not open search")
         bounds = w.RECT()
         assert window_rect(panel, c.byref(bounds))
@@ -482,6 +590,14 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         if process.poll() is None:
             process.kill()
             process.wait(timeout=5)
+        if stalled:
+            window, worker, requests = stalled
+            assert post(window, 0x10, 0, 0)
+            worker.join(3)
+            assert not worker.is_alive() and requests, "The timeout fixture never received a native query"
+
+if args.fallback:
+    print(f"Everything {'reply timeout' if args.timeout else 'absent'}; configured FTS5 files remained available")
 
 print(f"{'mounted host and desktop command' if args.mounted else 'isolated preview'}; "
       f"{'system Alt+X' if args.desktop_input else 'WM_HOTKEY'}; FTS5 literal/Chinese/body; categories; "

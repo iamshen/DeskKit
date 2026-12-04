@@ -6,6 +6,17 @@ namespace DeskKit.App;
 
 internal static class FileSearchRoots
 {
+    internal static bool PreferEverything(string dataDirectory, bool preview)
+    {
+        try
+        {
+            var document = SettingsDocument.Read(dataDirectory);
+            return document["search"] is JsonObject group && group["prefer_everything"] is JsonValue value &&
+                value.TryGetValue<bool>(out bool enabled) ? enabled : !preview;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     internal static string[] Read(string dataDirectory)
     {
         var document = SettingsDocument.Read(dataDirectory);

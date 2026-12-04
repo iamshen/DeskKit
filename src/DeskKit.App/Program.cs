@@ -64,13 +64,13 @@ internal static class Program
                 bool traceFrames = args.Length == 3 && args[2] == "--trace-frames";
                 return FenceMappingPreview.Run(args[1], args.Length == 3 && !traceFrames ? args[2] : null, traceFrames);
             }
-            if (args.Length == 2 && args[0] == "--preview-quick-search")
+            if (args.Length is 2 or 3 && args[0] == "--preview-quick-search")
             {
                 string previewData = Path.GetFullPath(args[1]);
                 using var todos = new TodoPanelSession(previewData);
                 using var notes = new NoteSession(previewData);
                 using var search = new QuickSearchSession(previewData, Path.Combine(previewData, "cache"), todos, notes,
-                    preview: true);
+                    preview: true, everythingInstance: args.Length == 3 ? args[2] : null);
                 using var tray = new TrayIcon(0, restart: null);
                 tray.ConfigureSearch(search.Show, previewData);
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, previewData, _ => { }, tray);

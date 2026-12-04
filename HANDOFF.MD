@@ -1,5 +1,7 @@
 # 工程交接
 
+- Everything 联动实测 `python tests/smoke/quick-search.py --everything` 只查询工作树内带随机唯一文件名的临时文件。运行中的索引可能延迟收录新文件，脚本反复查该唯一名称。`--files --fallback` 和 `--files --timeout` 分别复验隔离实例缺席和无回执。
+
 - 文件索引冒烟用 `python tests/smoke/quick-search.py --mounted --files`，验证范围隔离、缓存增量和实际 Explorer 打开与选中。普通快捷搜索冒烟显式配置 `search.index_roots: []`，避免读用户默认文件夹。
 
 - 快捷搜索使用内存 FTS5 trigram，少于三个 Unicode 字符走同表字面匹配。AOT 发布 App/CLI 后运行 `python tests/smoke/quick-search.py` 和 `--mounted`，验证热键注册与释放、键盘打开临时便签/待办及源库只读。在 RDP 22631，`SendInput` 可能返回 5，脚本默认从 `WM_HOTKEY` 复验面板消息路径。

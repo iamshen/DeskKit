@@ -12,7 +12,7 @@ using Microsoft.Data.Sqlite;
 namespace DeskKit.App;
 
 internal sealed class QuickSearchSession(string dataDirectory, string cacheDirectory, TodoPanelSession todos, NoteSession notes,
-    bool preview = false) : IDisposable
+    bool preview = false, string? everythingInstance = null) : IDisposable
 {
     private QuickSearchWindow? window;
 
@@ -20,7 +20,7 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
     {
         try
         {
-            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, preview, Open, () => window = null);
+            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, preview, everythingInstance, Open, () => window = null);
             window.Show();
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
@@ -49,7 +49,10 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private const uint LbAddString = 0x180, LbResetContent = 0x184, LbSetCurSel = 0x186, LbGetCurSel = 0x188, LbSetItemHeight = 0x1A0;
     private const int QueryLimit = 256;
     private readonly nint owner;
+    private readonly string dataDirectory;
     private readonly string cacheDirectory;
+    private readonly bool preferEverything;
+    private readonly string? everythingInstance;
     private readonly Action<nint, SearchResult> open;
     private readonly Action closed;
     private readonly QuickSearchRenderer renderer = new();
@@ -66,11 +69,14 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private bool active;
     private bool composing;
 
-    public QuickSearchWindow(nint owner, string dataDirectory, string cacheDirectory, bool preview,
+    public QuickSearchWindow(nint owner, string dataDirectory, string cacheDirectory, bool preview, string? everythingInstance,
         Action<nint, SearchResult> open, Action closed)
     {
         this.owner = owner;
+        this.dataDirectory = dataDirectory;
         this.cacheDirectory = cacheDirectory;
+        preferEverything = FileSearchRoots.PreferEverything(dataDirectory, preview);
+        this.everythingInstance = everythingInstance;
         this.open = open;
         this.closed = closed;
         self = GCHandle.Alloc(this);
@@ -97,11 +103,6 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                 throw new Win32Exception();
             CancellationToken token = stopping.Token;
             building = Task.Run(() => new QuickSearchIndex(PanelDocuments(dataDirectory, cacheDirectory, preview, token), token), token);
-            scanning = Task.Factory.StartNew(() =>
-            {
-                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
-                return new LocalFileIndex(cacheDirectory, FileSearchRoots.Read(dataDirectory), token);
-            }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
         catch
         {
@@ -143,6 +144,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         hwnd = 0;
         if (window != 0)
             DestroyWindow(window);
+        CancelPathQuery();
         stopping.Cancel();
         stopping.Dispose();
         ReleaseWhenReady(building);
@@ -267,9 +269,10 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     {
         bool updatedWidgets = Complete(ref building, ref search, ref widgetSearchFailed);
         bool updatedFiles = Complete(ref scanning, ref files, ref fileSearchFailed);
-        if (building is null && scanning is null)
+        bool updatedEverything = FinishEverything();
+        if (building is null && scanning is null && queryingFiles is null)
             KillTimer(hwnd, 1);
-        if (updatedWidgets || updatedFiles)
+        if (updatedWidgets || updatedFiles || updatedEverything)
             Refresh(keepSelection: true);
     }
 
@@ -290,21 +293,22 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         string query = new(buffer, 0, length);
         bool includeWidgets = category != SearchCategory.Files;
         bool includeFiles = category is SearchCategory.All or SearchCategory.Files;
+        EnsurePathQuery(includeFiles ? query.Trim() : string.Empty);
         IReadOnlyList<SearchResult> widgets = [], paths = [];
         try
         {
             if (includeWidgets && search is not null)
                 widgets = search.Find(query, category);
-            if (includeFiles && files is not null)
-                paths = files.Find(query);
+            if (includeFiles)
+                paths = everythingResults ?? (queryingFiles is null ? files?.Find(query) : null) ?? [];
         }
         catch (SqliteException)
         {
             UpdateResults([], "暂时无法搜索");
             return;
         }
-        bool pending = includeWidgets && building is not null || includeFiles && scanning is not null;
-        bool failed = includeWidgets && widgetSearchFailed || includeFiles && fileSearchFailed;
+        bool pending = includeWidgets && building is not null || includeFiles && (queryingFiles is not null || scanning is not null);
+        bool failed = includeWidgets && widgetSearchFailed || includeFiles && fileSearchFailed && everythingResults is null;
         string emptyMessage = pending ? "正在加载…" : failed ? "无法读取部分搜索数据" : length == 0 ? string.Empty : "没有匹配结果";
         UpdateResults(Merge(widgets, paths), emptyMessage, keepSelection);
     }
