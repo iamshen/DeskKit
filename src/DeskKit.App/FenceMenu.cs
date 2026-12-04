@@ -17,7 +17,8 @@ internal enum FenceMenuCommand : uint
     RollupDelay1000,
     EditOpacity,
     Retarget,
-    OpenMappedRoot
+    OpenMappedRoot,
+    Rename
 }
 
 internal static partial class FenceMenu
@@ -37,6 +38,7 @@ internal static partial class FenceMenu
 
         try
         {
+            AppendMenu(menu, 0, (nuint)FenceMenuCommand.Rename, "重命名格子…");
             AddOptions(menu, "视图", (uint)FenceViewOption.Grid, ["图标网格", "紧凑列表"], placement.ViewMode == "list" ? 1 : 0);
             AddOptions(menu, "图标大小", (uint)FenceViewOption.Small, ["小（24）", "中（32）", "大（48）", "超大（64）"],
                 iconSize switch { 24 => 0, 48 => 2, 64 => 3, _ => 1 });

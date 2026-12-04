@@ -4,6 +4,19 @@ namespace DeskKit.Core.Layouts;
 
 public sealed partial class LayoutStore
 {
+    public bool RenameFence(string id, string title)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        bool changed = false;
+        foreach (var snapshot in snapshots)
+        {
+            if (FindFence(snapshot, id) is not { } fence) continue;
+            fence["title"] = title;
+            changed = true;
+        }
+        return changed;
+    }
+
     public FencePlacement AddFence(LayoutDisplay display, LayoutRect bounds, string title, string? mappedDirectory = null)
         => AddFence(display, bounds, title, mappedDirectory, Guid.NewGuid().ToString("N"), null);
 

@@ -104,6 +104,13 @@ internal sealed partial class FenceSession
             });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Back)
             Back(view);
+        else if ((FenceMenuCommand)command == FenceMenuCommand.Rename)
+            RunCommand(view.Window.Hwnd, () =>
+            {
+                string? title = FenceRenameDialog.Show(view.Window.Hwnd, view.Placement.Title);
+                if (title is not null && title != view.Placement.Title)
+                    EditLayout(next => next.RenameFence(EnsureStoredFence(next, view), title));
+            });
         else if ((FenceMenuCommand)command == FenceMenuCommand.OpenMappedRoot && view.MappedRoot is { } root)
             RunCommand(view.Window.Hwnd, () =>
             {
