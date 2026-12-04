@@ -11,7 +11,8 @@ using Microsoft.Data.Sqlite;
 
 namespace DeskKit.App;
 
-internal sealed class QuickSearchSession(string dataDirectory, string cacheDirectory, TodoPanelSession todos, NoteSession notes) : IDisposable
+internal sealed class QuickSearchSession(string dataDirectory, string cacheDirectory, TodoPanelSession todos, NoteSession notes,
+    string[]? previewPrograms = null) : IDisposable
 {
     private QuickSearchWindow? window;
 
@@ -19,7 +20,7 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
     {
         try
         {
-            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, Open, () => window = null);
+            window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, previewPrograms, Open, () => window = null);
             window.Show();
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
@@ -64,7 +65,8 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private bool active;
     private bool composing;
 
-    public QuickSearchWindow(nint owner, string dataDirectory, string cacheDirectory, Action<nint, SearchResult> open, Action closed)
+    public QuickSearchWindow(nint owner, string dataDirectory, string cacheDirectory, string[]? previewPrograms,
+        Action<nint, SearchResult> open, Action closed)
     {
         this.owner = owner;
         this.open = open;
@@ -92,8 +94,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             if (SetTimer(hwnd, 1, 25, 0) == 0)
                 throw new Win32Exception();
             CancellationToken token = stopping.Token;
-            building = Task.Run(() => new QuickSearchIndex(WidgetSearchSource.Read(dataDirectory).Select(document =>
-                new SearchDocument(document.IsNote ? SearchCategory.Notes : SearchCategory.Todos, document.Id, document.Title, document.Content)), token), token);
+            building = Task.Run(() => new QuickSearchIndex(PanelDocuments(dataDirectory, previewPrograms, token), token), token);
             scanning = Task.Factory.StartNew(() =>
             {
                 Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
@@ -105,6 +106,20 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             Dispose();
             throw;
         }
+    }
+
+    private static IEnumerable<SearchDocument> PanelDocuments(string dataDirectory, string[]? previewPrograms, CancellationToken token)
+    {
+        foreach (var document in WidgetSearchSource.Read(dataDirectory))
+            yield return new(document.IsNote ? SearchCategory.Notes : SearchCategory.Todos, document.Id, document.Title, document.Content);
+
+        string[] programs = previewPrograms ??
+        [
+            Environment.GetFolderPath(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.DoNotVerify),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolderOption.DoNotVerify)
+        ];
+        foreach (var document in ApplicationShortcuts.Read(programs, token))
+            yield return document;
     }
 
     public void Show()
@@ -329,11 +344,12 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
 
     private void ChangeCategory(bool reverse)
     {
-        const int categoryCount = 4;
+        const int categoryCount = 5;
         category = (SearchCategory)(((int)category + (reverse ? categoryCount - 1 : 1)) % categoryCount);
         SetWindowTextW(grouping, category switch
         {
-            SearchCategory.Notes => "便签", SearchCategory.Todos => "待办", SearchCategory.Files => "文件", _ => "全部"
+            SearchCategory.Notes => "便签", SearchCategory.Todos => "待办", SearchCategory.Files => "文件",
+            SearchCategory.Applications => "应用", _ => "全部"
         });
         Refresh();
         SetFocus(input);
@@ -355,14 +371,14 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
 
     private void Accept(bool reveal)
     {
-        if (Selected() is not { } result || reveal && result.Category != SearchCategory.Files)
+        if (Selected() is not { } result || reveal && !result.IsPath)
             return;
         Dispose();
         try
         {
             if (reveal)
                 SearchPathActions.Reveal(result.Id);
-            else if (result.Category == SearchCategory.Files)
+            else if (result.IsPath)
                 SearchPathActions.Open(result.Id);
             else
                 open(owner, result);
@@ -381,7 +397,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             if ((selection & 0xffff) != (selection >> 16))
                 return false;
         }
-        if (Selected() is not { Category: SearchCategory.Files } result)
+        if (Selected() is not { IsPath: true } result)
             return false;
         try { SearchPathActions.CopyPath(hwnd, result.Id); }
         catch (Exception error) when (TodoPanel.IsOperationError(error) || error is ArgumentException)
@@ -395,6 +411,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     {
         SearchCategory.Notes => $"便签 · {result.Label}",
         SearchCategory.Todos => $"待办 · {result.Label}",
+        SearchCategory.Applications => $"应用 · {result.Label} · {Path.GetDirectoryName(result.Id)}",
         _ => $"{result.Label} · {Path.GetDirectoryName(result.Id)}"
     };
 

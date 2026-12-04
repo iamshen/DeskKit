@@ -63,7 +63,8 @@ internal static class Program
                 string previewData = Path.GetFullPath(args[1]);
                 using var todos = new TodoPanelSession(previewData);
                 using var notes = new NoteSession(previewData);
-                using var search = new QuickSearchSession(previewData, Path.Combine(previewData, "cache"), todos, notes);
+                using var search = new QuickSearchSession(previewData, Path.Combine(previewData, "cache"), todos, notes,
+                    [Path.Combine(previewData, "Programs"), Path.Combine(previewData, "CommonPrograms")]);
                 using var tray = new TrayIcon(0, restart: null);
                 tray.ConfigureSearch(search.Show);
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();

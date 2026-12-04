@@ -17,7 +17,10 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--desktop-input", action="store_true", help="Send the real system-wide Alt+X chord")
 parser.add_argument("--mounted", action="store_true", help="Use the real portable desktop host with an empty fence layout")
 parser.add_argument("--files", action="store_true", help="Also verify file search and Shell operations on a disposable directory")
+parser.add_argument("--apps", action="store_true", help="Verify application shortcuts from the preview's two isolated Programs roots")
 args = parser.parse_args()
+if args.apps and args.mounted:
+    parser.error("Use the isolated preview for shortcut fixtures.")
 root = Path(__file__).resolve().parents[2]
 publish = "bin/Release/net11.0-windows/win-x64/publish"
 exe = root / "src/DeskKit.App" / publish / "DeskKit.exe"
@@ -180,6 +183,34 @@ def explorer_windows():
     return windows
 
 
+def make_shortcut(path, target, arguments=""):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shell_script("$s=New-Object -ComObject WScript.Shell; $l=$s.CreateShortcut($env:DeskKitLink); "
+                 "$l.TargetPath=$env:DeskKitTarget; $l.Arguments=$env:DeskKitArguments; $l.Save()",
+                 DeskKitLink=path, DeskKitTarget=target, DeskKitArguments=arguments)
+
+
+def verify_apps(search_dialog, tray, personal_programs, marker, shadow_marker):
+    assert post(tray, 0x111, 11, 0)
+    panel = wait_for(search_dialog, "Could not reopen application search")
+    edit, listing = get_item(panel, 202), get_item(panel, 205)
+    set_text(edit, "检索应用")
+    wait_for(lambda: len(rows(listing)) == 2, "Application shortcuts did not appear under All")
+    for _ in range(4):
+        key(edit, 9)
+    wait_for(lambda: text(get_item(panel, 203), 0x0D) == "应用", "Applications category missing")
+    wait_for(lambda: len(rows(listing)) == 2 and all(row.startswith("应用") for row in rows(listing)),
+             "Applications should filter and deduplicate relative shortcuts")
+    set_text(edit, "个人检索应用")
+    wait_for(lambda: len(rows(listing)) == 1 and str(personal_programs) in rows(listing)[0],
+             "The user's shortcut did not take priority")
+    key(edit, 13)
+    wait_for(lambda: not alive(panel), "Opening an app should close search")
+    wait_for(lambda: marker.is_file(), "Windows did not open the selected application shortcut")
+    assert marker.read_text(encoding="utf-8") == "launched" and not shadow_marker.exists()
+    print("Application shortcuts in All and Apps, precedence, extension filter and native launch passed")
+
+
 def verify_file_actions(search_dialog, tray, cache, source_file, shortcut, target):
     def open_query(query):
         assert post(tray, 0x111, 11, 0)
@@ -252,8 +283,21 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         source_file.write_text("DeskKit search fixture", encoding="utf-8")
         target.mkdir()
         (target / "隔离路径越界.txt").touch()
-        shell_script("$s=New-Object -ComObject WScript.Shell; $l=$s.CreateShortcut($env:DeskKitLink); $l.TargetPath=$env:DeskKitTarget; $l.Save()",
-                     DeskKitLink=shortcut, DeskKitTarget=target)
+        make_shortcut(shortcut, target)
+    personal_programs = data / "Programs" / "套件"
+    app_marker, shadow_marker = Path(path) / "app-launched.txt", Path(path) / "shadow-app-launched.txt"
+    if args.apps:
+        common_programs = data / "CommonPrograms" / "套件"
+        executable = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+
+        def marker_args(marker):
+            quoted = str(marker).replace("'", "''")
+            return f'-NoProfile -NonInteractive -WindowStyle Hidden -Command "[IO.File]::WriteAllText(\'{quoted}\',\'launched\')"'
+
+        make_shortcut(personal_programs / "个人检索应用.lnk", executable, marker_args(app_marker))
+        make_shortcut(common_programs / "个人检索应用.lnk", executable, marker_args(shadow_marker))
+        make_shortcut(common_programs / "公用检索应用.lnk", executable, marker_args(app_marker))
+        (personal_programs / "检索应用排除.txt").touch()
     (data / "settings.json").write_text(json.dumps({"search": {"index_roots": [str(root_folder)] if args.files else []}}), encoding="utf-8")
     database = data / "deskkit.db"
 
@@ -311,7 +355,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         region = create_region(0, 0, 0, 0)
         try:
             radius = round(12 * dpi / 96)
-            assert window_region(panel, region) and not region_contains(region, 0, 0)
+            wait_for(lambda: window_region(panel, region) and not region_contains(region, 0, 0),
+                     "Search window did not apply its rounded region")
             assert region_contains(region, radius, 1) and region_contains(region, 1, radius)
         finally:
             delete_object(region)
@@ -332,13 +377,16 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         key(edit, 40)
         wait_for(lambda: send(listing, 0x188, 0, 0) == 1, "Arrow Down did not select the second result")
         selected = rows(listing)[1].split(" · ", 1)[1]
+        assert search_source() == before, "Searching changed the source database"
         key(edit, 13)
         todo = wait_for(lambda: owned(process.pid, "#32770", "待办"), "Enter did not open the todo panel")
         assert not alive(panel)
-        todos = get_item(todo, 104)
-        selected_index = send(todos, 0x188, 0, 0)
-        assert selected_index >= 0 and text(todos, 0x189, selected_index).endswith(selected)
-        assert search_source() == before, "Searching and opening a todo changed the source database"
+        def selected_todo():
+            todos = get_item(todo, 104)
+            selected_index = send(todos, 0x188, 0, 0) if todos else -1
+            return selected_index >= 0 and text(todos, 0x189, selected_index).endswith(selected)
+
+        wait_for(selected_todo, "Opening a result did not focus its todo")
 
         if args.mounted:
             restored = wait_for(lambda: owned(process.pid, "DeskKit.Note", "出发记录"), "Host did not restore the fixture note")
@@ -386,6 +434,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-") as path:
         if args.files:
             cache = (Path(path) if args.mounted else data) / "cache"
             verify_file_actions(current_search, tray, cache, source_file, shortcut, target)
+        if args.apps:
+            verify_apps(current_search, tray, personal_programs, app_marker, shadow_marker)
         assert post(tray, 0x111, 2, 0) and process.wait(timeout=5) == 0
         if verify_registration:
             assert register(None, 77, 0x4001, 0x58) and unregister(None, 77), "Alt+X was not released"

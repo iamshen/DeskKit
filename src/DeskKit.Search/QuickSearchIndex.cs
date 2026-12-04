@@ -3,11 +3,14 @@ using Microsoft.Data.Sqlite;
 
 namespace DeskKit.Search;
 
-public enum SearchCategory { All, Notes, Todos, Files }
+public enum SearchCategory { All, Notes, Todos, Files, Applications }
 
 public readonly record struct SearchDocument(SearchCategory Category, string Id, string Title, string Body);
 
-public readonly record struct SearchResult(SearchCategory Category, string Id, string Label);
+public readonly record struct SearchResult(SearchCategory Category, string Id, string Label)
+{
+    public bool IsPath => Category is SearchCategory.Files or SearchCategory.Applications;
+}
 
 public sealed class QuickSearchIndex : IDisposable
 {
