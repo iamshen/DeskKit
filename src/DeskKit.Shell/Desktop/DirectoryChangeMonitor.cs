@@ -1,0 +1,144 @@
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using DeskKit.Core.Desktop;
+
+namespace DeskKit.Shell.Desktop;
+
+public sealed class DirectoryChangeMonitor : IDisposable
+{
+    private static readonly TimeSpan MergeWindow = TimeSpan.FromMilliseconds(150);
+
+    private readonly object gate = new();
+    private readonly List<FileSystemWatcher> watchers = [];
+    private readonly HashSet<DirectorySource> pending = [];
+    private readonly HashSet<DirectorySource> ready = [];
+    private readonly Channel<byte> signal = Channel.CreateBounded<byte>(1);
+    private readonly Timer timer;
+    private bool disposed;
+
+    public DirectoryChangeMonitor(IEnumerable<DirectorySource> sources)
+    {
+        timer = new Timer(_ => PublishBatch());
+        try
+        {
+            var roots = sources.Select(source => source with
+            {
+                Path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(source.Path))
+            }).GroupBy(source => source.Path, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var root in roots)
+            {
+                StartWatcher(root.Key, root.DistinctBy(source => source.Kind).ToArray());
+            }
+
+            if (watchers.Count == 0)
+            {
+                signal.Writer.TryComplete();
+            }
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Returns batches of roots to re-enumerate. Consume from a single reader.</summary>
+    public async IAsyncEnumerable<DirectorySource[]> ReadChangesAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        await foreach (var _ in signal.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+        {
+            DirectorySource[] batch;
+            lock (gate)
+            {
+                batch = [.. ready];
+                ready.Clear();
+            }
+
+            if (batch.Length != 0)
+            {
+                yield return batch;
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            timer.Dispose();
+            signal.Writer.TryComplete();
+        }
+
+        foreach (var watcher in watchers)
+        {
+            watcher.Dispose();
+        }
+    }
+
+    private void StartWatcher(string path, DirectorySource[] sources)
+    {
+        var watcher = new FileSystemWatcher(path)
+        {
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite |
+                           NotifyFilters.Size | NotifyFilters.Attributes
+        };
+        watchers.Add(watcher);
+        watcher.Created += (_, _) => QueueBatch(sources);
+        watcher.Deleted += (_, _) => QueueBatch(sources);
+        watcher.Changed += (_, _) => QueueBatch(sources);
+        watcher.Renamed += (_, _) => QueueBatch(sources);
+        watcher.Error += (_, error) =>
+        {
+            if (error.GetException() is InternalBufferOverflowException)
+            {
+                QueueBatch(sources);
+            }
+            else
+            {
+                signal.Writer.TryComplete(new IOException($"无法继续监听目录“{path}”。", error.GetException()));
+            }
+        };
+        watcher.EnableRaisingEvents = true;
+    }
+
+    private void QueueBatch(DirectorySource[] sources)
+    {
+        lock (gate)
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            if (pending.Count == 0)
+            {
+                timer.Change(MergeWindow, Timeout.InfiniteTimeSpan);
+            }
+
+            pending.UnionWith(sources);
+        }
+    }
+
+    private void PublishBatch()
+    {
+        lock (gate)
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            ready.UnionWith(pending);
+            pending.Clear();
+            signal.Writer.TryWrite(0);
+        }
+    }
+}

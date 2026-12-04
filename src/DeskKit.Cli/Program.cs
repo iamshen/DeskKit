@@ -1,10 +1,16 @@
 using System.Text;
 using System.Text.Json;
 using DeskKit.Core;
+using DeskKit.Cli;
+
+if (args is ["--list-desktop"] or ["--watch-desktop"] or ["--list-directory", _] or ["--watch-directory", _, ..])
+{
+    return await DirectoryCommand.RunAsync(args);
+}
 
 if (args is not ["--ping-host"])
 {
-    Console.Error.WriteLine("用法：deskkit-cli --ping-host");
+    Console.Error.WriteLine("用法：deskkit-cli --ping-host | --list-desktop | --watch-desktop | --list-directory <path> | --watch-directory <path> [<path> ...]");
     return 1;
 }
 

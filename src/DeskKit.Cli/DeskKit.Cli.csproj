@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DeskKit.Core/DeskKit.Core.csproj" />
+    <ProjectReference Include="../DeskKit.Shell/DeskKit.Shell.csproj" />
   </ItemGroup>
 </Project>
