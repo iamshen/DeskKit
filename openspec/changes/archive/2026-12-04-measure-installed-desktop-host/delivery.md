@@ -43,6 +43,18 @@
 
 同一安装来宾在三轮结束后，另以正常入口恢复一张临时便签。SendInput 点击前后确认指针命中便签自己的原生 EDIT 302，但在默认嵌入层，前台保持 Progman，前台和便签线程的 GetGUIThreadInfo 均仍报告焦点为 Explorer 的 SysListView32。无 EDIT 焦点时停止键入。切换同一便签 HWND 到独立置顶，原 EDIT 得焦，SendInput 实际键入 `z`，关闭宿主后 SQLite 读回追加字符。物理命中正确、编辑控件和保存均可用，差异集中在嵌入层的焦点交接。[焦点原始状态](note-focus-64f6568.json)
 
+## a54ed82 发布 MSI 复测
+
+使用实际发布的 `publish/DeskKit-a54ed82-win-x64.msi`，5,365,760 B，SHA-256 `afa3ae9f9396470a1e282b3ece5ffde2f9c731f375b470d0c04a0016b0e0772c`。Windows Sandbox 22621、单屏 96 DPI。MSI 1.0.2 通过 `msiexec /i /qn /norestart` 实际安装，来宾用普通入口和同一重定向桌面的 12 个临时文件。四窗相互不遮挡，搜索读回真实结果，搜索与设置关闭后照常静置五秒。使用原夹具采样顺序，文件及目录动态测试在静置读数之后执行。
+
+| 轮次 | 首次可用 / ms | 首次静置 / B | 四窗静置 / B | 相比 64f6568 同序 / B | 名称／删除上界 / ms | 完整图标上界 / ms | 退出 | 恢复上界 / ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 452.09 | 21,880,832 | 28,078,080 | +262,144 | 135.36 | 135.36 | 正常 | 83.44 |
+| 2 | 240.75 | 21,504,000 | 27,676,672 | +495,616 | 135.39 | 135.39 | 强杀 | 60.09 |
+| 3 | 241.75 | 21,565,440 | 27,545,600 | -159,744 | 137.56 | 137.56 | 正常 | 86.67 |
+
+十二组冷／热增删均验证图标工作进程状态、名称和完整图标像素及删除还原。三轮均读回原生列表和图标显示偏好，正常两轮及强杀一轮后恢复，守护退出均为 0。首次可用均小于 500 ms，四窗均超过 25,000,000 B。对照样本来自不同隔离会话，差值用于比较发布物复验结果。[三轮原始读数](measurements-a54ed82.jsonl)
+
 ## 复现
 
 用干净 Windows Sandbox，将包含 `DeskKit-x64.msi`、可运行的 Python x64 及其标准库的主机目录只读映射至 `C:\fixture`，另将新建的输出目录可写映射至 `C:\results`。在 `C:\fixture\tests` 放入 `tests/smoke` 中的 `installed-desktop-performance.py`、`mounted-host-performance.py`、`fence-refresh.py`、`calendar_window.py`。将同目录 `run-installed-desktop-sandbox.ps1` 放在输入根，配置沙盒登录命令 `powershell -NoProfile -ExecutionPolicy Bypass -File C:\fixture\run-installed-desktop-sandbox.ps1`。来宾依次安装、运行探针并关闭，输出状态、安装日志和 JSONL。
