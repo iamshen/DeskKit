@@ -32,4 +32,6 @@ Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。发布来源 `0ca6453
 
 ## 4. M3 入站 OLE 后的同口径对照
 
+[零便签最小实际 MSI 部署](../2026-12-04-measure-minimal-fence-deployment/delivery.md)在 Windows Sandbox 22621 默认设置、一个十二文件映射格和实际守护的三轮均低于 20 MB，正常与强杀恢复通过。同一原生二进制在 22631 主机安全挂载三轮仍超出，2.9 继续跟踪。
+
 - [ ] 2.9 `b07f5d2` 上启用映射格入站后，原组合脚本三轮为 22,081,536 / 21,950,464 / 21,954,560 B。当前功能组合超出 20 MB；早前 2.6 数值保留为历史实测，需在保留 `RegisterDragDrop` 的条件下复验。[入站验证及驻留对照](../2026-12-04-drop-files-into-mapped-fences/tasks.md)
