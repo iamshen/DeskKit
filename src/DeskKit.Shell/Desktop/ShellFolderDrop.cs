@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Runtime.InteropServices.Marshalling;
 
 namespace DeskKit.Shell.Desktop;
 
@@ -10,17 +9,14 @@ internal struct DropPoint
     public int Y;
 }
 
-[GeneratedComInterface(Options = ComInterfaceOptions.ManagedObjectWrapper)]
-[Guid("00000122-0000-0000-C000-000000000046")]
-internal partial interface IFolderDropTarget
+internal interface IFolderDropTarget
 {
-    [PreserveSig] int DragEnter(nint data, uint keys, DropPoint point, ref uint effect);
-    [PreserveSig] int DragOver(uint keys, DropPoint point, ref uint effect);
-    [PreserveSig] int DragLeave();
-    [PreserveSig] int Drop(nint data, uint keys, DropPoint point, ref uint effect);
+    int DragEnter(nint data, uint keys, DropPoint point, ref uint effect);
+    int DragOver(uint keys, DropPoint point, ref uint effect);
+    int DragLeave();
+    int Drop(nint data, uint keys, DropPoint point, ref uint effect);
 }
 
-[GeneratedComClass]
 public sealed unsafe partial class ShellFolderDrop : IFolderDropTarget, IDisposable
 {
     private static readonly Guid ShellFolderId = new("000214E6-0000-0000-C000-000000000046");

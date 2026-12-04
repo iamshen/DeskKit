@@ -1,10 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
-using System.Runtime.InteropServices.Marshalling;
 
 namespace DeskKit.Shell.Desktop;
 
-[GeneratedComClass]
 public sealed unsafe partial class ShellFileDrop : IFolderDropTarget, IDisposable
 {
     private readonly nint window;

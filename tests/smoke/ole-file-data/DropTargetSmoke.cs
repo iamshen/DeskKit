@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Runtime.InteropServices.Marshalling;
 using DeskKit.Shell.Desktop;
 
 internal static partial class DropTargetSmoke
@@ -33,7 +32,7 @@ internal static partial class DropTargetSmoke
                 using (var receiver = ShellFileDrop.TryRegister(window, p => Path.GetExtension(p) == ".png",
                     paths => { attachments.AddRange(paths); return true; }))
                 {
-                    IFolderDropTarget photoTarget = receiver ?? throw new InvalidOperationException("Missing photo receiver");
+                    using var photoTarget = new NativeContract(receiver ?? throw new InvalidOperationException("Missing photo receiver"));
                     UsingFile(photo, data =>
                     {
                         uint effect = CopyEffect | MoveEffect;
@@ -128,14 +127,20 @@ internal static partial class DropTargetSmoke
     {
         private readonly nint contract;
 
-        internal NativeContract(ShellFolderDrop target)
+        internal NativeContract(IFolderDropTarget target)
         {
-            var wrappers = new StrategyBasedComWrappers();
-            nint unknown = wrappers.GetOrCreateComInterfaceForObject(target, CreateComInterfaceFlags.None);
+            nint unknown = DropRegistration.CreateTarget(target);
             try
             {
                 var id = new Guid("00000122-0000-0000-C000-000000000046");
                 Marshal.ThrowExceptionForHR(Marshal.QueryInterface(unknown, id, out contract));
+                var unknownId = new Guid("00000000-0000-0000-C000-000000000046");
+                Marshal.ThrowExceptionForHR(Marshal.QueryInterface(contract, unknownId, out nint identity));
+                try { Require(unknown == identity, "COM identity returned the original IUnknown"); }
+                finally { Marshal.Release(identity); }
+                var unsupported = new Guid("00000003-0000-0000-C000-000000000046");
+                Require(Marshal.QueryInterface(contract, unsupported, out nint none) == unchecked((int)0x80004002) && none == 0,
+                    "Unsupported COM interface returned E_NOINTERFACE");
             }
             finally { Marshal.Release(unknown); }
         }
