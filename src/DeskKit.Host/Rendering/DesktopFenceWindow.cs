@@ -412,7 +412,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (!Windows.TryGetValue(hwnd, out var window))
             return DefWindowProcW(hwnd, message, wParam, lParam);
 
-        if (window.HandleRollupMessage(message, wParam, lParam) || window.HandleTabMessage(message, wParam, lParam) ||
+        if (window.HandleFileDrag(message, wParam, lParam) || window.HandleRollupMessage(message, wParam, lParam) || window.HandleTabMessage(message, wParam, lParam) ||
             window.HandlePositionMessage(message, wParam, lParam))
             return 0;
 
@@ -478,6 +478,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             case 0x0201: // WM_LBUTTONDOWN
                 SetFocus(hwnd);
                 window.selection = window.Hit(lParam);
+                window.ArmFileDrag(window.selection, lParam);
                 window.Redraw();
                 break;
             case 0x0203: // WM_LBUTTONDBLCLK

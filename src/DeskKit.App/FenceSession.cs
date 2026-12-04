@@ -123,6 +123,7 @@ internal sealed partial class FenceSession : IDisposable
             window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse);
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(window, fence.Display, placement);
+            window.FileDragRequested += path => RunCommand(window.Hwnd, () => ShellFileDrag.Start(window.Hwnd, path));
             window.ItemInvoked += path => OpenItem(view, path);
             window.ItemMenuRequested += (path, screenX, screenY) => RunCommand(window.Hwnd,
                 () => FileContextMenu.Show(window.Hwnd, path, screenX, screenY));
