@@ -156,7 +156,7 @@ internal sealed partial class FenceSession
             });
         else if ((FenceMenuCommand)command == FenceMenuCommand.LockPosition)
             RunCommand(view.Window.Hwnd, () => EditLayout(next =>
-                next.SetFenceLocked(view.Display, EnsureStoredFence(next, view), !view.Window.IsLocked)));
+                next.SetFenceLocked(view.StoredDisplay, EnsureStoredFence(next, view), !view.Window.IsLocked)));
         else if ((FenceMenuCommand)command is >= FenceMenuCommand.ToggleCollapse and <= FenceMenuCommand.RollupDelay1000)
             HandleRollupCommand(view, (FenceMenuCommand)command);
     }
@@ -168,14 +168,15 @@ internal sealed partial class FenceSession
             bool changed = EditLayout(next =>
             {
                 id = EnsureStoredFence(next, view);
+                LayoutDisplay display = view.StoredDisplay;
                 return command switch
                 {
-                    FenceMenuCommand.ToggleCollapse => next.SetFenceRollup(view.Display, id, collapsed: !view.Placement.IsCollapsed),
-                    FenceMenuCommand.ToggleAutoCollapse => next.SetFenceRollup(view.Display, id, autoCollapse: !view.Placement.AutoCollapse),
-                    FenceMenuCommand.ToggleEdgeAutoHide => next.SetFenceRollup(view.Display, id, edgeAutoHide: !view.Placement.EdgeAutoHide),
-                    FenceMenuCommand.RollupDelay250 => next.SetFenceRollup(view.Display, id, collapseDelayMs: 250),
-                    FenceMenuCommand.RollupDelay500 => next.SetFenceRollup(view.Display, id, collapseDelayMs: 500),
-                    FenceMenuCommand.RollupDelay1000 => next.SetFenceRollup(view.Display, id, collapseDelayMs: 1000),
+                    FenceMenuCommand.ToggleCollapse => next.SetFenceRollup(display, id, collapsed: !view.Placement.IsCollapsed),
+                    FenceMenuCommand.ToggleAutoCollapse => next.SetFenceRollup(display, id, autoCollapse: !view.Placement.AutoCollapse),
+                    FenceMenuCommand.ToggleEdgeAutoHide => next.SetFenceRollup(display, id, edgeAutoHide: !view.Placement.EdgeAutoHide),
+                    FenceMenuCommand.RollupDelay250 => next.SetFenceRollup(display, id, collapseDelayMs: 250),
+                    FenceMenuCommand.RollupDelay500 => next.SetFenceRollup(display, id, collapseDelayMs: 500),
+                    FenceMenuCommand.RollupDelay1000 => next.SetFenceRollup(display, id, collapseDelayMs: 1000),
                     _ => false
                 };
             });
