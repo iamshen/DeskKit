@@ -1,0 +1,20 @@
+internal static class FolderOrderProbe
+{
+    public static int Run(string[] args)
+    {
+        var sort = Enum.Parse<DeskKit.Core.Desktop.FenceSort>(args[3]);
+        var placement = new FencePlacement("", "", default, false, false, false, null, "icon_grid", [])
+        { SortBy = sort, Descending = bool.Parse(args[4]) };
+        var roots = args.Skip(6).Select(path => new DeskKit.Core.Desktop.DirectorySource(
+            DeskKit.Core.Desktop.DirectorySourceKind.Mapped, path)).ToArray();
+        Func<DeskKit.Core.Desktop.DirectoryEntry, bool>? include = bool.Parse(args[5]) ? x => x.Name.EndsWith(".txt") : null;
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        long tick = Stopwatch.GetTimestamp();
+        var result = FenceSession.ReadItems(roots, placement: placement, include: include);
+        double ms = Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+        bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
+        File.WriteAllLines(args[1], result.Select(x => $"{x.Name}|{x.FullPath}|{x.Length}|{x.Attributes}|{x.LastWriteTimeUtc.Ticks}"));
+        File.WriteAllText(args[2], FormattableString.Invariant($"{bytes} {ms:F4}"));
+        return 0;
+    }
+}

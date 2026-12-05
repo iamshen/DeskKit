@@ -297,7 +297,7 @@ internal sealed partial class FenceSession : IDisposable
         sources.Any(source => changed.Any(root => root.Kind == source.Kind &&
             StringComparer.OrdinalIgnoreCase.Equals(root.Path, Path.TrimEndingDirectorySeparator(source.Path))));
 
-    internal static FenceItem[] ReadItems(IEnumerable<DirectorySource> sources, bool tolerateUnavailable = true, FencePlacement? placement = null, Func<DirectoryEntry, bool>? include = null)
+    internal static FenceItem[] ReadItems(DirectorySource[] sources, bool tolerateUnavailable = true, FencePlacement? placement = null, Func<DirectoryEntry, bool>? include = null)
     {
         var items = new List<DirectoryEntry>();
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -316,6 +316,10 @@ internal sealed partial class FenceSession : IDisposable
                 // One unavailable root does not hide items from other desktop roots.
             }
         }
+        // A single catalog snapshot already has the same ascending name and path tie order.
+        if (sources.Length == 1 && (placement is null || placement is { SortBy: FenceSort.Name, Descending: false }))
+            return items.Select(ToFenceItem).ToArray();
+
         return DirectoryEntryOrder.Sort(items, placement?.SortBy ?? FenceSort.Name, placement?.Descending ?? false,
                 placement?.ActiveTab?.ManualOrder)
             .Select(ToFenceItem).ToArray();
