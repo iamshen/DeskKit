@@ -1,0 +1,36 @@
+{"arm": 1, "variant": "baseline", "cycle": 0, "pipes": [532, 684], "handles": 170, "before_first_worker": []}
+{"arm": 1, "variant": "baseline", "cycle": 1, "handles": 172, "pipes": [532, 684, 924], "retained": [924]}
+{"arm": 1, "variant": "baseline", "cycle": 2, "handles": 177, "pipes": [532, 684, 708, 924], "retained": [708, 924]}
+{"arm": 1, "variant": "baseline", "cycle": 3, "handles": 179, "pipes": [532, 684, 704, 708, 924], "retained": [704, 708, 924]}
+{"arm": 1, "variant": "baseline", "cycle": 4, "handles": 181, "pipes": [532, 684, 704, 708, 924, 1012], "retained": [704, 708, 924, 1012]}
+{"arm": 1, "variant": "baseline", "cycle": 5, "handles": 183, "pipes": [532, 684, 704, 708, 908, 924, 1012], "retained": [704, 708, 908, 924, 1012]}
+{"arm": 1, "variant": "baseline", "cycle": 6, "handles": 186, "pipes": [532, 684, 704, 708, 908, 924, 960, 1012], "retained": [704, 708, 908, 924, 960, 1012]}
+{"arm": 1, "variant": "baseline", "cycle": 7, "handles": 181, "pipes": [532, 684, 704, 708, 908, 924, 956, 960, 1012], "retained": [704, 708, 908, 924, 956, 960, 1012]}
+{"arm": 1, "variant": "baseline", "cycle": 8, "handles": 184, "pipes": [532, 684, 704, 708, 724, 908, 924, 956, 960, 1012], "retained": [704, 708, 724, 908, 924, 956, 960, 1012]}
+{"arm": 2, "variant": "candidate", "cycle": 0, "pipes": [632], "handles": 171, "before_first_worker": []}
+{"arm": 2, "variant": "candidate", "cycle": 1, "handles": 173, "pipes": [632], "retained": []}
+{"arm": 2, "variant": "candidate", "cycle": 2, "handles": 175, "pipes": [632], "retained": []}
+{"arm": 2, "variant": "candidate", "cycle": 3, "handles": 176, "pipes": [632], "retained": []}
+{"arm": 2, "variant": "candidate", "cycle": 4, "handles": 178, "pipes": [632], "retained": []}
+{"arm": 2, "variant": "candidate", "cycle": 5, "handles": 179, "pipes": [632], "retained": []}
+{"arm": 2, "variant": "candidate", "cycle": 6, "handles": 172, "pipes": [632], "retained": []}
+{"arm": 2, "variant": "candidate", "cycle": 7, "handles": 173, "pipes": [632], "retained": []}
+{"arm": 2, "variant": "candidate", "cycle": 8, "handles": 175, "pipes": [632], "retained": []}
+{"arm": 3, "variant": "candidate", "cycle": 0, "pipes": [768], "handles": 169, "before_first_worker": []}
+{"arm": 3, "variant": "candidate", "cycle": 1, "handles": 173, "pipes": [768], "retained": []}
+{"arm": 3, "variant": "candidate", "cycle": 2, "handles": 174, "pipes": [768], "retained": []}
+{"arm": 3, "variant": "candidate", "cycle": 3, "handles": 176, "pipes": [768], "retained": []}
+{"arm": 3, "variant": "candidate", "cycle": 4, "handles": 178, "pipes": [768], "retained": []}
+{"arm": 3, "variant": "candidate", "cycle": 5, "handles": 179, "pipes": [768], "retained": []}
+{"arm": 3, "variant": "candidate", "cycle": 6, "handles": 180, "pipes": [768], "retained": []}
+{"arm": 3, "variant": "candidate", "cycle": 7, "handles": 174, "pipes": [768], "retained": []}
+{"arm": 3, "variant": "candidate", "cycle": 8, "handles": 175, "pipes": [768], "retained": []}
+{"arm": 4, "variant": "baseline", "cycle": 0, "pipes": [536, 704], "handles": 170, "before_first_worker": []}
+{"arm": 4, "variant": "baseline", "cycle": 1, "handles": 173, "pipes": [536, 620, 704], "retained": [620]}
+{"arm": 4, "variant": "baseline", "cycle": 2, "handles": 175, "pipes": [536, 620, 704, 956], "retained": [620, 956]}
+{"arm": 4, "variant": "baseline", "cycle": 3, "handles": 177, "pipes": [536, 620, 704, 924, 956], "retained": [620, 924, 956]}
+{"arm": 4, "variant": "baseline", "cycle": 4, "handles": 182, "pipes": [536, 620, 704, 924, 956, 988], "retained": [620, 924, 956, 988]}
+{"arm": 4, "variant": "baseline", "cycle": 5, "handles": 184, "pipes": [536, 620, 704, 924, 956, 988, 992], "retained": [620, 924, 956, 988, 992]}
+{"arm": 4, "variant": "baseline", "cycle": 6, "handles": 186, "pipes": [536, 620, 704, 904, 924, 956, 988, 992], "retained": [620, 904, 924, 956, 988, 992]}
+{"arm": 4, "variant": "baseline", "cycle": 7, "handles": 180, "pipes": [536, 620, 704, 756, 904, 924, 956, 988, 992], "retained": [620, 756, 904, 924, 956, 988, 992]}
+{"arm": 4, "variant": "baseline", "cycle": 8, "handles": 183, "pipes": [536, 620, 704, 756, 904, 924, 956, 988, 992, 1000], "retained": [620, 756, 904, 924, 956, 988, 992, 1000]}

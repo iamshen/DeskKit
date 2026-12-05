@@ -34,9 +34,13 @@ internal static class RecentShellCommand
             start.ArgumentList.Add(Switch);
             child = Process.Start(start) ?? throw new IOException("无法启动系统最近文档读取器。");
 
-            await child.StandardInput.WriteLineAsync(directory.AsMemory(), deadline.Token).ConfigureAwait(false);
-            child.StandardInput.Close();
-            var documents = await JsonSerializer.DeserializeAsync(child.StandardOutput.BaseStream,
+            var input = child.StandardInput;
+            // Own both pipes even when writing fails before the writer can close normally.
+            using var inputPipe = input.BaseStream;
+            using var outputPipe = child.StandardOutput.BaseStream;
+            await input.WriteLineAsync(directory.AsMemory(), deadline.Token).ConfigureAwait(false);
+            input.Close();
+            var documents = await JsonSerializer.DeserializeAsync(outputPipe,
                 RecentDocumentJson.Default.RecentDocumentArray, deadline.Token).ConfigureAwait(false);
             await child.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
             return child.ExitCode == 0 ? documents ?? [] : [];
