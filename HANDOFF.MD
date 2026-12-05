@@ -76,6 +76,7 @@
 - 22631 远程四窗探针观测到屏幕大小的同一共享映射随重排、隐藏和重显变化约 4.6 MB。结合 VirtualQueryEx 分配基址、页 Shared 标记和实际窗口状态分析，不从预算扣除映射。当前两轮 35 秒静置的私有无持续增长。[远程四窗驻留](openspec/changes/archive/2026-12-05-attribute-four-window-shared-residency/delivery.md)。
 - 四窗短流程可能一直没有自然 GC。用 `GC.GetTotalMemory(false)`、代际收集计数和 `QueryWorkingSet` 区分托管堆与绘图页。App 的 `System.GC.Gen0MaxBudget` 在 ILC 响应文件中核对，再用 `mounted-host-performance.py` 对照原始工作集、首次可用和文件名增删。
 - 工作站并发 GC 可在 Native AOT 中用 DOTNET_gcConcurrent 实际切换。相同 MSI 并发关闭的普通四窗一降一升，两种大库静置都更高且一轮正式冷启动超线。后续采样保留默认模式，按实测后台收集及完整工作集判断。 [工作站 GC 对照](openspec/changes/archive/2026-12-05-evaluate-workstation-gc-concurrency/delivery.md)。
+- SQLite 同源 MSVC /O1 在两对正式安装都减少 307,200 B DLL 驻留，四窗仍超 25 MB，保留 NuGet 依赖。复查同类试验时保存 QueryWorkingSet RVA，核对 CFG 的实际 FID 表、旧库和完整守护口径。 [原生 SQLite 对照](openspec/changes/archive/2026-12-05-evaluate-native-sqlite-size/delivery.md)。
 - 用 `widget-private-page-attribution.py` 先读驻留，再按归档诊断补丁核对 Win32 活跃堆、托管标记区及 SQLite 分配。月历原生堆的活跃增量远小于驻留增量，搜索关闭释放了 SQLite 和绘图，主要新增的是尚未自然回收的托管区驻留。安全挂载和 MSI 的绝对值分别报告。
 - 月历初开最大短时增量发生在首个真实 Direct2D EndDraw；待办共享目标已活跃时仍增加约 0.53–0.59 MB 私有页和 0.48 MB WARP 映像，之后现有闲置释放卸载。按窗口阶段复验，别把首绘峰值视为四窗最终可释放量。[月历首绘分段](openspec/changes/archive/2026-12-05-attribute-calendar-first-show/delivery.md)。
 
