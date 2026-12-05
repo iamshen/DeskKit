@@ -64,6 +64,7 @@
 - 格子逐像素透明层采用 Direct2D BGRA 预乘、DC 目标与 UpdateLayeredWindow。截图捕获屏幕 DC 不可用时，可用独立预览的 --frame 输出验证同一合成缓冲。fence-render.ps1 对照浅/深色、0%/100% 透明度、真实 DPI 与 Shell 图标。格子目录监听应在建立监听后再读一次，跨根合并以完整路径为准。
 
 - 格子工作集的大头可来自硬件驱动和 Shell 图标扩展，单独删 DIB 不够。UpdateLayeredWindow 后可释放自有 DC、DIB 和 D2D/DWrite 目标，按需重建硬件帧。Shell 图标批量放进短生命周期同 exe 子进程，仍保留原生图标和覆盖。fence-memory.ps1 读真实工作集、捕获静置后选中重绘并复查无子进程残留。
+- 格子的 DirectComposition 独立试验用相同的 320×450 位图，22631 硬件和 22621 WARP 均增加静置工作集。透明角需显式窗口区域，WARP 释放设备后未保持改动像素。检查 WindowFromPoint 时确保自有窗位于无遮挡区域。见[合成路径对照](openspec/changes/archive/2026-12-05-record-fence-composition-trial/delivery.md)。
 
 - 四窗短流程可能一直没有自然 GC。用 `GC.GetTotalMemory(false)`、代际收集计数和 `QueryWorkingSet` 区分托管堆与绘图页。App 的 `System.GC.Gen0MaxBudget` 在 ILC 响应文件中核对，再用 `mounted-host-performance.py` 对照原始工作集、首次可用和文件名增删。
 - 用 `widget-private-page-attribution.py` 先读驻留，再按归档诊断补丁核对 Win32 活跃堆、托管标记区及 SQLite 分配。月历原生堆的活跃增量远小于驻留增量，搜索关闭释放了 SQLite 和绘图，主要新增的是尚未自然回收的托管区驻留。安全挂载和 MSI 的绝对值分别报告。
