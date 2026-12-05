@@ -1,0 +1,307 @@
+diff --git a/src/DeskKit.App/CalendarFirstShowTrace.cs b/src/DeskKit.App/CalendarFirstShowTrace.cs
+new file mode 100644
+index 0000000..1706f3f
+--- /dev/null
++++ b/src/DeskKit.App/CalendarFirstShowTrace.cs
+@@ -0,0 +1,34 @@
++using System.Diagnostics;
++using System.Runtime.InteropServices;
++
++namespace DeskKit.App;
++
++// Only compiled in the isolated diagnostic build.
++internal static unsafe partial class CalendarFirstShowTrace
++{
++    private static readonly string? Mode = Environment.GetEnvironmentVariable("DESKKIT_CALENDAR_PHASE_TRACE");
++    private static readonly nint Output = GetStdHandle(-12);
++    private static readonly nint Input = GetStdHandle(-10);
++
++    internal static void Mark(long phase, long draws = 0)
++    {
++        if (Mode is null)
++            return;
++        long* record = stackalloc long[6]
++        {
++            phase, Stopwatch.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread(),
++            GC.CollectionCount(0), GC.CollectionCount(1), draws
++        };
++        if (WriteFile(Output, record, 48, out uint written, 0) && written == 48 && Mode == "sample")
++        {
++            byte proceed;
++            ReadFile(Input, &proceed, 1, out _, 0);
++        }
++    }
++
++    [LibraryImport("kernel32")] private static partial nint GetStdHandle(int kind);
++    [LibraryImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)]
++    private static partial bool WriteFile(nint handle, void* buffer, uint size, out uint transferred, nint operation);
++    [LibraryImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)]
++    private static partial bool ReadFile(nint handle, void* buffer, uint size, out uint transferred, nint operation);
++}
+diff --git a/src/DeskKit.App/CalendarPanel.Upcoming.cs b/src/DeskKit.App/CalendarPanel.Upcoming.cs
+index a277d20..ecdb43b 100644
+--- a/src/DeskKit.App/CalendarPanel.Upcoming.cs
++++ b/src/DeskKit.App/CalendarPanel.Upcoming.cs
+@@ -15,7 +15,10 @@ internal sealed unsafe partial class CalendarPanel
+     {
+         bool expanded = !upcomingExpanded;
+         if (expanded)
++        {
++            CalendarFirstShowTrace.Mark(16);
+             RefreshUpcoming();
++        }
+
+         var requested = new Rect { Bottom = expanded ? CalendarExpandedHeight : CalendarCollapsedHeight };
+         if (!MapDialogRect(window, ref requested) || !GetWindowRect(window, out var outer) || !GetClientRect(window, out var inner))
+@@ -28,6 +31,7 @@ internal sealed unsafe partial class CalendarPanel
+         ShowWindow(GetDlgItem(window, UpcomingLabelId), expanded ? 8 : 0);
+         ShowWindow(GetDlgItem(window, UpcomingListId), expanded ? 8 : 0);
+         SetWindowTextW(GetDlgItem(window, UpcomingToggleId), expanded ? "收起近期日程和待办" : "展开近期日程和待办");
++        CalendarFirstShowTrace.Mark(expanded ? 19 : 20);
+     }
+
+     private void RefreshUpcoming()
+@@ -38,11 +42,13 @@ internal sealed unsafe partial class CalendarPanel
+             (Time: item.StartAt, Label: $"日程  {DisplayTime(item.StartAt)}  {item.Title}"));
+         var todos = new TodoStore(directory).Upcoming(start, end).Select(item =>
+             (Time: item.DueAt, Label: $"待办  {DisplayTime(item.DueAt)}  {item.Content}"));
++        CalendarFirstShowTrace.Mark(17);
+         nint list = GetDlgItem(window, UpcomingListId);
+         SendMessageW(list, 0x184, 0, 0);
+         ShowMilestone(list);
+         foreach (var item in calendar.Concat(todos).OrderBy(item => item.Time))
+             SendText(list, 0x180, 0, item.Label);
++        CalendarFirstShowTrace.Mark(18);
+     }
+
+     private static string DisplayTime(long time) => $"{DateTimeOffset.FromUnixTimeSeconds(time).ToLocalTime():M月d日 HH:mm}";
+diff --git a/src/DeskKit.App/CalendarPanel.cs b/src/DeskKit.App/CalendarPanel.cs
+index b422c6e..a677db4 100644
+--- a/src/DeskKit.App/CalendarPanel.cs
++++ b/src/DeskKit.App/CalendarPanel.cs
+@@ -21,6 +21,9 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
+     private DateTime displayedToday;
+     private CalendarDisplay display;
+     private CalendarDisplay displayedOptions;
++    private bool traceOpen, traceIdle;
++    private ulong traceCells;
++    private int traceDraws;
+     public void ApplyDisplay(CalendarDisplay settings)
+     {
+         display = settings;
+@@ -44,24 +47,35 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
+     {
+         if (window == 0)
+         {
++            traceOpen = traceIdle = true;
++            traceCells = 0;
++            traceDraws = 0;
++            CalendarFirstShowTrace.Mark(1);
+             self = GCHandle.Alloc(this);
+             try
+             {
+-                fixed (byte* template = BuildTemplate())
++                byte[] dialog = BuildTemplate();
++                CalendarFirstShowTrace.Mark(2);
++                fixed (byte* template = dialog)
+                     window = CreateDialogIndirectParamW(GetModuleHandleW(null), template, 0, &DialogProc, GCHandle.ToIntPtr(self));
+                 if (window == 0) throw new Win32Exception();
++                CalendarFirstShowTrace.Mark(3);
+                 for (int i = 100; i < 142; i++)
+                     if (!SetWindowSubclass(GetDlgItem(window, i), &DateKeyProc, 1, GCHandle.ToIntPtr(self)))
+                         throw new Win32Exception();
+                 foreach (int id in new[] { 1, 2, 3, 6, 7, UpcomingToggleId, UpcomingListId, MilestoneButtonId })
+                     if (!SetWindowSubclass(GetDlgItem(window, id), &FooterKeyProc, 1, GCHandle.ToIntPtr(self)))
+                         throw new Win32Exception();
++                CalendarFirstShowTrace.Mark(4);
+                 display = CalendarDisplay.Read(directory);
+                 milestone = CalendarMilestone.Read(directory);
++                CalendarFirstShowTrace.Mark(5);
+                 SelectDate(DateTime.Today);
++                traceOpen = false;
+                 ScheduleDayRefresh();
+                 placement = new(window, directory, "calendar_window", "月历", hosted);
+                 placement.Initialize();
++                CalendarFirstShowTrace.Mark(10);
+             }
+             catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
+             {
+@@ -75,6 +89,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
+         placement?.AfterShow();
+         SetForegroundWindow(window);
+         SetFocus(GetDlgItem(window, 100 + (selected - firstCell).Days));
++        CalendarFirstShowTrace.Mark(11);
+     }
+
+     public void ClockChanged()
+@@ -132,17 +147,22 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
+     {
+         if (date.Year is < 2 or > 9998) return;
+         UpdateDateGrid(date, DateTime.Today, refreshGrid);
++        if (traceOpen) CalendarFirstShowTrace.Mark(6);
+         SetWindowTextW(GetDlgItem(window, 5), $"{date:M月d日}日程");
+         var list = GetDlgItem(window, 6);
+         SendMessageW(list, 0x184, 0, 0);
+         var store = new CalendarStore(directory);
+-        foreach (var item in store.List(new DateTimeOffset(date).ToUnixTimeSeconds(),
+-                     new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds()))
++        if (traceOpen) CalendarFirstShowTrace.Mark(7);
++        var entries = store.List(new DateTimeOffset(date).ToUnixTimeSeconds(),
++                     new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds());
++        if (traceOpen) CalendarFirstShowTrace.Mark(8);
++        foreach (var item in entries)
+         {
+             var start = DateTimeOffset.FromUnixTimeSeconds(item.StartAt).ToLocalTime();
+             var end = DateTimeOffset.FromUnixTimeSeconds(item.EndAt).ToLocalTime();
+             SendText(list, 0x180, 0, $"{start:M/d HH:mm} – {end:M/d HH:mm}  {item.Title}");
+         }
++        if (traceOpen) CalendarFirstShowTrace.Mark(9);
+         if (upcomingExpanded)
+             RefreshUpcoming();
+     }
+@@ -268,7 +288,12 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
+                     return 1;
+                 case 0x113 when wParam == WidgetDrawingIdle.Timer:
+                     if (panel.drawingIdle.ShouldRelease(hwnd))
++                    {
+                         panel.ReleaseDrawing();
++                        if (panel.traceIdle)
++                            CalendarFirstShowTrace.Mark(15, panel.traceDraws);
++                        panel.traceIdle = false;
++                    }
+                     return 1;
+                 case 0x001E when !panel.hosted: // The normal host forwards the system broadcast via its tray.
+                 case 0x113 when wParam == DayTimer:
+@@ -278,12 +303,28 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
+                 case 0x2B:
+                     var item = (DrawItem*)lParam;
+                     if (item->Id is < 100 or >= 142) return 0;
++                    bool firstPaint = ++panel.traceDraws == 1;
++                    if (firstPaint)
++                    {
++                        CalendarFirstShowTrace.Mark(12);
++                        CalendarFirstDrawTrace.Stage = stage => CalendarFirstShowTrace.Mark(stage);
++                    }
+                     var date = panel.firstCell.AddDays(item->Id - 100);
+                     panel.drawingIdle.Mark(hwnd);
+                     (panel.renderer ??= new()).Draw(item->Dc, item->Bounds.Right, item->Bounds.Bottom, GetDpiForWindow(hwnd),
+                         date.Day.ToString(), panel.DateSubtitle(date), date == DateTime.Today,
+                         date == panel.selected, date.Month != panel.selected.Month, panel.Holiday(date));
+                     if ((item->State & 0x10) != 0) DrawFocusRect(item->Dc, in item->Bounds);
++                    if (firstPaint)
++                    {
++                        CalendarFirstDrawTrace.Stage = null;
++                        CalendarFirstShowTrace.Mark(13);
++                    }
++                    const ulong gridMask = (1ul << 42) - 1;
++                    ulong previous = panel.traceCells;
++                    panel.traceCells |= 1ul << (int)(item->Id - 100);
++                    if (previous != gridMask && panel.traceCells == gridMask)
++                        CalendarFirstShowTrace.Mark(14, panel.traceDraws);
+                     return 1;
+             }
+         }
+diff --git a/src/DeskKit.App/Program.cs b/src/DeskKit.App/Program.cs
+index fadd2d0..57015b1 100644
+--- a/src/DeskKit.App/Program.cs
++++ b/src/DeskKit.App/Program.cs
+@@ -84,7 +84,9 @@ internal static class Program
+             if (args is ["--preview-calendar", var calendarDirectory])
+             {
+                 using var calendar = new CalendarPanel(Path.GetFullPath(calendarDirectory));
+-                using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show, ThemeChanged = calendar.ThemeChanged };
++                using var diagnosticTodos = new TodoPanelSession(Path.GetFullPath(calendarDirectory));
++                using var tray = new TrayIcon(0, restart: null)
++                    { OpenCalendar = calendar.Show, OpenTodos = diagnosticTodos.Show, ThemeChanged = calendar.ThemeChanged };
+                 tray.OpenSettings = owner => SettingsCenter.Show(owner, calendarDirectory, calendar.ApplyDisplay, tray);
+                 tray.EnableCalendarReminders(calendarDirectory);
+                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+diff --git a/src/DeskKit.Host/Rendering/CalendarCellRenderer.cs b/src/DeskKit.Host/Rendering/CalendarCellRenderer.cs
+index 2dc8f33..09cb9bf 100644
+--- a/src/DeskKit.Host/Rendering/CalendarCellRenderer.cs
++++ b/src/DeskKit.Host/Rendering/CalendarCellRenderer.cs
+@@ -14,6 +14,7 @@ public sealed class CalendarCellRenderer : IDisposable
+         bool today, bool selected, bool adjacent, string holiday)
+     {
+         if (width <= 0 || height <= 0) return;
++        CalendarFirstDrawTrace.Stage?.Invoke(25);
+         var colors = palette ??= FenceTokens.Resolve(new FenceAppearance(), false);
+         rows.Drawing.DrawCalendarCell(dc, width, height, dpi, day, lunar, today, selected, adjacent, holiday, in colors);
+     }
+@@ -27,9 +28,12 @@ internal sealed unsafe partial class FenceDrawing
+     internal void DrawCalendarCell(nint dc, int width, int height, uint dpi, string day, string lunar,
+         bool today, bool selected, bool adjacent, string holiday, in FenceTokens.Colors colors)
+     {
++        CalendarFirstDrawTrace.Stage?.Invoke(26);
+         Prepare(dc, width, height, dpi, preferHardware: false);
++        CalendarFirstDrawTrace.Stage?.Invoke(27);
+         RECT bounds = new() { right = width, bottom = height };
+         target->BindDC(new HDC(dc), &bounds);
++        CalendarFirstDrawTrace.Stage?.Invoke(28);
+         var background = colors.Body;
+         background.a = 1;
+         float w = width * 96f / dpi, h = height * 96f / dpi;
+@@ -51,7 +55,9 @@ internal sealed unsafe partial class FenceDrawing
+         }
+         var foreground = colors.Text;
+         if (adjacent) foreground.a = .5f;
++        CalendarFirstDrawTrace.Stage?.Invoke(29);
+         Text(day, gridText, 0, 0, w, h * .6f, foreground, false);
++        CalendarFirstDrawTrace.Stage?.Invoke(30);
+         foreground.a = .5f;
+         Text(lunar, gridText, 0, h * .53f, w, h * .47f, foreground, false);
+         if (holiday.Length != 0)
+@@ -59,6 +65,7 @@ internal sealed unsafe partial class FenceDrawing
+             var badge = FenceTokens.Color(holiday == "休" ? 0x10B981u : 0xEF4444u, 1);
+             Text(holiday, gridText, w - 15, 0, 15, h * .52f, badge, false);
+         }
++        CalendarFirstDrawTrace.Stage?.Invoke(31);
+         var result = target->EndDraw(null, null);
+         if (result.Failed) ReleaseTarget();
+     }
+diff --git a/src/DeskKit.Host/Rendering/CalendarFirstDrawTrace.cs b/src/DeskKit.Host/Rendering/CalendarFirstDrawTrace.cs
+new file mode 100644
+index 0000000..7d481cf
+--- /dev/null
++++ b/src/DeskKit.Host/Rendering/CalendarFirstDrawTrace.cs
+@@ -0,0 +1,6 @@
++namespace DeskKit.Host.Rendering;
++
++public static class CalendarFirstDrawTrace
++{
++    public static Action<int>? Stage;
++}
+diff --git a/src/DeskKit.Host/Rendering/FenceDrawing.cs b/src/DeskKit.Host/Rendering/FenceDrawing.cs
+index e53176f..2616306 100644
+--- a/src/DeskKit.Host/Rendering/FenceDrawing.cs
++++ b/src/DeskKit.Host/Rendering/FenceDrawing.cs
+@@ -44,6 +44,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
+             var createD2d = (delegate* unmanaged[Stdcall]<int, Guid*, void*, void**, int>)FindExport(d2dLibrary, "D2D1CreateFactory");
+             Marshal.ThrowExceptionForHR(createD2d(0, &iid, null, (void**)&d2d));
+             factory = d2d;
++            CalendarFirstDrawTrace.Stage?.Invoke(21);
+
+             if (!drawText)
+                 return;
+@@ -54,6 +55,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
+             var createWrite = (delegate* unmanaged[Stdcall]<DWRITE_FACTORY_TYPE, Guid*, void**, int>)FindExport(writeLibrary, "DWriteCreateFactory");
+             Marshal.ThrowExceptionForHR(createWrite(DWRITE_FACTORY_TYPE.DWRITE_FACTORY_TYPE_ISOLATED, &iid, (void**)&writer));
+             write = writer;
++            CalendarFirstDrawTrace.Stage?.Invoke(22);
+
+             chineseFamily = FindFamily("Microsoft YaHei UI", "Microsoft YaHei");
+             westernFamily = fontFamily switch
+@@ -62,11 +64,13 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
+                 "Consolas" => FindFamily("Consolas", "Courier New"),
+                 _ => FindFamily("Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI")
+             };
++            CalendarFirstDrawTrace.Stage?.Invoke(23);
+             if (widgetFormats || fenceFormats)
+             {
+                 gridText = CreateFormat(westernFamily, textSize, 400, true, true);
+                 listText = CreateFormat(westernFamily, textSize, 400, false, false);
+             }
++            CalendarFirstDrawTrace.Stage?.Invoke(24);
+             if (!fenceFormats)
+                 return;
+             titleText = CreateFormat(westernFamily, textSize + 1, 600, false, false);

@@ -68,6 +68,7 @@
 
 - 四窗短流程可能一直没有自然 GC。用 `GC.GetTotalMemory(false)`、代际收集计数和 `QueryWorkingSet` 区分托管堆与绘图页。App 的 `System.GC.Gen0MaxBudget` 在 ILC 响应文件中核对，再用 `mounted-host-performance.py` 对照原始工作集、首次可用和文件名增删。
 - 用 `widget-private-page-attribution.py` 先读驻留，再按归档诊断补丁核对 Win32 活跃堆、托管标记区及 SQLite 分配。月历原生堆的活跃增量远小于驻留增量，搜索关闭释放了 SQLite 和绘图，主要新增的是尚未自然回收的托管区驻留。安全挂载和 MSI 的绝对值分别报告。
+- 月历初开最大短时增量发生在首个真实 Direct2D EndDraw；待办共享目标已活跃时仍增加约 0.53–0.59 MB 私有页和 0.48 MB WARP 映像，之后现有闲置释放卸载。按窗口阶段复验，别把首绘峰值视为四窗最终可释放量。[月历首绘分段](openspec/changes/archive/2026-12-05-attribute-calendar-first-show/delivery.md)。
 - 月历默认堆的 `HeapOptimizeResources` 在装机三组均短时减驻留，首个方向键或关窗再重开即失去稳定收益。单次 API 小于 0.11 ms，首次方向键响应增加 1.18–7.14 ms。复查同类优化须同时记录无堆走查组和再用阶段。见[月历默认堆实测](openspec/changes/archive/2026-12-04-measure-calendar-default-heap/delivery.md)。
 - 应用快捷入口流式枚举在实际开始菜单 233 条时每次少分配约 26.7 KB，关窗驻留两对一升一降。保留原实现，避免把相邻预览重叠的样本计入结论。
 - App 的 win-x64 Native AOT 发布默认使用 ILC 可达性训练顺序，三组同源真实 MSI 对照的四窗合计少 0.58–1.02 MB。可用 `-p:DeskKitUseTrainedNativeLayout=false` 禁用默认顺序，或用 `-p:IlcOrderFile=<路径>` 覆盖。源码或 SDK 更新后复训，在维护验收中用 `native-layout-order.py --check` 核对顺序和方法集。 MSTAT 可精确核对重载与泛型身份；已发布 AOT 对照的 3,183 个未匹配命中均无普通版独立体，驻留页共现不能补成执行覆盖。旧 Size 和稀疏采样未取得稳定收益。先用成品 PDB 确认 RVA，再用 `aot-image-layout.py` 和 `working_set_pages.py` 读原始驻留。Windows 22631 自带 SQLite 缺 FTS5，不能直接替换发行版。
