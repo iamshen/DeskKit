@@ -256,13 +256,13 @@ def refresh_latency(view, files):
         time.sleep(delay)
         start = ticks()
         path.write_text("A real directory change", encoding="utf-8")
-        pixel_added = view.changed(previous, lambda current, base: current[0] != base[0])
         added = view.submitted(start, 13)
+        pixel_added = view.changed(previous, lambda current, base: current[0] != base[0])
         time.sleep(delay)
         start_delete = ticks()
         path.unlink()
-        pixel_deleted = view.changed(previous, lambda current, base: current[0] == base[0])
         deleted = view.submitted(start_delete, 12)
+        pixel_deleted = view.changed(previous, lambda current, base: current[0] == base[0])
         results.append(dict(delay=delay, add_ms=round(milliseconds(start, added), 2),
                             add_pixel_upper_ms=round(milliseconds(start, pixel_added), 2),
                             delete_ms=round(milliseconds(start_delete, deleted), 2),
@@ -289,13 +289,13 @@ def refresh_latency(view, files):
             if name_seen is None and pixels[0] == reference[0]:
                 name_seen = observed
             return observed if pixels == reference else None
-        complete = wait_for(complete_frame, "The mounted directory icon did not match its Shell pixels")
         submitted = view.submitted(start, 13, 13)
+        complete = wait_for(complete_frame, "The mounted directory icon did not match its Shell pixels")
         time.sleep(delay)
         removed = ticks()
         folder.rmdir()
-        restored = view.changed(previous, lambda current, expected: current == expected)
         deleted = view.submitted(removed, 12, 12)
+        restored = view.changed(previous, lambda current, expected: current == expected)
         results.append(dict(item="folder", delay=delay, add_ms=round(milliseconds(start, submitted), 2),
                             add_pixel_upper_ms=round(milliseconds(start, name_seen), 2),
                             icon_pixel_upper_ms=round(milliseconds(start, complete), 2),
