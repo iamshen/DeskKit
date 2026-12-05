@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using DeskKit.Core.Layouts;
 
@@ -12,127 +13,135 @@ internal sealed partial class SettingsCenter
     private const int AppearanceThemeId = 116, AppearanceIconSizeId = 117, RulesStateId = 118;
     private const nuint PageSelectionChanged = (1u << 16) | NavigationId; // LBN_SELCHANGE
     private static readonly string[] PageNames = ["常规设置", "外观与格子", "整理规则", "轻办公组件", "快捷键与搜索"];
+    private const int GeneralPage = 0, AppearancePage = 1, RulesPage = 2, WidgetsPage = 3, SearchPage = 4;
+    private const uint Child = 0x40000000, Visible = 0x10000000, Tab = 0x10000;
     private int selectedPage = -1;
+    private int createdPages = 1 << GeneralPage;
 
-    private NativeDialogTemplate BuildPages()
+    private NativeDialogTemplate BuildInitialDialog()
+    {
+        int count = 17 + (tray?.HasDesktopMenu == true ? 1 : 0) + (tray?.HasDesktopHost == true ? 1 : 0);
+        var template = new NativeDialogTemplate("设置中心", 350, 242, (ushort)count);
+        template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", Child | Visible);
+        template.Item(8, 23, 98, 185, NavigationId, 0x83, "", Child | Visible | Tab | 1, 0x200);
+        template.Item(111, 9, 1, 199, DividerId, 0x82, "", Child | Visible | 0x11); // SS_ETCHEDVERT
+        template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", Child | Visible);
+
+        template.Item(122, 29, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", Child | Tab | 3);
+        template.Item(122, 49, 90, 13, DataDirectoryLabelId, 0x82, "数据目录", Child);
+        template.Item(224, 49, 116, 13, PortableModeId, 0x82,
+            portableMode switch { true => "便携模式已启用", false => "便携模式已关闭", _ => "" }, Child | 2);
+        template.Item(122, 63, 151, 15, DataDirectoryId, 0x81, directory, Child | Tab | 0x880, 0x200);
+        template.Item(279, 62, 61, 17, OpenDataDirectoryId, 0x80, "打开目录", Child | Tab);
+        template.Item(122, 82, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", Child | Tab | 3);
+        template.Item(133, 100, 207, 16, DoubleClickWidgetsId, 0x80, "同时隐藏便签、待办和月历", Child | Tab | 3);
+        if (tray?.HasDesktopMenu == true)
+            template.Item(122, 120, 115, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", Child | Tab | 3);
+        template.Item(239, 120, 101, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", Child | Tab | 3);
+        template.Item(122, 145, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", Child | Tab);
+        template.Item(236, 145, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", Child | Tab);
+        if (tray?.HasDesktopHost == true)
+            template.Item(122, 168, 104, 17, RestoreNativeDesktopId, 0x80, "退出并恢复原生桌面", Child | Tab);
+        template.Item(236, 171, 104, 13, LayoutBackupStatusId, 0x82, "", Child);
+        template.Item(236, 215, 49, 18, 1, 0x80, "保存", Child | Visible | Tab | 1);
+        template.Item(291, 215, 49, 18, 2, 0x80, "取消", Child | Visible | Tab);
+        return template;
+    }
+
+    private static void CreateAppearancePage(PageItems controls)
     {
         InitializeSliderClass();
+        controls.Item(122, 34, 62, 14, AppearanceThemeId, "Static", "格子主题", Child);
+        controls.Item(186, 31, 62, 68, ThemeModeId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(255, 34, 27, 14, MaterialLabelId, "Static", "材质", Child);
+        controls.Item(282, 31, 58, 60, MaterialId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 55, 62, 14, AppearanceIconSizeId, "Static", "全局图标大小", Child);
+        controls.Item(186, 52, 125, 85, IconSizeId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 77, 218, 12, 240, "Static", "全局不透明度（0–100%，留空使用主题默认值）", Child);
+        controls.Item(122, 93, 65, 15, 241, "Edit", "", Child | Tab | 0x80, 0x200);
+        controls.Item(190, 91, 150, 19, SliderId, "msctls_trackbar32", "全局不透明度", Child | Tab | 0x10);
+        controls.Item(122, 119, 62, 14, 244, "Static", "默认格子配色", Child);
+        controls.Item(186, 116, 125, 100, PaletteId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 142, 65, 14, 247, "Static", "外框圆角（DIP）", Child);
+        controls.Item(192, 139, 34, 15, CornerRadiusId, "Edit", "", Child | Tab | 0x2080, 0x200);
+        controls.Item(232, 142, 62, 14, 251, "Static", "贴边触发距离", Child);
+        controls.Item(294, 139, 46, 64, EdgeDistanceId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 184, 42, 14, 253, "Static", "格子字号", Child);
+        controls.Item(165, 181, 48, 64, TextSizeId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(218, 184, 42, 14, 255, "Static", "格子字体", Child);
+        controls.Item(261, 181, 79, 64, FontFamilyId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 162, 68, 12, 249, "Static", "自动折叠延迟", Child);
+        controls.Item(192, 158, 100, 65, DelayId, "ComboBox", "", Child | Tab | 0x200003);
+    }
+
+    private static void CreateRulesPage(PageItems controls)
+    {
+        controls.Item(122, 31, 218, 16, RuleAutomaticId, "Button", "新文件自动归类", Child | Tab | 3);
+        controls.Item(122, 51, 218, 12, RuleExclusionLabelId, "Static", "排除文件名（通配符，每行一个）", Child);
+        controls.Item(122, 64, 218, 28, RuleExclusionId, "Edit", "", Child | Tab | 0x002010c4, 0x200);
+        controls.Item(122, 96, 218, 12, RuleListLabelId, "Static", "自定义规则（从上到下优先匹配）", Child);
+        controls.Item(122, 109, 218, 40, RuleListId, "ListBox", "", Child | Tab | 0x00200001, 0x200);
+        controls.Item(122, 151, 42, 16, AddRuleId, "Button", "新增…", Child | Tab);
+        controls.Item(166, 151, 42, 16, EditRuleId, "Button", "编辑…", Child | Tab);
+        controls.Item(210, 151, 42, 16, DeleteRuleId, "Button", "删除", Child | Tab);
+        controls.Item(254, 151, 42, 16, MoveRuleUpId, "Button", "上移", Child | Tab);
+        controls.Item(298, 151, 42, 16, MoveRuleDownId, "Button", "下移", Child | Tab);
+        controls.Item(236, 34, 104, 12, RulesStateId, "Static", "", Child);
+    }
+
+    private static void CreateWidgetsPage(PageItems controls)
+    {
+        controls.Item(122, 35, 218, 16, 101, "Button", "显示农历与节气", Child | Tab | 3);
+        controls.Item(122, 54, 218, 16, 102, "Button", "显示节假日和调休上班标记", Child | Tab | 3);
+        controls.Item(122, 73, 110, 16, TodoFoldId, "Button", "自动折叠已完成待办", Child | Tab | 3);
+        controls.Item(239, 73, 101, 16, ReminderSoundId, "Button", "提醒提示音", Child | Tab | 3);
+        controls.Item(122, 96, 105, 12, NoteDefaultColorLabelId, "Static", "默认便签配色", Child);
+        controls.Item(122, 110, 106, 105, NoteDefaultColorId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(239, 96, 101, 12, NoteDefaultSizeLabelId, "Static", "默认便签字号", Child);
+        controls.Item(239, 110, 101, 105, NoteDefaultSizeId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 135, 218, 12, 200, "Static", "轻办公同步目录", Child);
+        controls.Item(122, 150, 156, 15, SyncFolderId, "Edit", "", Child | Tab | 0x80, 0x200);
+        controls.Item(285, 149, 55, 17, PickFolderId, "Button", "选择目录…", Child | Tab);
+        controls.Item(122, 172, 55, 17, SynchronizeId, "Button", "立即同步", Child | Tab);
+        controls.Item(183, 172, 157, 32, SyncStatusId, "Static", "", Child);
+    }
+
+    private void CreateSearchPage(PageItems controls)
+    {
         bool hasSearch = tray?.HasSearch == true;
         bool canRebuild = hasSearch && search is not null;
         bool noteHotkey = tray?.CanConfigureNoteHotkey == true;
         bool visibilityHotkey = tray?.CanConfigureVisibilityHotkey == true;
-        int count = 62 + (hasSearch ? 5 : 0) + (canRebuild ? 2 : 0);
-        if (tray?.HasDesktopMenu == true)
-            count++;
-        if (tray?.HasDesktopHost == true)
-            count++;
-        if (noteHotkey)
-            count += 2;
-        if (visibilityHotkey)
-            count += 2;
-        var template = new NativeDialogTemplate("设置中心", 350, 242, (ushort)count);
-        const uint child = 0x40000000, visible = 0x10000000, tab = 0x10000;
-        template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", child | visible);
-        template.Item(8, 23, 98, 185, NavigationId, 0x83, "", child | visible | tab | 1, 0x200);
-        template.Item(111, 9, 1, 199, DividerId, 0x82, "", child | visible | 0x11); // SS_ETCHEDVERT
-        template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", child | visible);
-
-        template.Item(122, 29, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", child | tab | 3);
-        template.Item(122, 49, 90, 13, DataDirectoryLabelId, 0x82, "数据目录", child);
-        template.Item(224, 49, 116, 13, PortableModeId, 0x82,
-            portableMode switch { true => "便携模式已启用", false => "便携模式已关闭", _ => "" }, child | 2);
-        template.Item(122, 63, 151, 15, DataDirectoryId, 0x81, directory, child | tab | 0x880, 0x200);
-        template.Item(279, 62, 61, 17, OpenDataDirectoryId, 0x80, "打开目录", child | tab);
-        template.Item(122, 82, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", child | tab | 3);
-        template.Item(133, 100, 207, 16, DoubleClickWidgetsId, 0x80, "同时隐藏便签、待办和月历", child | tab | 3);
-        if (tray?.HasDesktopMenu == true)
-            template.Item(122, 120, 115, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", child | tab | 3);
-        template.Item(239, 120, 101, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", child | tab | 3);
-        template.Item(122, 145, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", child | tab);
-        template.Item(236, 145, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", child | tab);
-        if (tray?.HasDesktopHost == true)
-            template.Item(122, 168, 104, 17, RestoreNativeDesktopId, 0x80, "退出并恢复原生桌面", child | tab);
-        template.Item(236, 171, 104, 13, LayoutBackupStatusId, 0x82, "", child);
-        template.Item(122, 34, 62, 14, AppearanceThemeId, 0x82, "格子主题", child);
-        template.Item(186, 31, 62, 68, ThemeModeId, 0x85, "", child | tab | 0x200003);
-        template.Item(255, 34, 27, 14, MaterialLabelId, 0x82, "材质", child);
-        template.Item(282, 31, 58, 60, MaterialId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 55, 62, 14, AppearanceIconSizeId, 0x82, "全局图标大小", child);
-        template.Item(186, 52, 125, 85, IconSizeId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 77, 218, 12, 240, 0x82, "全局不透明度（0–100%，留空使用主题默认值）", child);
-        template.Item(122, 93, 65, 15, 241, 0x81, "", child | tab | 0x80, 0x200);
-        template.Item(190, 91, 150, 19, SliderId, 0, "全局不透明度", child | tab | 0x10, className: "msctls_trackbar32");
-        template.Item(122, 119, 62, 14, 244, 0x82, "默认格子配色", child);
-        template.Item(186, 116, 125, 100, PaletteId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 142, 65, 14, 247, 0x82, "外框圆角（DIP）", child);
-        template.Item(192, 139, 34, 15, CornerRadiusId, 0x81, "", child | tab | 0x2080, 0x200);
-        template.Item(232, 142, 62, 14, 251, 0x82, "贴边触发距离", child);
-        template.Item(294, 139, 46, 64, EdgeDistanceId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 184, 42, 14, 253, 0x82, "格子字号", child);
-        template.Item(165, 181, 48, 64, TextSizeId, 0x85, "", child | tab | 0x200003);
-        template.Item(218, 184, 42, 14, 255, 0x82, "格子字体", child);
-        template.Item(261, 181, 79, 64, FontFamilyId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 162, 68, 12, 249, 0x82, "自动折叠延迟", child);
-        template.Item(192, 158, 100, 65, DelayId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 31, 218, 16, RuleAutomaticId, 0x80, "新文件自动归类", child | tab | 3);
-        template.Item(122, 51, 218, 12, RuleExclusionLabelId, 0x82, "排除文件名（通配符，每行一个）", child);
-        template.Item(122, 64, 218, 28, RuleExclusionId, 0x81, "", child | tab | 0x002010c4, 0x200);
-        template.Item(122, 96, 218, 12, RuleListLabelId, 0x82, "自定义规则（从上到下优先匹配）", child);
-        template.Item(122, 109, 218, 40, RuleListId, 0x83, "", child | tab | 0x00200001, 0x200);
-        template.Item(122, 151, 42, 16, AddRuleId, 0x80, "新增…", child | tab);
-        template.Item(166, 151, 42, 16, EditRuleId, 0x80, "编辑…", child | tab);
-        template.Item(210, 151, 42, 16, DeleteRuleId, 0x80, "删除", child | tab);
-        template.Item(254, 151, 42, 16, MoveRuleUpId, 0x80, "上移", child | tab);
-        template.Item(298, 151, 42, 16, MoveRuleDownId, 0x80, "下移", child | tab);
-        template.Item(236, 34, 104, 12, RulesStateId, 0x82, "", child);
-
-        template.Item(122, 35, 218, 16, 101, 0x80, "显示农历与节气", child | tab | 3);
-        template.Item(122, 54, 218, 16, 102, 0x80, "显示节假日和调休上班标记", child | tab | 3);
-        template.Item(122, 73, 110, 16, TodoFoldId, 0x80, "自动折叠已完成待办", child | tab | 3);
-        template.Item(239, 73, 101, 16, ReminderSoundId, 0x80, "提醒提示音", child | tab | 3);
-        template.Item(122, 96, 105, 12, NoteDefaultColorLabelId, 0x82, "默认便签配色", child);
-        template.Item(122, 110, 106, 105, NoteDefaultColorId, 0x85, "", child | tab | 0x200003);
-        template.Item(239, 96, 101, 12, NoteDefaultSizeLabelId, 0x82, "默认便签字号", child);
-        template.Item(239, 110, 101, 105, NoteDefaultSizeId, 0x85, "", child | tab | 0x200003);
-        template.Item(122, 135, 218, 12, 200, 0x82, "轻办公同步目录", child);
-        template.Item(122, 150, 156, 15, SyncFolderId, 0x81, "", child | tab | 0x80, 0x200);
-        template.Item(285, 149, 55, 17, PickFolderId, 0x80, "选择目录…", child | tab);
-        template.Item(122, 172, 55, 17, SynchronizeId, 0x80, "立即同步", child | tab);
-        template.Item(183, 172, 157, 32, SyncStatusId, 0x82, "", child);
-
         if (hasSearch)
         {
             short searchHotkeyWidth = noteHotkey ? (short)104 : (short)218;
-            template.Item(122, 32, searchHotkeyWidth, 12, 105, 0x82, "快捷搜索组合键", child);
-            template.Item(122, 46, searchHotkeyWidth, 15, 106, 0x81, tray!.SearchShortcut, child | tab | 0x80, 0x200);
+            controls.Item(122, 32, searchHotkeyWidth, 12, 105, "Static", "快捷搜索组合键", Child);
+            controls.Item(122, 46, searchHotkeyWidth, 15, 106, "Edit", tray!.SearchShortcut, Child | Tab | 0x80, 0x200);
         }
         if (noteHotkey)
         {
             short left = hasSearch ? (short)236 : (short)122;
-            template.Item(left, 32, 104, 12, NoteHotkeyLabelId, 0x82, "新建便签（留空停用）", child);
-            template.Item(left, 46, 104, 15, NoteHotkeyFieldId, 0x81, tray!.NewNoteShortcut, child | tab | 0x80, 0x200);
+            controls.Item(left, 32, 104, 12, NoteHotkeyLabelId, "Static", "新建便签（留空停用）", Child);
+            controls.Item(left, 46, 104, 15, NoteHotkeyFieldId, "Edit", tray!.NewNoteShortcut, Child | Tab | 0x80, 0x200);
         }
         if (visibilityHotkey)
         {
             short row = hasSearch || noteHotkey ? (short)67 : (short)32;
-            template.Item(122, row, 218, 12, VisibilityHotkeyLabelId, 0x82, "桌面图标显隐（留空停用）", child);
-            template.Item(122, (short)(row + 14), 104, 15, VisibilityHotkeyFieldId, 0x81, tray!.VisibilityShortcut, child | tab | 0x80, 0x200);
+            controls.Item(122, row, 218, 12, VisibilityHotkeyLabelId, "Static", "桌面图标显隐（留空停用）", Child);
+            controls.Item(122, (short)(row + 14), 104, 15, VisibilityHotkeyFieldId, "Edit", tray!.VisibilityShortcut, Child | Tab | 0x80, 0x200);
         }
         if (hasSearch)
         {
             int offset = visibilityHotkey ? 36 : 0;
-            template.Item(122, (short)(65 + offset), 218, 16, 109, 0x80, "优先使用 Everything", child | tab | 3);
-            template.Item(122, (short)(86 + offset), 218, 12, 107, 0x82, "本地索引目录（每行一个，留空关闭）", child);
-            template.Item(122, (short)(100 + offset), 218, 37, 108, 0x81, string.Join(Environment.NewLine, roots), child | tab | 0x002010c4, 0x200);
+            controls.Item(122, (short)(65 + offset), 218, 16, 109, "Button", "优先使用 Everything", Child | Tab | 3);
+            controls.Item(122, (short)(86 + offset), 218, 12, 107, "Static", "本地索引目录（每行一个，留空关闭）", Child);
+            controls.Item(122, (short)(100 + offset), 218, 37, 108, "Edit", string.Join(Environment.NewLine, roots), Child | Tab | 0x002010c4, 0x200);
             if (canRebuild)
             {
-                template.Item(122, (short)(144 + offset), 87, 18, RebuildId, 0x80, "重建本地索引", child | tab);
-                template.Item(215, (short)(147 + offset), 125, 16, RebuildStatusId, 0x82, "", child);
+                controls.Item(122, (short)(144 + offset), 87, 18, RebuildId, "Button", "重建本地索引", Child | Tab);
+                controls.Item(215, (short)(147 + offset), 125, 16, RebuildStatusId, "Static", "", Child);
             }
         }
-        template.Item(236, 215, 49, 18, 1, 0x80, "保存", child | visible | tab | 1);
-        template.Item(291, 215, 49, 18, 2, 0x80, "取消", child | visible | tab);
-        return template;
     }
 
     private void InitializeNavigation(nint hwnd)
@@ -150,18 +159,31 @@ internal sealed partial class SettingsCenter
         if ((uint)page >= PageNames.Length || page == selectedPage)
             return;
 
+        try
+        {
+            CreatePage(hwnd, page);
+        }
+        catch (Win32Exception)
+        {
+            SendMessageW(GetDlgItem(hwnd, NavigationId), 0x186, unchecked((nuint)selectedPage), 0);
+            throw;
+        }
         foreach (int control in PageControls(selectedPage))
-            ShowWindow(GetDlgItem(hwnd, control), 0);
+        {
+            nint item = GetDlgItem(hwnd, control);
+            if (item != 0)
+                ShowWindow(item, 0);
+        }
         selectedPage = page;
         SetWindowTextW(GetDlgItem(hwnd, PageTitleId), PageNames[page]);
-        if (page == 0)
+        if (page == GeneralPage)
         {
             InitializeDesktopDoubleClick(hwnd);
             InitializeDesktopMenu(hwnd);
         }
-        if (page == 1)
+        if (page == AppearancePage)
             ShowAppearanceStatus(hwnd);
-        if (page == 2)
+        if (page == RulesPage)
             ShowRulesPolicy(hwnd);
         foreach (int control in PageControls(page))
         {
@@ -171,17 +193,97 @@ internal sealed partial class SettingsCenter
         }
     }
 
+    private bool HasPage(int page) => (createdPages & (1 << page)) != 0;
+
+    private void CreatePage(nint hwnd, int page)
+    {
+        if (HasPage(page))
+            return;
+
+        var controls = new PageItems(hwnd, GetDlgItem(hwnd, PageTitleId));
+        try
+        {
+            switch (page)
+            {
+                case AppearancePage:
+                    CreateAppearancePage(controls);
+                    break;
+                case RulesPage:
+                    CreateRulesPage(controls);
+                    break;
+                case WidgetsPage:
+                    CreateWidgetsPage(controls);
+                    InitializeWidgets(hwnd);
+                    break;
+                case SearchPage:
+                    CreateSearchPage(controls);
+                    if (GetDlgItem(hwnd, 109) != 0)
+                        CheckDlgButton(hwnd, 109, preferEverything ? 1u : 0u);
+                    break;
+            }
+        }
+        catch (Win32Exception)
+        {
+            foreach (int control in PageControls(page))
+            {
+                nint item = GetDlgItem(hwnd, control);
+                if (item != 0)
+                    DestroyWindow(item);
+            }
+            throw;
+        }
+        createdPages |= 1 << page;
+    }
+
+    private ref struct PageItems(nint dialog, nint previous)
+    {
+        private readonly nint font = SendMessageW(dialog, 0x31, 0, 0); // WM_GETFONT
+
+        internal void Item(short x, short y, short width, short height, ushort id, string className, string title,
+            uint style, uint extended = 0)
+        {
+            var rect = new DialogRect { Left = x, Top = y, Right = width, Bottom = height };
+            if (!MapDialogRect(dialog, ref rect))
+                throw new Win32Exception();
+
+            const uint noParentNotify = 4;
+            nint item = CreateWindowExW(extended | noParentNotify, className, title, style, rect.Left, rect.Top,
+                rect.Right, rect.Bottom, dialog, id, GetModuleHandleW(null), 0);
+            if (item == 0)
+                throw new Win32Exception();
+
+            SendMessageW(item, 0x30, (nuint)font, 0); // WM_SETFONT
+            // The native dialog finds labels and tab stops by child window order.
+            const uint keepPositionSizeAndFocus = 0x13;
+            if (!SetWindowPos(item, previous, 0, 0, 0, 0, keepPositionSizeAndFocus))
+                throw new Win32Exception();
+            previous = item;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DialogRect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32", SetLastError = true)]
+    private static extern bool MapDialogRect(nint dialog, ref DialogRect rect);
+    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern nint CreateWindowExW(uint extended, string className, string title, uint style,
+        int x, int y, int width, int height, nint parent, nint id, nint module, nint data);
+    [DllImport("user32", SetLastError = true)]
+    private static extern bool SetWindowPos(nint item, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32")] private static extern bool DestroyWindow(nint item);
+
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
-        0 => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId, DoubleClickWidgetsId,
+        GeneralPage => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId, DoubleClickWidgetsId,
             DesktopMenuSettingId, ConflictDetectionSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
-        1 => [AppearanceThemeId, ThemeModeId, MaterialLabelId, MaterialId, AppearanceIconSizeId, IconSizeId, 240, 241,
+        AppearancePage => [AppearanceThemeId, ThemeModeId, MaterialLabelId, MaterialId, AppearanceIconSizeId, IconSizeId, 240, 241,
             SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId, 255, FontFamilyId],
-        2 => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
+        RulesPage => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
-        3 => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
+        WidgetsPage => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
             NoteDefaultSizeId, 200, SyncFolderId, PickFolderId, SynchronizeId, SyncStatusId],
-        4 => [105, 106, NoteHotkeyLabelId, NoteHotkeyFieldId, VisibilityHotkeyLabelId, VisibilityHotkeyFieldId, 109, 107, 108, RebuildId, RebuildStatusId],
+        SearchPage => [105, 106, NoteHotkeyLabelId, NoteHotkeyFieldId, VisibilityHotkeyLabelId, VisibilityHotkeyFieldId, 109, 107, 108, RebuildId, RebuildStatusId],
         _ => []
     };
 

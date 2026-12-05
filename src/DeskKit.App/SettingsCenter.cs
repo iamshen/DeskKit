@@ -44,7 +44,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 preferEverything = tray?.HasSearch == true && FileSearchRoots.PreferEverything(document, previewSearch),
                 syncFolder = WidgetSyncFolder.FromDocument(document), todoDisplay = TodoDisplay.FromDocument(document),
                 reminderSound = WidgetReminderSound.FromDocument(document), noteDefaults = NoteDefaults.FromDocument(document) };
-            using var template = center.BuildPages();
+            using var template = center.BuildInitialDialog();
             var state = GCHandle.Alloc(center);
             try
             {
@@ -60,10 +60,28 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         }
     }
 
-    private void Save(nint hwnd, CalendarDisplay value, bool startAtLogin, string? folder)
+    private void Save(nint hwnd)
     {
         SaveAppearance(hwnd);
         SaveDesktopDoubleClick(hwnd);
+        if (HasPage(SearchPage))
+            SaveSearch(hwnd);
+        SaveRulesPolicy(hwnd);
+        SaveDesktopMenu(hwnd);
+        SaveConflictDetection(hwnd);
+        if (HasPage(WidgetsPage))
+            SaveWidgets(hwnd);
+
+        bool startAtLogin = IsDlgButtonChecked(hwnd, 104) == 1;
+        if (startAtLogin != loginEnabled)
+        {
+            LoginStartup.SetEnabled(Registry.CurrentUser, Executable, startAtLogin);
+            loginEnabled = startAtLogin;
+        }
+    }
+
+    private void SaveSearch(nint hwnd)
+    {
         if (tray?.HasSearch == true)
         {
             int size = GetWindowTextLengthW(GetDlgItem(hwnd, 108)) + 1;
@@ -98,10 +116,12 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             if (visibilityChord != tray.VisibilityShortcut)
                 tray.ChangeVisibilityHotkey(directory, visibilityChord);
         }
-        SaveRulesPolicy(hwnd);
-        SaveDesktopMenu(hwnd);
-        SaveConflictDetection(hwnd);
-        SaveFolder(folder);
+    }
+
+    private void SaveWidgets(nint hwnd)
+    {
+        SaveFolder(ReadFolder(hwnd, verify: false));
+        var value = new CalendarDisplay(IsDlgButtonChecked(hwnd, 101) == 1, IsDlgButtonChecked(hwnd, 102) == 1);
         SaveNoteDefaults(hwnd);
         var nextTodoDisplay = new TodoDisplay(IsDlgButtonChecked(hwnd, TodoFoldId) == 1);
         if (nextTodoDisplay != todoDisplay)
@@ -122,11 +142,6 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             value.Save(directory);
             initial = value;
             apply(value);
-        }
-        if (startAtLogin != loginEnabled)
-        {
-            LoginStartup.SetEnabled(Registry.CurrentUser, Executable, startAtLogin);
-            loginEnabled = startAtLogin;
         }
     }
 
@@ -190,6 +205,18 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     internal static bool IsSettingsError(Exception error) => error is InvalidDataException or ArgumentException or
         System.Security.SecurityException or System.Text.Json.JsonException || TodoPanel.IsOperationError(error);
 
+    private void InitializeWidgets(nint hwnd)
+    {
+        CheckDlgButton(hwnd, 101, initial.Lunar ? 1u : 0u);
+        CheckDlgButton(hwnd, 102, initial.Holidays ? 1u : 0u);
+        CheckDlgButton(hwnd, TodoFoldId, todoDisplay.AutoCollapseCompleted ? 1u : 0u);
+        CheckDlgButton(hwnd, ReminderSoundId, reminderSound.Enabled ? 1u : 0u);
+        InitializeNoteDefaults(hwnd);
+        SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), syncFolder ?? "");
+        if (HasPendingImport())
+            SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), PendingImportStatus);
+    }
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint Proc(nint hwnd, uint message, nuint wp, nint lp)
     {
@@ -200,15 +227,6 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             SetWindowLongPtrW(hwnd, offset, lp);
             var center = (SettingsCenter)GCHandle.FromIntPtr(lp).Target!;
             CheckDlgButton(hwnd, 104, center.loginEnabled ? 1u : 0u);
-            CheckDlgButton(hwnd, 101, center.initial.Lunar ? 1u : 0u);
-            CheckDlgButton(hwnd, 102, center.initial.Holidays ? 1u : 0u);
-            CheckDlgButton(hwnd, TodoFoldId, center.todoDisplay.AutoCollapseCompleted ? 1u : 0u);
-            CheckDlgButton(hwnd, ReminderSoundId, center.reminderSound.Enabled ? 1u : 0u);
-            center.InitializeNoteDefaults(hwnd);
-            SetWindowTextW(GetDlgItem(hwnd, SyncFolderId), center.syncFolder ?? "");
-            if (center.HasPendingImport())
-                SetWindowTextW(GetDlgItem(hwnd, SyncStatusId), center.PendingImportStatus);
-            if (GetDlgItem(hwnd, 109) != 0) CheckDlgButton(hwnd, 109, center.preferEverything ? 1u : 0u);
             CheckDlgButton(hwnd, ConflictDetectionSettingId, center.originalConflictDetection ? 1u : 0u);
             center.InitializeNavigation(hwnd);
             return 1;
@@ -276,12 +294,11 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                     center.Synchronize(hwnd, ReadFolder(hwnd, verify: true));
                     break;
                 case 1:
-                    center.Save(hwnd, new(IsDlgButtonChecked(hwnd, 101) == 1, IsDlgButtonChecked(hwnd, 102) == 1),
-                        IsDlgButtonChecked(hwnd, 104) == 1, ReadFolder(hwnd, verify: false));
+                    center.Save(hwnd);
                     EndDialog(hwnd, 1);
                     break;
                 default:
-                    return center.selectedPage == 2 && center.RuleCommand(hwnd, wp) ? 1 : 0;
+                    return center.selectedPage == RulesPage && center.RuleCommand(hwnd, wp) ? 1 : 0;
             }
         }
         catch (Exception error) when (IsSettingsError(error))
@@ -291,6 +308,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 OpenDataDirectoryId => "无法打开数据目录",
                 ExportLayoutBackupId => "无法导出备份",
                 ImportLayoutBackupId => "无法导入备份",
+                PageSelectionChanged => "无法打开设置页",
                 _ => "无法保存设置"
             };
             MessageBoxW(hwnd, error.Message, title, 0x10);

@@ -14,8 +14,10 @@ from settings_window import APPEARANCE, GENERAL, RULES, SEARCH, WIDGETS, navigat
 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
 visible = api("IsWindowVisible", w.BOOL, w.HWND)
+next_tab = api("GetNextDlgTabItem", w.HWND, w.HWND, w.HWND, w.BOOL)
 exe = root / "DeskKit.App" / publish / "DeskKit.exe"
 titles = ["常规设置", "外观与格子", "整理规则", "轻办公组件", "快捷键与搜索"]
+first_tab = [104, 242, 119, 101, 106]
 
 
 class GuiThreadInfo(c.Structure):
@@ -100,7 +102,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
     scope = data / "测试索引范围"
     scope.mkdir()
     settings_path = data / "settings.json"
-    original = {"calendar": {"future": 17}, "search": {"index_roots": []}}
+    original = {"calendar": {"future": 17, "show_holidays": False}, "search": {"index_roots": []}}
     settings_path.write_text(json.dumps(original), encoding="utf8")
     (data / "layout.json").write_text('{"version":2,"theme":{"mode":"dark","icon_size":48},"displays":[]}', encoding="utf8")
     (data / "rules.json").write_text('{"version":2,"auto_organize_new_files":false,"rules":[]}', encoding="utf8")
@@ -108,8 +110,14 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
     try:
         tray = owned(process, "DeskKit.Tray")
         dialog, nav = settings(process, tray)
+        assert all(not child(dialog, control) for control in first_tab[1:])
+        before_save = settings_path.read_bytes()
+        close(dialog, 1)
+        assert settings_path.read_bytes() == before_save
+
+        dialog, nav = settings(process, tray)
         assert msaa_names(nav) == ["设置类别", *titles]
-        assert visible(child(dialog, 104)) and not visible(child(dialog, 101))
+        assert visible(child(dialog, 104)) and all(not child(dialog, control) for control in first_tab[1:])
         send(dialog, 0x28, nav, 1)  # WM_NEXTDLGCTL: explicitly set keyboard focus.
         wait(lambda: focus_of(dialog) == nav, "The category list did not receive focus")
         send(dialog, 0x28, 0, 0)  # Next tab stop in the native dialog.
@@ -118,7 +126,11 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
 
         for index in (APPEARANCE, RULES, WIDGETS, SEARCH):
             assert post(nav, 0x100, 0x28, 0)  # Down Arrow delivered to the native LISTBOX.
-            wait(lambda: text(child(dialog, 114)) == titles[index], f"Keyboard navigation failed for {titles[index]}")
+            wait(lambda: text(child(dialog, 114)) == titles[index] and visible(child(dialog, first_tab[index])),
+                 f"Keyboard navigation failed for {titles[index]}")
+            assert focus_of(dialog) == nav
+            assert next_tab(dialog, nav, False) == child(dialog, first_tab[index])
+            assert all(not child(dialog, control) for control in first_tab[index + 1:])
             if index == APPEARANCE:
                 assert text(child(dialog, 116)) == "格子主题" and send(child(dialog, 242), 0x147, 0, 0) == 2 and text(child(dialog, 117)) == "全局图标大小" and send(child(dialog, 243), 0x147, 0, 0) == 2
             if index == RULES:
@@ -132,6 +144,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
         select_page(dialog, WIDGETS)
         lunar = child(dialog, 101)
         assert visible(lunar) and not visible(child(dialog, 108))
+        assert send(child(dialog, 102), 0xf0, 0, 0) == 0
         assert post(lunar, 0xf5, 0, 0)
         wait(lambda: send(lunar, 0xf0, 0, 0) == 0, "Calendar draft did not toggle")
         select_page(dialog, SEARCH)
@@ -141,11 +154,12 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
         close(dialog, 1)
         assert not is_window(nav) and not is_window(lunar)
         assert json.loads(settings_path.read_text(encoding="utf8")) == {
-            "calendar": {"future": 17, "show_lunar": False, "show_holidays": True},
+            "calendar": {"future": 17, "show_lunar": False, "show_holidays": False},
             "search": {"index_roots": [str(scope)]},
         }
 
         reopened, nav = settings(process, tray)
+        assert all(not child(reopened, control) for control in first_tab[1:])
         select_page(reopened, WIDGETS)
         assert send(child(reopened, 101), 0xf0, 0, 0) == 0
         assert post(child(reopened, 101), 0xf5, 0, 0)
@@ -157,4 +171,4 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
             process.kill()
             process.wait(timeout=5)
 
-print("PASS: five MSAA-named pages, keyboard arrows and tab order, cross-page drafts, Save/Cancel and native window destruction")
+print("PASS: lazy native pages, MSAA names, keyboard order, cross-page drafts, unopened settings, Save/Cancel and window destruction")
