@@ -229,26 +229,31 @@ def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_win
 
             page_samples = {}
 
-            def take_pages(phase, working_set=None):
-                if working_set is None:
+            def take_pages(phase, *, settled=False):
+                if not settled:
                     time.sleep(1.35)
-                    working_set = probe.memory(process, guard)
-                stage = dict(working_set=working_set)
+                start = probe.ticks()
+                working_set = probe.memory(process, guard)
+                complete = probe.ticks()
+                offsets = {}
+                stage = dict(working_set=working_set, working_set_read_ms=probe.milliseconds(start, complete),
+                             page_snapshot_after_working_set_ms=offsets)
                 for name, handle in (("host", int(process._handle)), ("guard", guard)):
                     try:
+                        offsets[name] = probe.milliseconds(complete, probe.ticks())
                         stage[name] = capture_pages(handle, detailed=True)
                     except OSError as error:
                         stage[name] = {"error": str(error)}
                 page_samples[phase] = stage
+                return working_set
 
             if sync_lock is not None:
                 probe.wait_for(sync_lock.exists, "Installed host did not observe the configured sync directory")
             if prepare_restored_note is not None:
                 prepare_restored_note(note)
             time.sleep(5)
-            first_idle = probe.memory(process, guard)
-            if capture_pages:
-                take_pages("first_idle", first_idle)
+            first_idle = (take_pages("first_idle", settled=True) if capture_pages
+                          else probe.memory(process, guard))
             observations = {}
             if inspect_restored_note is None:
                 probe.close_panel(note)
@@ -265,14 +270,19 @@ def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_win
                     time.sleep(max(0, reference + seconds - 5 - time.monotonic()))
                     elapsed = round(time.monotonic() - reference + 5, 3)
                     phase = f"idle_{seconds}s"
-                    take_pages(phase, combined if seconds == 5 else probe.memory(process, guard))
+                    memory_at_phase = take_pages(phase, settled=True)
+                    if seconds == 5:
+                        combined = memory_at_phase
                     page_samples[phase]["elapsed_seconds"] = elapsed
-            if inspect_restored_note is not None:
-                observations["combined_visible"] = inspect_restored_note(note)
             if idle_series:
                 page_samples["combined_visible"] = page_samples["idle_5s"]
             elif capture_pages:
-                take_pages("combined_visible", combined)
+                combined = take_pages("combined_visible", settled=True)
+            if inspect_restored_note is not None:
+                observations["combined_visible"] = inspect_restored_note(note)
+                if capture_pages:
+                    take_pages("after_note_capture", settled=True)
+                    take_pages("after_note_capture_idle")
             assert icon_state() == hidden
             if inspect_restored_note is None:
                 note = probe.owned(process, "DeskKit.Note", "便签", descendants=True)
