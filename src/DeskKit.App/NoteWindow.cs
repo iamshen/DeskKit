@@ -325,7 +325,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 if (original is null)
                     return;
                 handled = true;
-                relative = store.AttachImage(note.Id, original.Stream, original.Extension);
+                relative = store.AttachImage(note.Id, original.Stream, original.Extension, original.Dispose);
             }
             images.Add(relative);
             imageIndex = images.Count - 1;

@@ -103,7 +103,10 @@ public sealed class NoteStore(string dataDirectory)
     public static bool IsImageExtension(string extension) => extension.ToLowerInvariant() is
         ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".tif" or ".tiff" or ".webp";
 
-    public string AttachImage(string id, Stream original, string extension)
+    public string AttachImage(string id, Stream original, string extension) =>
+        AttachImage(id, original, extension, afterCopy: null);
+
+    public string AttachImage(string id, Stream original, string extension, Action? afterCopy)
     {
         extension = extension.ToLowerInvariant();
         if (!IsImageExtension(extension))
@@ -114,7 +117,13 @@ public sealed class NoteStore(string dataDirectory)
         var image = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try
         {
-            using (image) { original.CopyTo(image); image.Flush(true); }
+            using (image)
+            {
+                original.CopyTo(image);
+                // The caller can release its source before the durable flush and database write.
+                afterCopy?.Invoke();
+                image.Flush(true);
+            }
             if (!Change("""
                 UPDATE notes SET image_paths=json_insert(coalesce(image_paths,'[]'),'$[#]',$image),updated_at=unixepoch()
                 WHERE id=$id AND coalesce(is_deleted,0)=0

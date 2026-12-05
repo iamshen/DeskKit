@@ -5,8 +5,13 @@ namespace DeskKit.App;
 
 internal sealed record NoteImage(Stream Stream, string Extension, Action? Release = null) : IDisposable
 {
+    private bool disposed;
+
     public void Dispose()
     {
+        if (disposed)
+            return;
+        disposed = true;
         try { Stream.Dispose(); }
         finally { Release?.Invoke(); }
     }
