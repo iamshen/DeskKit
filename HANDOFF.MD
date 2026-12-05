@@ -6,7 +6,7 @@
 
 - 实际 MSI 四窗可在 Sandbox 登录命令给安装探针增加 `-WorkingSetPages`，先读原始合计再外部归类。区分已触达系统映像与可回收私有分配，带保护页的私有区仅作候选栈线索。
 
-- 图片便签四窗用 `run-installed-desktop-sandbox.ps1 -ImageNoteSha256 <安装包应用哈希>`。同真实 MSI 在来宾内粘贴 1080p PNG，先采宿主与守护，再读图像像素和屏幕命中。首次可用计时在粘贴之前。快速重开若托盘曾出现后消失，先读原生错误对话框；安装态已定位到固定 `.bin.tmp` 的 CreateFile 打开失败，发生于便签恢复前。恢复写入使用本次 GUID 的 CreateNew 暂存；用 `run-installed-recovery-restart.ps1 -StagingBoundaries` 复验锁住旧文件、清理孤立暂存和真实桌面恢复。
+- 图片便签四窗用 `run-installed-desktop-sandbox.ps1 -ImageNoteSha256 <安装包应用哈希>`。同真实 MSI 在来宾内粘贴 1080p PNG，先采宿主与守护，再读图像像素和屏幕命中。首次可用计时在粘贴之前。1520×873 工作区让较高窗口先摆放，可保留真实四窗尺寸和无遮挡验证。快速重开若托盘曾出现后消失，先读原生错误对话框；安装态已定位到固定 `.bin.tmp` 的 CreateFile 打开失败，发生于便签恢复前。恢复写入使用本次 GUID 的 CreateNew 暂存；用 `run-installed-recovery-restart.ps1 -StagingBoundaries` 复验锁住旧文件、清理孤立暂存和真实桌面恢复。
 
 - 输入归因用普通安装的独立置顶便签区分无焦点显示、取焦、真实输入和失焦。搜索实际失焦可能自动销毁，探针发送关闭前先读回 HWND 是否有效。设置常规页本身就可能触达共享输入映像，首次成本需按窗口顺序测。
 

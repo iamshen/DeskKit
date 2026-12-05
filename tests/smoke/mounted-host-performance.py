@@ -181,7 +181,12 @@ def place_visible(fence, panels):
     area = w.RECT()
     assert system_info(0x30, 0, c.byref(area), 0)  # SPI_GETWORKAREA
     placed = [bounds(fence)]
-    for panel in panels:
+
+    def height(panel):
+        _, top, _, bottom = bounds(panel)
+        return bottom - top
+
+    for panel in sorted(panels, key=height, reverse=True):
         left, top, right, bottom = bounds(panel)
         width, height = right - left, bottom - top
         xs = sorted({area.left + 8, *(item[2] + 8 for item in placed)})

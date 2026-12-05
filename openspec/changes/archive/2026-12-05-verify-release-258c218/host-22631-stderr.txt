@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "E:\Repos\DeskKit-release-258c218\tests\smoke\mounted-host-performance.py", line 435, in <module>
+    main()
+    ~~~~^^
+  File "E:\Repos\DeskKit-release-258c218\tests\smoke\mounted-host-performance.py", line 429, in main
+    assert not any(over.values()), "One or more measurements exceeded the performance target"
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: One or more measurements exceeded the performance target
