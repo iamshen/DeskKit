@@ -263,28 +263,28 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 
     private void ReadPicture()
     {
-        if (note.Collapsed || images.Count == 0 || !GetClientRect(image, out Rect bounds))
-        {
-            picture = null;
-            return;
-        }
-
         try
         {
-            var file = new FileInfo(OriginalPath(images[imageIndex]));
-            var source = new PictureSource(file.FullName, file.Length, file.LastWriteTimeUtc,
-                bounds.Right - 8, bounds.Bottom - 8, GetDpiForWindow(window));
-            if (picture is null || pictureSource != source)
+            if (CurrentPictureSource() is not { } source)
             {
+                StopPicture();
                 picture = null;
-                picture = NotePicture.Read(source.Path, source.Width, source.Height);
-                pictureSource = source;
+                return;
+            }
+            if ((picture is null || pictureSource != source) && pictureRequest?.Source != source)
+            {
+                StopPicture();
+                picture = null;
+                StartPicture(source);
             }
         }
-        catch (Exception error) when (IsOperationError(error)) { picture = null; }
-        string caption = enlarged ? "返回正文" : $"查看图片 {imageIndex + 1}/{images.Count}";
-        SetWindowTextW(image, picture is null && !enlarged ? "图片不可用" : caption);
-        InvalidateRect(image, 0, true);
+        catch (Exception error) when (IsOperationError(error))
+        {
+            StopPicture();
+            picture = null;
+        }
+
+        UpdatePictureCaption();
     }
 
     private string OriginalPath(string relative)
@@ -403,7 +403,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         {
             SetTextColor(item.Dc, ColorRef(colors.Text));
             SetBkMode(item.Dc, 1);
-            DrawTextW(item.Dc, "图片不可用", -1, ref rect, 0x25);
+            DrawTextW(item.Dc, pictureRequest is null ? "图片不可用" : "正在读取图片…", -1, ref rect, 0x25);
         }
         if ((item.State & 0x10) != 0)
             DrawFocusRect(item.Dc, in rect);
@@ -414,6 +414,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         if (disposed)
             return;
         disposed = true;
+        StopPicture();
         fileDrop?.Dispose();
         if (window != 0)
         {
@@ -482,6 +483,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                     if (note.store.SetDeleted(note.note.Id, true))
                         note.Dispose();
                 });
+                return 0;
+            case PictureReadyMessage:
+                note.CompletePicture(wp);
                 return 0;
             case 0x10: // WM_CLOSE
                 note.Dispose();

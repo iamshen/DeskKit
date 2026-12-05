@@ -89,6 +89,9 @@ def measure(app, directory, image, delay):
         assert send(editor, 0xE, 0, 0) == len(content.value)
         sample("body")
         timed("initial_attach", lambda: send(editor, 0x302, 0, 0))
+        deadline = time.monotonic() + 5
+        while text(image_button) == "正在读取图片…" and time.monotonic() < deadline:
+            time.sleep(.01)
         assert text(image_button) == "查看图片 1/1", text(image_button)
         sample("thumbnail")
         for attempt in range(4):

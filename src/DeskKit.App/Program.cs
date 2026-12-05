@@ -17,6 +17,9 @@ internal static class Program
         if (IconRecovery.TryRunWatchdog(args, out var watchdogExitCode))
             return watchdogExitCode;
 
+        if (args is [NotePictureWorker.Switch, var picturePath, var pictureWidth, var pictureHeight])
+            return NotePictureWorker.Run(picturePath, pictureWidth, pictureHeight);
+
         if (args is [RecentShellCommand.Switch])
             return RecentShellCommand.RunWorker();
 

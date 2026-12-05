@@ -110,7 +110,7 @@
 - 图片便签 PNG 解码完成后，验证有效 STA 并按非零宽限两次 COM 清退，WindowsCodecs 映射和约 520–532 KB 驻留均保持到关窗。有图像时优先定位模块生命周期而非看总驻留。见[真实 PNG 对照](openspec/changes/archive/2026-12-05-measure-released-note-codecs/delivery.md)。
 - 单张便签的窗口已存在时复用，首次显示按未删除 ID 点查，和全量枚举共用映射。大库原生夹具先启动空资料，再注入其余记录，可测新建、搜索和回收而不启动成千上万窗口。见[主键点查实测](openspec/changes/archive/2026-12-05-open-note-by-id/delivery.md)。
 
-- 单请求 AOT 便签解码器可以移走宿主约 0.52 MB WindowsCodecs，但放大和换图同步约慢至三倍，调整和关窗后驻留无稳定收益。保留同进程 WIC。[图片解码子进程](openspec/changes/archive/2026-12-05-evaluate-note-image-decoder/delivery.md)。
+- 便签附件异步 WIC 进程仅返回目标 BGRA。宿主或请求结束时关闭输入管道写端，子进程退出。完成消息先按全局编号、当前文件元数据、视口和 DPI 校验；同路径替换重新读取，坏图或删除终止。本机冒烟排开 UI 消息返回与实际像素到达时间。[验证和装机证据](openspec/changes/archive/2026-12-05-evaluate-async-note-image-decode/delivery.md)。
 
 - 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，副本规范为 DELETE 日志模式。运行中导入先保留 SQLite 写事务，再复核本地提交版本并在同一事务导入，SQLite 自行管理活动 WAL。桌面嵌入后，子窗口的禁用状态不足以识别模态编辑，实际编辑作用域须覆盖对话框与保存。用 `python -X utf8 -B tests/smoke/widget-sync-live.py --mounted` 复验草稿、活动 WAL、并发写和同进程刷新。
 
