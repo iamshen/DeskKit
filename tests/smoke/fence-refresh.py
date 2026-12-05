@@ -57,7 +57,7 @@ def milliseconds(start, end):
 
 
 class Preview:
-    def __init__(self, process, window):
+    def __init__(self, process, window, read_frames=True):
         self.process = process
         self.window = window
         self.records = []
@@ -72,7 +72,8 @@ class Preview:
         self.bitmap = create_bitmap(self.screen, self.width, self.height)
         self.previous = select_object(self.memory, self.bitmap)
         self.buffer = c.create_string_buffer(self.width * self.height * 4)
-        threading.Thread(target=self.read_frames, daemon=True).start()
+        if read_frames:
+            threading.Thread(target=self.read_frames, daemon=True).start()
 
     def close(self):
         select_object(self.memory, self.previous)

@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "C:\fixture\tests\installed-missing-startup.py", line 296, in <module>
+    main()
+    ~~~~^^
+  File "C:\fixture\tests\installed-missing-startup.py", line 286, in main
+    errors.append(check_error_boundaries(app, cli, data, cache, desktop, workspace, name))
+                  ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fixture\tests\installed-missing-startup.py", line 216, in check_error_boundaries
+    race = read_write_race(app, cli, data, cache, contents)
+  File "C:\fixture\tests\installed-missing-startup.py", line 180, in read_write_race
+    row = measure(app, cli, data, cache, diagnostic=False, forced=False)
+  File "C:\fixture\tests\installed-missing-startup.py", line 63, in measure
+    files = sorted(p.name for p in data.iterdir())
+                                   ~~~~~~~~~~~~^^
+  File "C:\fixture\python\Lib\pathlib\_local.py", line 576, in iterdir
+    paths = [entry.path for entry in scandir_it]
+                                     ^^^^^^^^^^
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'C:\\Users\\WDAGUtilityAccount\\AppData\\Roaming\\DeskKit'

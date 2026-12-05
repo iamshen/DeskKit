@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "C:\fixture\tests\installed-missing-startup.py", line 289, in <module>
+    main()
+    ~~~~^^
+  File "C:\fixture\tests\installed-missing-startup.py", line 279, in main
+    errors.append(check_error_boundaries(app, cli, data, cache, desktop, workspace, name))
+                  ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fixture\tests\installed-missing-startup.py", line 212, in check_error_boundaries
+    race = read_write_race(app, cli, data, cache, contents)
+  File "C:\fixture\tests\installed-missing-startup.py", line 180, in read_write_race
+    assert not writer.is_alive() and not errors and counts["published"] > 0 and counts["removed"] > 0, (counts, errors)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ({'published': 2, 'removed': 2, 'busy': 0}, ["FileNotFoundError(2, 'No such file or directory')"])

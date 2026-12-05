@@ -1,0 +1,163 @@
+[
+  {
+    "variant": "baseline",
+    "denied": {
+      "title": "DeskKit 无法启动",
+      "text": [
+        "Access to the path 'C:\\Users\\WDAGUtilityAccount\\AppData\\Roaming\\DeskKit\\layout.json' is denied."
+      ]
+    },
+    "corrupt": {
+      "title": "DeskKit 无法启动",
+      "text": [
+        "原生桌面图标恢复快照格式无效，已保留原记录。"
+      ]
+    },
+    "race": {
+      "visible_observed_ms": 170.3,
+      "usable_ms": 280.29,
+      "working_set": {
+        "host": 14028800,
+        "guard": 2805760,
+        "total": 16834560
+      },
+      "host_pages": {
+        "totals": {
+          "private": 1544192,
+          "mapped": 1204224,
+          "image": 11247616
+        },
+        "images": {
+          "deskkit.exe": 2920448,
+          "comctl32.dll": 131072,
+          "apphelp.dll": 147456,
+          "uxtheme.dll": 208896,
+          "version.dll": 24576,
+          "dxcore.dll": 86016,
+          "wintypes.dll": 94208,
+          "windows.storage.dll": 573440,
+          "kernel.appcore.dll": 57344,
+          "ntmarta.dll": 69632,
+          "msvcp_win.dll": 204800,
+          "ucrtbase.dll": 376832,
+          "win32u.dll": 122880,
+          "gdi32full.dll": 208896,
+          "bcryptprimitives.dll": 102400,
+          "bcrypt.dll": 73728,
+          "shcore.dll": 143360,
+          "ole32.dll": 163840,
+          "msvcrt.dll": 266240,
+          "shlwapi.dll": 147456,
+          "sechost.dll": 106496,
+          "rpcrt4.dll": 405504,
+          "gdi32.dll": 147456,
+          "kernel32.dll": 319488,
+          "kernelbase.dll": 782336,
+          "msctf.dll": 167936,
+          "advapi32.dll": 253952,
+          "shell32.dll": 438272,
+          "combase.dll": 520192,
+          "user32.dll": 294912,
+          "imm32.dll": 65536,
+          "ntdll.dll": 1622016
+        }
+      },
+      "data_files": [
+        "layout.json",
+        "settings.json"
+      ],
+      "snapshot_cleared": true,
+      "recovery_ms": 52.11,
+      "exit": "normal",
+      "icon_sha256": "95f89289828008242c49947ba36f5bc31c81cb90a4453d732bf52c4082babe7e",
+      "label_sha256": "9d2701fe98373f81cbadea5e5af4f0cbf1a317572dbce9be8d4dc067c6c6f1ef",
+      "missing": [],
+      "writer": {
+        "published": 174,
+        "removed": 172,
+        "busy": 0
+      }
+    }
+  },
+  {
+    "variant": "candidate",
+    "denied": {
+      "title": "DeskKit 无法启动",
+      "text": [
+        "Access to the path 'C:\\Users\\WDAGUtilityAccount\\AppData\\Roaming\\DeskKit\\layout.json' is denied."
+      ]
+    },
+    "corrupt": {
+      "title": "DeskKit 无法启动",
+      "text": [
+        "原生桌面图标恢复快照格式无效，已保留原记录。"
+      ]
+    },
+    "race": {
+      "visible_observed_ms": 134.77,
+      "usable_ms": 272.25,
+      "working_set": {
+        "host": 15343616,
+        "guard": 2576384,
+        "total": 17920000
+      },
+      "host_pages": {
+        "totals": {
+          "private": 1536000,
+          "mapped": 1241088,
+          "image": 12533760
+        },
+        "images": {
+          "deskkit.exe": 2809856,
+          "comctl32.dll": 131072,
+          "dataexchange.dll": 106496,
+          "apphelp.dll": 106496,
+          "uxtheme.dll": 208896,
+          "twinapi.appcore.dll": 335872,
+          "version.dll": 24576,
+          "dxcore.dll": 86016,
+          "wintypes.dll": 94208,
+          "windows.storage.dll": 573440,
+          "kernel.appcore.dll": 57344,
+          "ntmarta.dll": 69632,
+          "win32queryhost.sandbox.dll": 20480,
+          "msvcp_win.dll": 204800,
+          "ucrtbase.dll": 376832,
+          "win32u.dll": 122880,
+          "gdi32full.dll": 208896,
+          "bcryptprimitives.dll": 102400,
+          "bcrypt.dll": 73728,
+          "shcore.dll": 143360,
+          "ole32.dll": 217088,
+          "msvcrt.dll": 266240,
+          "shlwapi.dll": 147456,
+          "sechost.dll": 176128,
+          "rpcrt4.dll": 495616,
+          "gdi32.dll": 147456,
+          "kernel32.dll": 315392,
+          "kernelbase.dll": 794624,
+          "msctf.dll": 167936,
+          "advapi32.dll": 253952,
+          "shell32.dll": 438272,
+          "combase.dll": 1130496,
+          "clbcatq.dll": 143360,
+          "user32.dll": 294912,
+          "imm32.dll": 65536,
+          "ntdll.dll": 1622016
+        }
+      },
+      "data_files": [],
+      "snapshot_cleared": true,
+      "recovery_ms": 70.28,
+      "exit": "normal",
+      "icon_sha256": "7c2b8e47ad44ca8a420ee76699020d3775105bd550b432e0e307a3192fe86414",
+      "label_sha256": "8d0c93ac6fd47cc0994129a252eb05c81b5213103d86bb19715da534e73bdc2b",
+      "missing": [],
+      "writer": {
+        "published": 174,
+        "removed": 174,
+        "busy": 0
+      }
+    }
+  }
+]
