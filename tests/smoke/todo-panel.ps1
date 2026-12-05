@@ -94,7 +94,7 @@ function Find-OwnedWindow($type, $caption) {
 }
 
 function Open-Panel {
-    if (![TodoWindow]::PostMessage($tray, 0x111, [IntPtr]7, [IntPtr]::Zero)) { throw 'Could not invoke tray command' }
+    [void][TodoWindow]::SendMessage($tray, 0x111, [IntPtr]7, [IntPtr]::Zero)
     Find-OwnedWindow '#32770' $title
 }
 

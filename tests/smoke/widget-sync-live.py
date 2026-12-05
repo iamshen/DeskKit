@@ -39,7 +39,8 @@ def command(*arguments):
 
 def profile(location, share):
     location.mkdir(exist_ok=True)
-    (location / "settings.json").write_text(json.dumps({"widgets": {"sync_directory": str(share)}}), encoding="utf-8")
+    (location / "settings.json").write_text(
+        json.dumps({"widgets": {"sync_directory": str(share), "todo_auto_collapse": True}}), encoding="utf-8")
 
 
 @contextmanager
@@ -116,13 +117,14 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-live-") as temporar
         tray = owned(process, "DeskKit.Tray")
         initial_note = owned(process, "DeskKit.Note", "同步便签", descendants=args.mounted)
         assert contents(child(initial_note, 302), 0x0D) == "original note body"
-        assert post(tray, 0x111, 7, 0)
+        send(tray, 0x111, 7, 0)
         todo = owned(process, "#32770", "待办", descendants=args.mounted)
         todo_input, todo_list = child(todo, 102), child(todo, 104)
         assert send(todo_list, 0x186, 0, 0) == 0  # LB_SETCURSEL on the original task
-        assert post(tray, 0x111, 10, 0)
+        send(tray, 0x111, 10, 0)
         calendar = owned(process, "#32770", "桌面月历", descendants=args.mounted)
         event_list = child(calendar, 6)
+        assert todo_input and todo_list and event_list
 
         now = int(datetime.now().replace(hour=13, minute=0, second=0).timestamp())
         command("--event", source, "add", "incoming event", str(now), str(now + 600))
@@ -152,7 +154,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-live-") as temporar
             refreshed = list_items(todo_list)
             selected = send(todo_list, 0x188, 0, 0)  # LB_GETCURSEL
             assert selected == 1 and refreshed[selected] == "未完成：original todo", (selected, refreshed)
-            assert any("incoming event" in row for row in list_items(event_list)), list_items(event_list)
+            await_result(lambda: any("incoming event" in row for row in list_items(event_list)),
+                         "running calendar did not refresh")
             updated_note = owned(process, "DeskKit.Note", "更新的同步便签", descendants=args.mounted)
             assert contents(child(updated_note, 302), 0x0D) == "incoming note body"
             assert reader.execute("SELECT count(*) FROM todos").fetchone() == (1,)
@@ -166,7 +169,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-live-") as temporar
         assert post(details, 0x111, 2, 0)
         await_result(lambda: not is_window(details), "todo editor did not close")
 
-        command("--todo", source, "add", "default", "third incoming todo")
+        completed_id = command("--todo", source, "add", "default", "third incoming todo")
+        command("--todo", source, "done", completed_id)
         publish_revision(source)
         set_text(todo_input, "unsaved todo draft")
         assert post(tray, 0x111, 11, 0)
@@ -185,8 +189,13 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-live-") as temporar
         send(note_body, 0x010E, 0, 0)  # WM_IME_ENDCOMPOSITION
         await_result(lambda: any("third incoming todo" in row for row in list_items(child(search, 205))),
                      "open search results did not refresh")
+        fold = child(todo, 110)
+        assert text(fold) == "展开已完成（1）"
+        assert all("third incoming todo" not in row for row in list_items(todo_list))
         assert is_window(search)
         send(search, 0x10, 0, 0)
+        send(fold, 0xf5, 0, 0)
+        assert "已完成：third incoming todo" in list_items(todo_list)
 
         command("--todo", source, "add", "default", "competing remote todo")
         publish_revision(source)

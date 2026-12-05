@@ -4,6 +4,8 @@
 
 - 提醒扫描只读，回执表在真正投递后按需写入。稳定回滚库可缓存首次可能提醒的下界，须同时核对文件标识和事务代数。达到下界、WAL 或未知版本时恢复原扫描。不可持久打开 SQLite。安装复验用 `run-installed-reminder-polling-sandbox.ps1 -VerifyTimers` 读五秒周期计数并覆盖同尺寸同 mtime 换库。
 
+- 待办折叠读取用一条 SQLite 语句共享窄匹配集，计数、搜索定位和显示行处于同一快照。复验须覆盖仅有历史的清单、旧数据 NULL、并发 WAL 及搜索命中完成项。[折叠读取与窗口实测](openspec/changes/archive/2026-12-05-read-folded-todo-summary/delivery.md)。
+
 - 实际 MSI 四窗可在 Sandbox 登录命令给安装探针增加 `-WorkingSetPages`，连续读宿主原始合计和分类，之后才做便签 `PrintWindow`。22621 的像素读回短时触达约 3.1–3.3 MB，静置样本须在调用前记录。带保护页的私有区仅作候选栈线索。见[1.0.11 页归因](openspec/changes/archive/2026-12-05-attribute-current-installed-m5/delivery.md)。
 
 - 图片便签四窗用 `run-installed-desktop-sandbox.ps1 -ImageNoteSha256 <安装包应用哈希>`。同真实 MSI 在来宾内粘贴 1080p PNG，先采宿主与守护，再读图像像素和屏幕命中。首次可用计时在粘贴之前。1520×873 工作区让较高窗口先摆放，可保留真实四窗尺寸和无遮挡验证。快速重开若托盘曾出现后消失，先读原生错误对话框；安装态已定位到固定 `.bin.tmp` 的 CreateFile 打开失败，发生于便签恢复前。恢复写入使用本次 GUID 的 CreateNew 暂存；用 `run-installed-recovery-restart.ps1 -StagingBoundaries` 复验锁住旧文件、清理孤立暂存和真实桌面恢复。

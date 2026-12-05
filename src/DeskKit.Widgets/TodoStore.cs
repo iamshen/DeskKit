@@ -142,41 +142,95 @@ public sealed partial class TodoStore(string dataDirectory)
 
     public IReadOnlyList<TodoItem> List(string list) => Read(TodoView.List, list);
 
+    private const string ItemColumns = """
+        todos.id,coalesce(nullif(todos.list_name,''),$default),todos.content,coalesce(todos.is_completed,0),
+        coalesce(todos.priority,1),todos.due_date,todos.repeat_rule,
+        EXISTS (SELECT 1 FROM todo_dialog_reminders dialog WHERE dialog.task_id=todos.id)
+        """;
+    private const string ViewFilter = """
+        CASE $view
+            WHEN 0 THEN 1
+            WHEN 1 THEN due_date >= $day AND due_date < $next
+            WHEN 2 THEN coalesce(is_completed,0)=1
+            WHEN 3 THEN coalesce(nullif(list_name,''),$default)=$list
+        END
+        """;
+    private const string ItemOrder = """
+        ORDER BY coalesce(todos.is_completed,0),coalesce(todos.priority,1) DESC,todos.created_at,todos.rowid
+        """;
+
     public IReadOnlyList<TodoItem> Read(TodoView view, string? list = null)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT id,coalesce(nullif(list_name,''),$default),content,coalesce(is_completed,0),coalesce(priority,1),due_date,repeat_rule,
-              EXISTS (SELECT 1 FROM todo_dialog_reminders dialog WHERE dialog.task_id=todos.id) FROM todos
-            WHERE CASE $view
-                WHEN 0 THEN 1
-                WHEN 1 THEN due_date >= $day AND due_date < $next
-                WHEN 2 THEN coalesce(is_completed,0)=1
-                WHEN 3 THEN coalesce(nullif(list_name,''),$default)=$list
-            END
-            ORDER BY coalesce(is_completed,0),coalesce(priority,1) DESC,created_at,rowid;
+        command.CommandText = $"""
+            SELECT {ItemColumns} FROM todos
+            WHERE {ViewFilter}
+            {ItemOrder};
             """;
+        BindView(command, view, list);
+        using var rows = command.ExecuteReader();
+        List<TodoItem> result = [];
+        while (rows.Read())
+            result.Add(ReadItem(rows));
+        return result;
+    }
+
+    public (IReadOnlyList<TodoItem> Items, int Completed, bool RevealCompleted) ReadFolded(
+        TodoView view, string? list, string? revealId)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        // Reuse a narrow scan for the summary and fetch full records only when visible.
+        command.CommandText = $"""
+            WITH matched AS MATERIALIZED (
+                SELECT rowid AS item_rowid,coalesce(is_completed,0) AS completed FROM todos
+                WHERE {ViewFilter}
+            ), summary AS (
+                SELECT count(*) FILTER (WHERE completed<>0) AS completed_count,
+                    coalesce(max(completed<>0 AND item_rowid=(SELECT rowid FROM todos WHERE id=$reveal)),0) AS reveal
+                FROM matched
+            )
+            SELECT {ItemColumns},summary.completed_count,summary.reveal
+            FROM summary
+            LEFT JOIN matched ON matched.completed=0 OR summary.reveal
+            LEFT JOIN todos ON todos.rowid=matched.item_rowid
+            {ItemOrder};
+            """;
+        BindView(command, view, list);
+        command.Parameters.AddWithValue("$reveal", (object?)revealId ?? DBNull.Value);
+        using var rows = command.ExecuteReader();
+        // The aggregate provides one row even when the filter has no visible item.
+        rows.Read();
+        int completed = rows.GetInt32(8);
+        bool reveal = rows.GetBoolean(9);
+        List<TodoItem> result = [];
+        do
+        {
+            if (!rows.IsDBNull(0))
+                result.Add(ReadItem(rows));
+        } while (rows.Read());
+        return (result, completed, reveal);
+    }
+
+    private static void BindView(SqliteCommand command, TodoView view, string? list)
+    {
         DateTime today = DateTime.Today;
         command.Parameters.AddWithValue("$view", (int)view);
         command.Parameters.AddWithValue("$default", DefaultList);
         command.Parameters.AddWithValue("$list", (object?)list ?? DBNull.Value);
         command.Parameters.AddWithValue("$day", new DateTimeOffset(today).ToUnixTimeSeconds());
         command.Parameters.AddWithValue("$next", new DateTimeOffset(today.AddDays(1)).ToUnixTimeSeconds());
-        using var rows = command.ExecuteReader();
-        List<TodoItem> result = [];
-        while (rows.Read())
-        {
-            result.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2), rows.GetBoolean(3))
-            {
-                Priority = rows.GetInt32(4),
-                DueAt = ReadDue(rows, 5),
-                Repeat = TodoRecurrence.Read(rows.IsDBNull(6) ? null : rows.GetString(6)),
-                ReminderDialog = rows.GetBoolean(7)
-            });
-        }
-        return result;
     }
+
+    private static TodoItem ReadItem(SqliteDataReader rows) =>
+        new(rows.GetString(0), rows.GetString(1), rows.GetString(2), rows.GetBoolean(3))
+        {
+            Priority = rows.GetInt32(4),
+            DueAt = ReadDue(rows, 5),
+            Repeat = TodoRecurrence.Read(rows.IsDBNull(6) ? null : rows.GetString(6)),
+            ReminderDialog = rows.GetBoolean(7)
+        };
 
     private static DateTimeOffset? ReadDue(SqliteDataReader rows, int column)
     {

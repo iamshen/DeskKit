@@ -297,11 +297,20 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private void Reload(string? selection = null, bool revealSelected = false)
     {
         var (view, name) = Selection();
-        var refreshed = store.Read(view, name);
-        int completed = refreshed.Count(item => item.Completed);
-        bool group = display.AutoCollapseCompleted && view != TodoView.Completed && completed > 0;
-        if (group && revealSelected && refreshed.Any(item => item.Id == selection && item.Completed))
-            completedExpanded = true;
+        bool canFold = display.AutoCollapseCompleted && view != TodoView.Completed;
+        IReadOnlyList<TodoItem> refreshed;
+        int completed;
+        if (canFold && !completedExpanded)
+        {
+            var folded = store.ReadFolded(view, name, revealSelected ? selection : null);
+            (refreshed, completed, completedExpanded) = folded;
+        }
+        else
+        {
+            refreshed = store.Read(view, name);
+            completed = canFold ? refreshed.Count(item => item.Completed) : 0;
+        }
+        bool group = completed > 0;
         if (group)
             SetWindowTextW(completedGroup, $"{(completedExpanded ? "收起" : "展开")}已完成（{completed}）");
         if (group != showCompletedGroup)
@@ -314,7 +323,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         try
         {
             SendMessageW(list, LbResetContent, 0, 0);
-            items = group && !completedExpanded ? refreshed.Where(item => !item.Completed).ToArray() : refreshed;
+            items = refreshed;
             int selected = -1;
             for (int index = 0; index < items.Count; index++)
             {
