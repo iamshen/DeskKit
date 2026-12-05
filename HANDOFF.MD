@@ -110,3 +110,4 @@
 - 搜索查询已知文件夹在安全挂载夹具新增约 1.10 MB Shell32 / Windows Storage 页，真实 Explorer 接管早已加载这些页。先按 search-known-folders-residency.py 的正常非便携 Sandbox 入口复验，再决定是否迁移系统路径查询。
 - 按需功能进程对照应在功能打开、关闭、四窗和最终静置时归总宿主、守护及所有后代，记录真实热键至结果的时间。用 search-process-residency-sandbox.py 复验过独立搜索进程，退出可省 2.36～3.17 MB，但搜索可用由 65～79 ms 延至 1.38～1.54 秒，保留宿主内搜索。
 - 保留原生搜索窗、仅将面板 FTS 数据移至按需 CLI 的装机对照避免秒级首次响应。计入 CLI 与 `conhost.exe` 后打开期间多 27.60–28.14 MB，按打开前读数对齐后，四窗总驻留一升一降。见[搜索数据进程试验](openspec/changes/archive/2026-12-04-evaluate-search-data-worker/delivery.md)。
+- 面板 trigram 延迟到首个长词有短词打开收益，但 12,005 条待办实际装机短转长由约 6 ms 升至 343–384 ms，关窗私有驻留也增加。保留打开即在后台构建。复查须用物理 Alt+X 测短、长和转换，见[按需三元索引实测](openspec/changes/archive/2026-12-05-evaluate-lazy-panel-trigram/delivery.md)。
