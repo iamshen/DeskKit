@@ -62,8 +62,8 @@ internal static class FenceIconCommand
     {
         if (worker is { HasExited: false })
             return worker;
-        worker?.Dispose();
-        worker = null;
+        if (worker is { } exited)
+            ReleaseWorker(exited);
 
         string executable = Environment.ProcessPath ?? throw new IOException("找不到当前程序。");
         var start = new ProcessStartInfo(executable)
@@ -74,7 +74,32 @@ internal static class FenceIconCommand
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "DeskKit.dll"));
         start.ArgumentList.Add(Switch);
-        return worker = Process.Start(start) ?? throw new IOException("无法启动文件图标读取器。");
+        Process child = Process.Start(start) ?? throw new IOException("无法启动文件图标读取器。");
+        worker = child;
+        try
+        {
+            child.Exited += WorkerExited;
+            child.EnableRaisingEvents = true;
+            return child;
+        }
+        catch
+        {
+            StopWorker();
+            throw;
+        }
+    }
+
+    private static void WorkerExited(object? sender, EventArgs args) => _ = ReleaseExitedWorkerAsync((Process)sender!);
+
+    private static async Task ReleaseExitedWorkerAsync(Process child)
+    {
+        await RequestGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (ReferenceEquals(worker, child))
+                ReleaseWorker(child);
+        }
+        finally { RequestGate.Release(); }
     }
 
     private static async Task<Dictionary<string, FenceIconPixels?>> ExchangeAsync(Process child, string[] paths)
@@ -82,15 +107,17 @@ internal static class FenceIconCommand
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         try
         {
+            Stream input = child.StandardInput.BaseStream;
+            Stream output = child.StandardOutput.BaseStream;
             return await Task.Run(() =>
             {
-                using var writer = new BinaryWriter(child.StandardInput.BaseStream, System.Text.Encoding.UTF8, leaveOpen: true);
+                using var writer = new BinaryWriter(input, System.Text.Encoding.UTF8, leaveOpen: true);
                 writer.Write(paths.Length);
                 foreach (string path in paths)
                     writer.Write(path);
                 writer.Flush();
                 // The worker reads the full request before replying, so both pipes can be used in order.
-                return ReadResponse(child.StandardOutput.BaseStream, paths);
+                return ReadResponse(output, paths);
             }).WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested)
@@ -109,14 +136,24 @@ internal static class FenceIconCommand
     {
         if (worker is not { } child)
             return;
-        worker = null;
         try
         {
             if (!child.HasExited)
                 child.Kill();
         }
         catch (InvalidOperationException) when (child.HasExited) { }
-        finally { child.Dispose(); }
+        finally { ReleaseWorker(child); }
+    }
+
+    private static void ReleaseWorker(Process child)
+    {
+        worker = null;
+        using (child)
+        {
+            child.Exited -= WorkerExited;
+            using Stream input = child.StandardInput.BaseStream;
+            using Stream output = child.StandardOutput.BaseStream;
+        }
     }
 
     private static Dictionary<string, FenceIconPixels?> ReadResponse(Stream source, string[] paths)
