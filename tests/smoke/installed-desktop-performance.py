@@ -86,7 +86,7 @@ def icon_difference(left, right):
     return changed / (len(left) // 4)
 
 
-def refresh_pixels(view, desktop, baseline, mounted_item_count=None):
+def refresh_pixels(view, desktop, baseline, mounted_item_count=None, observe=False):
     results = []
     file_icon = None
 
@@ -104,6 +104,7 @@ def refresh_pixels(view, desktop, baseline, mounted_item_count=None):
 
         calibration = {}
         state = "calibration"
+        observations = None
         try:
             add()
             view.changed(baseline, lambda current, expected: current[0] != expected[0])
@@ -127,24 +128,37 @@ def refresh_pixels(view, desktop, baseline, mounted_item_count=None):
 
             name_seen = None
             closest_icon = 1.0
+            add_samples = None
 
             def complete_pixels():
                 nonlocal name_seen, closest_icon
-                label, icon = view.capture()
+                sample = None if add_samples is None else {}
+                if sample is None:
+                    label, icon = view.capture()
+                else:
+                    add_samples.append(sample)
+                    label, icon = view.capture(sample)
                 observed = probe.ticks()
-                if label != reference[0]:
-                    return None
-                if name_seen is None:
-                    name_seen = observed
-                difference = icon_difference(icon, reference[1])
-                closest_icon = min(closest_icon, difference)
-                return observed if difference < .035 else None
+                name_matched = label == reference[0]
+                difference = None
+                if name_matched:
+                    if name_seen is None:
+                        name_seen = observed
+                    difference = icon_difference(icon, reference[1])
+                    closest_icon = min(closest_icon, difference)
+                matched = difference is not None and difference < .035
+                if sample is not None:
+                    sample.update(observed_qpc=observed, name_matched=name_matched,
+                                  icon_difference=difference, full_match=matched)
+                return observed if matched else None
 
             remove()
             view.changed(baseline, lambda current, expected: current == expected)
 
             for state, delay in (("cold", 1.3), ("warm", .12)):
                 name_seen, closest_icon = None, 1.0
+                add_samples = None
+                observations = None
                 if state == "warm":
                     # Prime a fresh icon request and clear its entry before timing the warm worker.
                     add()
@@ -153,9 +167,17 @@ def refresh_pixels(view, desktop, baseline, mounted_item_count=None):
                     view.changed(baseline, lambda current, expected: current == expected)
                 time.sleep(delay)
                 add_worker_present = worker_present()
+                if observe:
+                    add_samples = []
+                    observations = dict(qpc_frequency=probe.probe["frequency"].value,
+                                        addition=dict(samples=add_samples), removal=dict(samples=[]))
                 started = probe.ticks()
                 name_seen, closest_icon = None, 1.0
+                if observations is not None:
+                    observations["addition"].update(start_qpc=started, fs_start_qpc=probe.ticks())
                 add()
+                if observations is not None:
+                    observations["addition"]["fs_end_qpc"] = probe.ticks()
                 submissions = {}
                 if mounted_item_count is not None:
                     # A remote PrintWindow can block on the previous frame. Start the pixel read after this commit.
@@ -168,11 +190,19 @@ def refresh_pixels(view, desktop, baseline, mounted_item_count=None):
                 time.sleep(delay)
                 remove_worker_present = worker_present()
                 removed = probe.ticks()
+                if observations is not None:
+                    observations["removal"].update(start_qpc=removed, fs_start_qpc=probe.ticks())
                 remove()
+                if observations is not None:
+                    observations["removal"]["fs_end_qpc"] = probe.ticks()
                 if mounted_item_count is not None:
                     submitted = view.submitted(removed, mounted_item_count, mounted_item_count)
                     submissions["delete_submit_ms"] = round(probe.milliseconds(removed, submitted), 2)
-                cleared = view.changed(baseline, lambda current, expected: current == expected)
+                baseline_matched = lambda current, expected: current == expected
+                if observations is None:
+                    cleared = view.changed(baseline, baseline_matched)
+                else:
+                    cleared = view.changed(baseline, baseline_matched, observations["removal"]["samples"])
                 name_ms = probe.milliseconds(started, name_seen)
                 delete_ms = probe.milliseconds(removed, cleared)
                 icon_ms = probe.milliseconds(started, complete)
@@ -184,10 +214,14 @@ def refresh_pixels(view, desktop, baseline, mounted_item_count=None):
                                     icon_pixel_upper_ms=icon_ms,
                                     pixel_budget_met=max(name_ms, delete_ms, icon_ms) <= 200,
                                     icon_match_difference=round(closest_icon, 4), **submissions, **calibration))
+                if observations is not None:
+                    results[-1]["observations"] = observations
         except (AssertionError, OSError) as error:
             failure = dict(item=item, state=state, error=str(error), **calibration)
             if state != "calibration":
                 failure.update(name_matched=name_seen is not None, icon_match_difference=round(closest_icon, 4))
+            if observations is not None:
+                failure["observations"] = observations
             results.append(failure)
             if path.exists():
                 remove()

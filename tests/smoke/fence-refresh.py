@@ -102,9 +102,20 @@ class Preview:
                 self.ready.wait(timeout=0.02)
         raise TimeoutError(f"no frame items={items} icons={icons} after file operation")
 
-    def capture(self):
-        assert print_window(self.window, self.memory, 2)
-        assert bitmap_bytes(self.bitmap, len(self.buffer), self.buffer) == len(self.buffer)
+    def capture(self, sample=None):
+        if sample is not None:
+            sample["print_start_qpc"] = ticks()
+        printed = print_window(self.window, self.memory, 2)
+        if sample is not None:
+            sample["print_end_qpc"] = ticks()
+            sample["printed"] = bool(printed)
+        assert printed
+        if sample is not None:
+            sample["copy_start_qpc"] = ticks()
+        copied = bitmap_bytes(self.bitmap, len(self.buffer), self.buffer)
+        if sample is not None:
+            sample["copy_end_qpc"] = ticks()
+        assert copied == len(self.buffer)
         # Isolate exactly the first visible item's icon and filename from the rest of the window.
         def region(left, top, right, bottom):
             x1, y1, x2, y2 = (round(value * self.scale) for value in (left, top, right, bottom))
@@ -112,12 +123,21 @@ class Preview:
                             for y in range(y1, y2))
         return region(7, 84, 84, 114), region(30, 48, 64, 81)
 
-    def changed(self, prior, compare):
+    def changed(self, prior, compare, samples=None):
         until = time.monotonic() + 2
         while time.monotonic() < until:
-            pixels = self.capture()
-            if compare(pixels, prior):
-                return ticks()
+            sample = None if samples is None else {}
+            if sample is None:
+                pixels = self.capture()
+            else:
+                samples.append(sample)
+                pixels = self.capture(sample)
+            matched = compare(pixels, prior)
+            observed = ticks() if matched or sample is not None else None
+            if sample is not None:
+                sample.update(observed_qpc=observed, baseline_matched=bool(matched))
+            if matched:
+                return observed
         raise TimeoutError(f"expected composed pixels did not appear; frames={self.records}")
 
 

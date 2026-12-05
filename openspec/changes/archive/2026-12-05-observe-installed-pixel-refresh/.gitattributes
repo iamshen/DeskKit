@@ -1,0 +1,3 @@
+*.jsonl -text whitespace=cr-at-eol
+*.patch text eol=lf
+legacy-wic-workflow.py -text whitespace=cr-at-eol
