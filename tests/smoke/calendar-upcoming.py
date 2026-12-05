@@ -106,6 +106,11 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-upcoming-") as tempora
 
             send(toggle, 0xf5, 0, 0)
             assert not visible(preview) and height(window) == reduced
+            assert entries(preview) == []
+            run("--event", data, "add", "收起期间新增", str(epoch(4)), str(epoch(4) + 3600))
+            send(toggle, 0xf5, 0, 0)
+            reopened = entries(preview)
+            assert reopened[:-1] == observed and reopened[-1].endswith("收起期间新增"), reopened
             assert post(tray, 0x111, 2, 0)
             assert process.wait(timeout=5) == 0
         finally:

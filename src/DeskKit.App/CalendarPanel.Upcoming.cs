@@ -26,7 +26,10 @@ internal sealed unsafe partial class CalendarPanel
 
         upcomingExpanded = expanded;
         ShowWindow(GetDlgItem(window, UpcomingLabelId), expanded ? 8 : 0);
-        ShowWindow(GetDlgItem(window, UpcomingListId), expanded ? 8 : 0);
+        nint list = GetDlgItem(window, UpcomingListId);
+        ShowWindow(list, expanded ? 8 : 0);
+        if (!expanded)
+            SendMessageW(list, 0x184, 0, 0);
         SetWindowTextW(GetDlgItem(window, UpcomingToggleId), expanded ? "收起近期日程和待办" : "展开近期日程和待办");
     }
 
