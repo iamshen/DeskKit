@@ -10,6 +10,8 @@
 
 - 输入归因用普通安装的独立置顶便签区分无焦点显示、取焦、真实输入和失焦。搜索实际失焦可能自动销毁，探针发送关闭前先读回 HWND 是否有效。设置常规页本身就可能触达共享输入映像，首次成本需按窗口顺序测。
 
+- 同进程短寿命 STA 试验在来宾真实点击原生 EDIT 并输入 Z。关窗、退出辅助 STA 消息泵及 OleUninitialize 后三个进程均仍保有 2.68 MB 输入映像，主 STA OLE 正常；保留现有编辑窗口结构。[辅助 STA 实测](openspec/changes/archive/2026-12-05-measure-short-sta-input-residency/delivery.md)。
+
 - 单个十二文件格加守护的静置测量用 `tests/smoke/minimal-fence-residency.py`。先读进程原始工作集再跑 IPC 和像素，避免把诊断调用触碰的页算入静置。真实 MSI 零便签用隔离来宾，Windows 22621 来宾与 22631 主机安全挂载分别报告。四窗实际 MSI 的刷新从静态采样后开始，用同一路径的实际稳定 Shell 位图校准，比较合成 RGB 并忽略未用的 alpha。刷新错误在三轮工作集和恢复均写出后汇总。
 
 - Windows 11 22631 的 Desktop Acrylic DWM 属性在普通和分层子 HWND 均返回 `0x80070006`。格子使用只读 `IDesktopWallpaper` + WIC 取样，在现有 D2D 路径合成真实壁纸模糊；`python -X utf8 -B tests/smoke/fence-material.py --verify-system-wallpaper --evidence <新目录>` 用合成硬边保存原生对照，不导出用户壁纸。
