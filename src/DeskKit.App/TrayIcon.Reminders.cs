@@ -61,7 +61,7 @@ internal sealed unsafe partial class TrayIcon
             try
             {
                 long until = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 1;
-                if (reminderSources?.CanSkip() == true)
+                if (reminderSources?.CanSkip(until) == true)
                 {
                     // Advance the calendar's window just as a successful empty scan would.
                     checkedUntil = until;

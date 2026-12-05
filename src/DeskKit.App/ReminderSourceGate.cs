@@ -13,9 +13,9 @@ internal sealed partial class ReminderSourceGate(string database)
     private readonly string journal = database + "-journal";
     private readonly string wal = database + "-wal";
     private DatabaseVersion? checkedVersion;
-    private bool noSources;
+    private long earliestReminder;
 
-    public bool CanSkip()
+    public bool CanSkip(long until)
     {
         try
         {
@@ -25,16 +25,16 @@ internal sealed partial class ReminderSourceGate(string database)
                 return false;
             }
             if (checkedVersion == version)
-                return noSources;
+                return until < earliestReminder;
 
             checkedVersion = null;
-            bool empty = !WidgetReminderSources.Exists(database);
+            long earliest = WidgetReminderSources.EarliestPossibleReminder(database);
             if (ReadVersion() != version)
                 return false;
 
             checkedVersion = version;
-            noSources = empty;
-            return empty;
+            earliestReminder = earliest;
+            return until < earliestReminder;
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
         {

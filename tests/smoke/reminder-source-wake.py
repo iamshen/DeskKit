@@ -69,6 +69,8 @@ def exercise(app, cli, data):
             time.sleep(5.75)
             names = "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
             assert query(database, names) == [("notes",)]
+            event_after(cli, data, "明天的日程", 86400)
+            time.sleep(5.75)  # Let the timer observe the distant deadline before the earlier write.
             first, due = event_after(cli, data, "CLI 后来创建的日程", 7)
             first_latency = dialog_at(process, "日程提醒", due)
             seen = "SELECT instance_start FROM calendar_reminder_receipts WHERE event_id=?"
@@ -79,6 +81,7 @@ def exercise(app, cli, data):
             todo = cli_call(cli, data, "--todo", "add", "default", "外部未来待办")
             todo_due = int(time.time()) + 7
             with closing(sqlite3.connect(database)) as external:
+                external.execute("DELETE FROM calendar_events WHERE id=?", (first,))
                 external.execute("UPDATE todos SET due_date=? WHERE id=?", (todo_due, todo))
                 external.execute("INSERT INTO todo_dialog_reminders VALUES (?)", (todo,))
                 external.commit()

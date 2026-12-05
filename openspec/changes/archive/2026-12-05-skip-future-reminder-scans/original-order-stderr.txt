@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "C:\fixture\measure-pairs.py", line 71, in <module>
+    result = installed.measure(app, cli, cache, desktop, index >= 2, pages,
+                               capture_window_phases=False, idle_series=True)
+  File "C:\fixture\tests\installed-desktop-performance.py", line 249, in measure
+    combined = probe.visible_widgets(process, guard, tray, fence, 5, phase_sample,
+                                     restored_note=note if inspect_restored_note is not None else None)
+  File "C:\fixture\tests\mounted-host-performance.py", line 222, in visible_widgets
+    place_visible(fence, panels)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "C:\fixture\tests\mounted-host-performance.py", line 192, in place_visible
+    assert target, "The work area is too small to display the required windows without overlap"
+           ^^^^^^
+AssertionError: The work area is too small to display the required windows without overlap
