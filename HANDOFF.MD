@@ -108,6 +108,8 @@
 - 图片便签 PNG 解码完成后，验证有效 STA 并按非零宽限两次 COM 清退，WindowsCodecs 映射和约 520–532 KB 驻留均保持到关窗。有图像时优先定位模块生命周期而非看总驻留。见[真实 PNG 对照](openspec/changes/archive/2026-12-05-measure-released-note-codecs/delivery.md)。
 - 单张便签的窗口已存在时复用，首次显示按未删除 ID 点查，和全量枚举共用映射。大库原生夹具先启动空资料，再注入其余记录，可测新建、搜索和回收而不启动成千上万窗口。见[主键点查实测](openspec/changes/archive/2026-12-05-open-note-by-id/delivery.md)。
 
+- 单请求 AOT 便签解码器可以移走宿主约 0.52 MB WindowsCodecs，但放大和换图同步约慢至三倍，调整和关窗后驻留无稳定收益。保留同进程 WIC。[图片解码子进程](openspec/changes/archive/2026-12-05-evaluate-note-image-decoder/delivery.md)。
+
 - 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，副本规范为 DELETE 日志模式。运行中导入先保留 SQLite 写事务，再复核本地提交版本并在同一事务导入，SQLite 自行管理活动 WAL。桌面嵌入后，子窗口的禁用状态不足以识别模态编辑，实际编辑作用域须覆盖对话框与保存。用 `python -X utf8 -B tests/smoke/widget-sync-live.py --mounted` 复验草稿、活动 WAL、并发写和同进程刷新。
 
 - 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。M2 当前同源完整产品用 `minimal-fence-residency.py --default-only --measure-refresh` 测试。M2 按 23,000,000 B 上限逐轮验收，优化目标 20,000,000 B。实际 MSI 来宾 17.10–17.46 MB，22631 安全挂载 22.39–22.52 MB。可见分层窗口固定和随像素变化的两个私有区合计 2,764,800 B，均未命中已枚举 Win32 堆区。[M2 同源装机、挂载和像素](openspec/changes/archive/2026-12-04-remeasure-m2-mapped-fence/delivery.md)。

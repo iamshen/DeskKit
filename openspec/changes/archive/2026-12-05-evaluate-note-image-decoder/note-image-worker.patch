@@ -1,0 +1,165 @@
+diff --git a/src/DeskKit.App/NoteImageDecodeProbe.cs b/src/DeskKit.App/NoteImageDecodeProbe.cs
+new file mode 100644
+index 0000000..57ce5f5
+--- /dev/null
++++ b/src/DeskKit.App/NoteImageDecodeProbe.cs
+@@ -0,0 +1,133 @@
++using System.ComponentModel;
++using System.Diagnostics;
++using System.Globalization;
++using System.Runtime.InteropServices;
++using DeskKit.Host.Rendering;
++
++namespace DeskKit.App;
++
++// Kept in the isolated diagnostic build. This synchronous caller measures complete input blocking.
++internal static class NoteImageDecodeProbe
++{
++    internal const string WorkerSwitch = "--diagnostic-note-image-worker";
++    internal const string ProxySwitch = "--diagnostic-note-image-proxy";
++    private const int MaxDimension = 2048;
++    private const int MaxBytes = MaxDimension * MaxDimension * 4;
++    private static readonly string? Mode = Environment.GetEnvironmentVariable("DESKKIT_NOTE_DECODE_PROBE");
++    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(2);
++    private readonly record struct Decoded(NotePicture Picture, ulong Working, ulong Peak);
++
++    internal static NotePicture Read(string path, int width, int height)
++    {
++        long started = Stopwatch.GetTimestamp();
++        Decoded result = Mode == "worker"
++            ? ReadInChild(path, width, height).GetAwaiter().GetResult()
++            : new(NotePicture.Read(path, width, height), 0, 0);
++        if (Mode is not null)
++        {
++            long ended = Stopwatch.GetTimestamp();
++            Console.WriteLine($"note_decode start={started} end={ended} width={result.Picture.Width} height={result.Picture.Height} worker={result.Working} peak={result.Peak}");
++        }
++        return result.Picture;
++    }
++
++    private static async Task<Decoded> ReadInChild(string path, int width, int height)
++    {
++        string exe = Environment.ProcessPath ?? throw new IOException("找不到图片读取器入口。");
++        var start = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
++        if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
++            start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "DeskKit.dll"));
++        start.ArgumentList.Add(WorkerSwitch);
++        start.ArgumentList.Add(path);
++        start.ArgumentList.Add(width.ToString(CultureInfo.InvariantCulture));
++        start.ArgumentList.Add(height.ToString(CultureInfo.InvariantCulture));
++
++        using var child = Process.Start(start) ?? throw new IOException("无法启动图片读取器。");
++        using var deadline = new CancellationTokenSource(Limit);
++        using var stream = child.StandardOutput.BaseStream;
++        try
++        {
++            Decoded decoded = await Task.Run(() => ReadResult(stream, width, height), CancellationToken.None)
++                .WaitAsync(deadline.Token).ConfigureAwait(false);
++            await child.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
++            if (child.ExitCode != 0)
++                throw new IOException("图片读取器未能解码原图。");
++            return decoded;
++        }
++        catch (OperationCanceledException error) when (deadline.IsCancellationRequested)
++        {
++            throw new IOException("图片读取器超时。", error);
++        }
++        finally
++        {
++            if (!child.HasExited)
++            {
++                try { child.Kill(); }
++                catch (InvalidOperationException) when (child.HasExited) { }
++                child.WaitForExit(1000);
++            }
++        }
++    }
++
++    private static Decoded ReadResult(Stream stream, int width, int height)
++    {
++        using var reply = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
++        int outputWidth = reply.ReadInt32();
++        int outputHeight = reply.ReadInt32();
++        ulong working = reply.ReadUInt64();
++        ulong peak = reply.ReadUInt64();
++        if (outputWidth < 1 || outputWidth > Math.Clamp(width, 1, MaxDimension) ||
++            outputHeight < 1 || outputHeight > Math.Clamp(height, 1, MaxDimension))
++            throw new InvalidDataException("无效的图片读取器像素尺寸。");
++        int count = checked(outputWidth * outputHeight * 4);
++        if (count > MaxBytes)
++            throw new InvalidDataException("图片读取器像素超出尺寸限制。");
++        byte[] bytes = new byte[count];
++        stream.ReadExactly(bytes);
++        return new(new(outputWidth, outputHeight, bytes), working, peak);
++    }
++
++    internal static int Run(string path, string sw, string sh, bool proxy)
++    {
++        if (!Path.IsPathFullyQualified(path) || !int.TryParse(sw, out int width) || !int.TryParse(sh, out int height))
++            return 2;
++        try
++        {
++            Decoded pixels = proxy ? ReadInChild(path, width, height).GetAwaiter().GetResult() : Decode(path, width, height);
++            using var reply = new BinaryWriter(Console.OpenStandardOutput());
++            reply.Write(pixels.Picture.Width);
++            reply.Write(pixels.Picture.Height);
++            reply.Write(pixels.Working);
++            reply.Write(pixels.Peak);
++            reply.Write(pixels.Picture.Bgra);
++            return 0;
++        }
++        catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException or
++                                            Win32Exception or InvalidDataException or InvalidOperationException or ArgumentException)
++        {
++            return 1;
++        }
++    }
++
++    private static Decoded Decode(string path, int width, int height)
++    {
++        NotePicture picture = NotePicture.Read(path, width, height);
++        MemoryCounters counters = default;
++        counters.Size = (uint)Marshal.SizeOf<MemoryCounters>();
++        if (!K32GetProcessMemoryInfo(GetCurrentProcess(), ref counters, counters.Size))
++            throw new Win32Exception();
++        return new(picture, counters.Current, counters.Peak);
++    }
++
++    [StructLayout(LayoutKind.Sequential)]
++    private struct MemoryCounters
++    {
++        public uint Size, Faults;
++        public nuint Peak, Current, PeakPaged, Paged, PeakNonPaged, NonPaged, PageFile, PeakPageFile;
++    }
++
++    [DllImport("kernel32.dll", ExactSpelling = true)] private static extern nint GetCurrentProcess();
++    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
++    [return: MarshalAs(UnmanagedType.Bool)]
++    private static extern bool K32GetProcessMemoryInfo(nint process, ref MemoryCounters memory, uint size);
++}
+diff --git a/src/DeskKit.App/NoteWindow.cs b/src/DeskKit.App/NoteWindow.cs
+index b1d8827..c1128cf 100644
+--- a/src/DeskKit.App/NoteWindow.cs
++++ b/src/DeskKit.App/NoteWindow.cs
+@@ -277,7 +277,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
+             if (picture is null || pictureSource != source)
+             {
+                 picture = null;
+-                picture = NotePicture.Read(source.Path, source.Width, source.Height);
++                picture = NoteImageDecodeProbe.Read(source.Path, source.Width, source.Height);
+                 pictureSource = source;
+             }
+         }
+diff --git a/src/DeskKit.App/Program.cs b/src/DeskKit.App/Program.cs
+index fadd2d0..ab4ef41 100644
+--- a/src/DeskKit.App/Program.cs
++++ b/src/DeskKit.App/Program.cs
+@@ -27,6 +27,8 @@ internal static class Program
+     {
+         try
+         {
++            if (args is [NoteImageDecodeProbe.WorkerSwitch or NoteImageDecodeProbe.ProxySwitch, var image, var pixelWidth, var pixelHeight])
++                return NoteImageDecodeProbe.Run(image, pixelWidth, pixelHeight, args[0] == NoteImageDecodeProbe.ProxySwitch);
+             if (args.Length == 1 && args[0] == FenceIconCommand.Switch)
+                 return FenceIconCommand.RunWorker();
+             if (args.Length != 0 && args[0] == "--preview-folder")
