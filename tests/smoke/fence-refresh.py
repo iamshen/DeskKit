@@ -145,8 +145,8 @@ def verify(preview, folder, cold_rounds, warm_rounds, require_icon_budget):
         time.sleep(wait)
         start = ticks()
         file.write_text("DeskKit preview", encoding="utf-8")
-        seen_name, seen_icon = additions(preview, blank)
         name = preview.submitted(start, 1)
+        seen_name, seen_icon = additions(preview, blank)
         icon = preview.submitted(start, 1, 1)
         file_add = milliseconds(start, name)
         visible_add = milliseconds(start, seen_name)
@@ -161,8 +161,8 @@ def verify(preview, folder, cold_rounds, warm_rounds, require_icon_budget):
         time.sleep(wait)
         start = ticks()
         file.unlink()
-        seen_clear = preview.changed(blank, lambda pixels, previous: pixels == previous)
         clear = preview.submitted(start, 0, 0)
+        seen_clear = preview.changed(blank, lambda pixels, previous: pixels == previous)
         file_delete = milliseconds(start, clear)
         visible_delete = milliseconds(start, seen_clear)
         print(f"{kind} {index} delete_frame={file_delete:.1f}ms pixel_upper={visible_delete:.1f}ms",
@@ -214,10 +214,11 @@ def verify_continuous_changes(preview, folder):
     try:
         time.sleep(.15)
         for trial in range(1, 4):
-            for action, change, expected in (("add", foreground.touch, target_frame),
-                                             ("delete", foreground.unlink, background_frame)):
+            for action, change, expected, count in (("add", foreground.touch, target_frame, 2),
+                                             ("delete", foreground.unlink, background_frame, 1)):
                 start = ticks()
                 change()
+                preview.submitted(start, count)
                 observed = preview.changed(expected, lambda current, reference: current[0] == reference[0])
                 upper = milliseconds(start, observed)
                 overlapping = sum(start <= timestamp <= observed for timestamp in writes)
@@ -306,7 +307,7 @@ def verify_retained_selection(preview, folder):
     print("Selection followed the original file after sorting and cleared on removal")
 
 
-def verify_renamed_icon(preview, folder):
+def verify_renamed_icon(preview, folder, require_icon_budget):
     initial = folder / "source.txt"
     renamed = folder / "target.cmd"
     blank = preview.capture()
@@ -319,10 +320,10 @@ def verify_renamed_icon(preview, folder):
     time.sleep(1.3)
     start = ticks()
     initial.rename(renamed)
+    preview.submitted(start, 1, 1)
     observed = preview.changed(previous, lambda frame, before: all(actual != old and actual != empty
                                for actual, old, empty in zip(frame, before, blank)))
     rename_upper = milliseconds(start, observed)
-    preview.submitted(start, 1, 1)
     renamed_frame = preview.capture()
     start = ticks()
     renamed.unlink()
@@ -334,6 +335,8 @@ def verify_renamed_icon(preview, folder):
     preview.submitted(start, 1, 1)
     assert preview.capture() == renamed_frame, "Renamed item differs from a freshly loaded item"
     print(f"Rename matches fresh Shell pixels: pixel_upper={rename_upper:.1f}ms")
+    if require_icon_budget:
+        assert rename_upper <= 200, "Renamed item exceeded the complete pixel budget"
 
 
 def main():
@@ -378,7 +381,7 @@ def main():
                         verify_continuous_changes(preview, folder)
                     verify_retained_selection(preview, folder)
                     verify_replaced_icon(preview, folder)
-                    verify_renamed_icon(preview, folder)
+                    verify_renamed_icon(preview, folder, args.require_icon_budget)
                 finally:
                     preview.close()
                 assert post(hwnd, 0x0010, 0, 0) and process.wait(timeout=3) == 0
