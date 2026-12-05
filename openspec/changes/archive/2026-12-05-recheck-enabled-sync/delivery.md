@@ -1,0 +1,1 @@
+在 Windows 11 22631 远程桌面用 1.0.11 MSI 管理解包后的产品和 CLI，执行 mounted-host-performance.py --sync-watcher --rounds 2 --settle 5 --check-thresholds。逐轮新建同步锁已验证。四窗宿主加守护为 33,935,360 / 33,980,416 B，仅内存超限，命令退出 1。可用启动 247.68 / 233.40 ms；增删及完整目录图标最慢像素观测 192.18 / 196.15 ms。正常、强杀均验证守护退出和原有 Explorer 图标偏好。此安全挂载使用隔离便携目录，未改动真实桌面图标。本案仅测启用状态，不能据此得出同步监听单独增加多少工作集。载荷见 payload.json，原始逐轮数据见 measurements.jsonl。
