@@ -40,22 +40,36 @@ internal sealed unsafe partial class CalendarPanel
         var calendar = new CalendarStore(directory).List(start, end);
         var todos = new TodoStore(directory).Upcoming(start, end);
         nint list = GetDlgItem(window, UpcomingListId);
-        SendMessageW(list, 0x184, 0, 0);
-        ShowMilestone(list);
-        int calendarIndex = 0, todoIndex = 0;
-        while (calendarIndex < calendar.Count || todoIndex < todos.Count)
+        bool redraw = upcomingExpanded;
+        if (redraw)
+            SendMessageW(list, 0x0B, 0, 0); // WM_SETREDRAW
+        try
         {
-            // Both stores return items in display order within each source.
-            if (todoIndex == todos.Count ||
-                (calendarIndex < calendar.Count && calendar[calendarIndex].StartAt <= todos[todoIndex].DueAt))
+            SendMessageW(list, 0x184, 0, 0);
+            ShowMilestone(list);
+            int calendarIndex = 0, todoIndex = 0;
+            while (calendarIndex < calendar.Count || todoIndex < todos.Count)
             {
-                var item = calendar[calendarIndex++];
-                SendText(list, 0x180, 0, $"日程  {LocalTime(item.StartAt):M月d日 HH:mm}  {item.Title}");
+                // Both stores return items in display order within each source.
+                if (todoIndex == todos.Count ||
+                    (calendarIndex < calendar.Count && calendar[calendarIndex].StartAt <= todos[todoIndex].DueAt))
+                {
+                    var item = calendar[calendarIndex++];
+                    SendText(list, 0x180, 0, $"日程  {LocalTime(item.StartAt):M月d日 HH:mm}  {item.Title}");
+                }
+                else
+                {
+                    var item = todos[todoIndex++];
+                    SendText(list, 0x180, 0, $"待办  {LocalTime(item.DueAt):M月d日 HH:mm}  {item.Content}");
+                }
             }
-            else
+        }
+        finally
+        {
+            if (redraw)
             {
-                var item = todos[todoIndex++];
-                SendText(list, 0x180, 0, $"待办  {LocalTime(item.DueAt):M月d日 HH:mm}  {item.Content}");
+                SendMessageW(list, 0x0B, 1, 0);
+                InvalidateRect(list, 0, true);
             }
         }
     }
