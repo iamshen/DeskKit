@@ -1,0 +1,2 @@
+*.order text eol=lf
+*.jsonl -text whitespace=cr-at-eol
