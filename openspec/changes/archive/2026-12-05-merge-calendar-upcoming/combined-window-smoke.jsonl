@@ -1,0 +1,2 @@
+{"pair": 1, "variant": "candidate", "size": 3, "updated_labels": 10, "phases": [{"phase": "expand", "command_ms": 6.023}, {"phase": "date_refresh", "command_ms": 4.9972}, {"phase": "data_refresh", "command_ms": 4.4005}, {"phase": "reopen", "command_ms": 5.7711}]}
+{"pair": 1, "variant": "candidate", "size": 6000, "updated_labels": 12004, "phases": [{"phase": "expand", "command_ms": 699.3306}, {"phase": "date_refresh", "command_ms": 1881.2424}, {"phase": "data_refresh", "command_ms": 1767.8635}, {"phase": "reopen", "command_ms": 781.9863}]}

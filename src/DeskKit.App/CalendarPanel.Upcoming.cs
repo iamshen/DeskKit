@@ -37,18 +37,30 @@ internal sealed unsafe partial class CalendarPanel
     {
         long start = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         long end = new DateTimeOffset(DateTime.Today.AddDays(7)).ToUnixTimeSeconds();
-        var calendar = new CalendarStore(directory).List(start, end).Select(item =>
-            (Time: item.StartAt, Label: $"日程  {DisplayTime(item.StartAt)}  {item.Title}"));
-        var todos = new TodoStore(directory).Upcoming(start, end).Select(item =>
-            (Time: item.DueAt, Label: $"待办  {DisplayTime(item.DueAt)}  {item.Content}"));
+        var calendar = new CalendarStore(directory).List(start, end);
+        var todos = new TodoStore(directory).Upcoming(start, end);
         nint list = GetDlgItem(window, UpcomingListId);
         SendMessageW(list, 0x184, 0, 0);
         ShowMilestone(list);
-        foreach (var item in calendar.Concat(todos).OrderBy(item => item.Time))
-            SendText(list, 0x180, 0, item.Label);
+        int calendarIndex = 0, todoIndex = 0;
+        while (calendarIndex < calendar.Count || todoIndex < todos.Count)
+        {
+            // Both stores return items in display order within each source.
+            if (todoIndex == todos.Count ||
+                (calendarIndex < calendar.Count && calendar[calendarIndex].StartAt <= todos[todoIndex].DueAt))
+            {
+                var item = calendar[calendarIndex++];
+                SendText(list, 0x180, 0, $"日程  {LocalTime(item.StartAt):M月d日 HH:mm}  {item.Title}");
+            }
+            else
+            {
+                var item = todos[todoIndex++];
+                SendText(list, 0x180, 0, $"待办  {LocalTime(item.DueAt):M月d日 HH:mm}  {item.Content}");
+            }
+        }
     }
 
-    private static string DisplayTime(long time) => $"{DateTimeOffset.FromUnixTimeSeconds(time).ToLocalTime():M月d日 HH:mm}";
+    private static DateTimeOffset LocalTime(long time) => DateTimeOffset.FromUnixTimeSeconds(time).ToLocalTime();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint FooterKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
