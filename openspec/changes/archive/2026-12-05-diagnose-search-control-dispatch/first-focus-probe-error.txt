@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "C:\fixture\tests\search-control-phases.py", line 198, in <module>
+    main()
+    ~~~~^^
+  File "C:\fixture\tests\search-control-phases.py", line 188, in main
+    result = measure(args, mode, trace, data, cache)
+  File "C:\fixture\tests\search-control-phases.py", line 131, in measure
+    pid, window, began, first, timings = open_and_query(proc, "测量启动便签", "便签 · ")
+                                         ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fixture\tests\search-control-phases.py", line 34, in open_and_query
+    await_value(lambda: old.actual_focus(window), "Search did not receive actual native input focus")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fixture\tests\search-control-phases.py", line 23, in await_value
+    if value := action():
+                ~~~~~~^^
+  File "C:\fixture\tests\search-control-phases.py", line 34, in <lambda>
+    await_value(lambda: old.actual_focus(window), "Search did not receive actual native input focus")
+                        ~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\fixture\tests\search-process-residency-sandbox.py", line 84, in actual_focus
+    return foreground() == window and gui_info(thread, c.byref(info)) and info.focus == child(window, 202)
+                                      ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+ctypes.ArgumentError: argument 2: TypeError: expected LP_GuiThreadInfo instance instead of pointer to Gui

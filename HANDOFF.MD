@@ -128,7 +128,7 @@
 - 分层格子的标题动作使用原生 BUTTON 提供 MSAA，但按钮自身默认绘制会盖住已合成的像素。由 Direct2D 父窗统一绘制，子控件保留原生输入与可访问性并跳过绘制。鼠标在父窗与按钮之间转移时重新登记离开跟踪。fence-header-actions.py 用 PrintWindow、MSAA、原生菜单与隔离布局复验。
 
 - 搜索查询已知文件夹在安全挂载夹具新增约 1.10 MB Shell32 / Windows Storage 页，真实 Explorer 接管早已加载这些页。先按 search-known-folders-residency.py 的正常非便携 Sandbox 入口复验，再决定是否迁移系统路径查询。
-- 按需功能进程对照应在功能打开、关闭、四窗和最终静置时归总宿主、守护及所有后代，记录真实热键至结果的时间。用 search-process-residency-sandbox.py 复验过独立搜索进程，退出可省 2.36～3.17 MB，但搜索可用由 65～79 ms 延至 1.38～1.54 秒，保留宿主内搜索。
+- 按需功能进程对照在打开、关闭、四窗和最终静置分别归总宿主、守护和所有后代。复查独立搜索时，秒级慢点早于控制读和索引入队，宿主内也能出现。实际物理前台固定后，专用读线程和无 owner 均没有稳定收益。外置打开时多约 17.6 MB，真实拼音后四窗仍超 25 MB，保留宿主内搜索。[控制等待与建窗证据](openspec/changes/archive/2026-12-05-diagnose-search-control-dispatch/delivery.md)。
 - 保留原生搜索窗、仅将面板 FTS 数据移至按需 CLI 的装机对照避免秒级首次响应。计入 CLI 与 `conhost.exe` 后打开期间多 27.60–28.14 MB，按打开前读数对齐后，四窗总驻留一升一降。见[搜索数据进程试验](openspec/changes/archive/2026-12-04-evaluate-search-data-worker/delivery.md)。
 - 面板 trigram 延迟到首个长词有短词打开收益，但 12,005 条待办实际装机短转长由约 6 ms 升至 343–384 ms，关窗私有驻留也增加。保留打开即在后台构建。复查须用物理 Alt+X 测短、长和转换，见[按需三元索引实测](openspec/changes/archive/2026-12-05-evaluate-lazy-panel-trigram/delivery.md)。
 - 核对 Direct2D 调用的 HRESULT 时先查看本仓库实际生成的 CsWin32 包装。以临时目录为 CompilerGeneratedFilesOutputPath，用 dotnet build src/DeskKit.Host -c Release -t:Rebuild -p:EmitCompilerGeneratedFiles=true 生成源码；ID2D1RenderTarget.CreateBitmap 的 void 包装会调用 ThrowOnFailure()，失败时后续缓存写入不会执行。
