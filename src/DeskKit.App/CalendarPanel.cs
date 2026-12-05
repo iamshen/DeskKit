@@ -102,6 +102,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     {
         placement?.Dispose();
         placement = null;
+        StopListUpdates();
         var hwnd = window;
         window = 0;
         if (hwnd != 0) DestroyWindow(hwnd);
@@ -132,17 +133,10 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     {
         if (date.Year is < 2 or > 9998) return;
         UpdateDateGrid(date, DateTime.Today, refreshGrid);
-        SetWindowTextW(GetDlgItem(window, 5), $"{date:M月d日}日程");
-        var list = GetDlgItem(window, 6);
-        SendMessageW(list, 0x184, 0, 0);
-        var store = new CalendarStore(directory);
-        foreach (var item in store.List(new DateTimeOffset(date).ToUnixTimeSeconds(),
-                     new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds()))
-        {
-            var start = DateTimeOffset.FromUnixTimeSeconds(item.StartAt).ToLocalTime();
-            var end = DateTimeOffset.FromUnixTimeSeconds(item.EndAt).ToLocalTime();
-            SendText(list, 0x180, 0, $"{start:M/d HH:mm} – {end:M/d HH:mm}  {item.Title}");
-        }
+        var events = new CalendarStore(directory).List(new DateTimeOffset(date).ToUnixTimeSeconds(),
+            new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds());
+        UpdateList(DayListId, 5, $"{date:M月d日}日程", events.Count,
+            events.Select(static item => new CalendarRow(RowKind.Day, item.StartAt, item.EndAt, item.Title)));
         if (upcomingExpanded)
             RefreshUpcoming();
     }
@@ -265,6 +259,9 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                     else if (id == UpcomingToggleId) panel.ToggleUpcoming();
                     else if (id == MilestoneButtonId) panel.EditMilestone();
                     else if (id is >= 100 and < 142) panel.SelectDate(panel.firstCell.AddDays(id - 100));
+                    return 1;
+                case 0x113 when wParam == ListRefreshTimer:
+                    panel.FillPendingLists();
                     return 1;
                 case 0x113 when wParam == WidgetDrawingIdle.Timer:
                     if (panel.drawingIdle.ShouldRelease(hwnd))

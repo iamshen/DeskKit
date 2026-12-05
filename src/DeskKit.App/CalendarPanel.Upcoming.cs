@@ -14,9 +14,6 @@ internal sealed unsafe partial class CalendarPanel
     private void ToggleUpcoming()
     {
         bool expanded = !upcomingExpanded;
-        if (expanded)
-            RefreshUpcoming();
-
         var requested = new Rect { Bottom = expanded ? CalendarExpandedHeight : CalendarCollapsedHeight };
         if (!MapDialogRect(window, ref requested) || !GetWindowRect(window, out var outer) || !GetClientRect(window, out var inner))
             throw new Win32Exception();
@@ -29,47 +26,51 @@ internal sealed unsafe partial class CalendarPanel
         nint list = GetDlgItem(window, UpcomingListId);
         ShowWindow(list, expanded ? 8 : 0);
         if (!expanded)
-            SendMessageW(list, 0x184, 0, 0);
+        {
+            CancelUpcomingRows();
+            SendMessageW(list, ResetRows, 0, 0);
+            SetWindowTextW(GetDlgItem(window, UpcomingLabelId), UpcomingTitle);
+        }
         SetWindowTextW(GetDlgItem(window, UpcomingToggleId), expanded ? "收起近期日程和待办" : "展开近期日程和待办");
+        if (expanded)
+            RefreshUpcoming();
     }
 
     private void RefreshUpcoming()
     {
+        if (upcomingRows is not null)
+        {
+            refreshAfterUpcoming = true;
+            return;
+        }
+
         long start = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         long end = new DateTimeOffset(DateTime.Today.AddDays(7)).ToUnixTimeSeconds();
         var calendar = new CalendarStore(directory).List(start, end);
         var todos = new TodoStore(directory).Upcoming(start, end);
-        nint list = GetDlgItem(window, UpcomingListId);
-        bool redraw = upcomingExpanded;
-        if (redraw)
-            SendMessageW(list, 0x0B, 0, 0); // WM_SETREDRAW
-        try
+        string? mark = MilestoneRow();
+        UpdateList(UpcomingListId, UpcomingLabelId, UpcomingTitle, calendar.Count + todos.Count + (mark is null ? 0 : 1),
+            OrderedRows(calendar, todos, mark));
+    }
+
+    private static IEnumerable<CalendarRow> OrderedRows(IReadOnlyList<CalendarEvent> calendar,
+        IReadOnlyList<(long DueAt, string Content)> todos, string? mark)
+    {
+        if (mark is not null)
+            yield return new(RowKind.Milestone, 0, 0, mark);
+        int eventIndex = 0, todoIndex = 0;
+        while (eventIndex < calendar.Count || todoIndex < todos.Count)
         {
-            SendMessageW(list, 0x184, 0, 0);
-            ShowMilestone(list);
-            int calendarIndex = 0, todoIndex = 0;
-            while (calendarIndex < calendar.Count || todoIndex < todos.Count)
+            if (todoIndex == todos.Count ||
+                (eventIndex < calendar.Count && calendar[eventIndex].StartAt <= todos[todoIndex].DueAt))
             {
-                // Both stores return items in display order within each source.
-                if (todoIndex == todos.Count ||
-                    (calendarIndex < calendar.Count && calendar[calendarIndex].StartAt <= todos[todoIndex].DueAt))
-                {
-                    var item = calendar[calendarIndex++];
-                    SendText(list, 0x180, 0, $"日程  {LocalTime(item.StartAt):M月d日 HH:mm}  {item.Title}");
-                }
-                else
-                {
-                    var item = todos[todoIndex++];
-                    SendText(list, 0x180, 0, $"待办  {LocalTime(item.DueAt):M月d日 HH:mm}  {item.Content}");
-                }
+                var item = calendar[eventIndex++];
+                yield return new(RowKind.Event, item.StartAt, 0, item.Title);
             }
-        }
-        finally
-        {
-            if (redraw)
+            else
             {
-                SendMessageW(list, 0x0B, 1, 0);
-                InvalidateRect(list, 0, true);
+                var item = todos[todoIndex++];
+                yield return new(RowKind.Todo, item.DueAt, 0, item.Content);
             }
         }
     }

@@ -19,15 +19,15 @@ internal sealed unsafe partial class CalendarPanel
         milestone = value;
     }
 
-    private void ShowMilestone(nint list)
+    private string? MilestoneRow()
     {
-        if (milestone is null) return;
+        if (milestone is null) return null;
         var today = DateOnly.FromDateTime(DateTime.Today);
         var occurrence = milestone.Occurrence(today);
         int days = occurrence.DayNumber - today.DayNumber;
         string kind = milestone.Annual ? "纪念日" : "倒数日";
         string distance = days switch { 0 => "今天", > 0 => $"还有 {days} 天", _ => $"已过去 {-days} 天" };
-        SendText(list, 0x180, 0, $"{kind}  {milestone.Title}  {occurrence:yyyy-MM-dd}  {distance}");
+        return $"{kind}  {milestone.Title}  {occurrence:yyyy-MM-dd}  {distance}";
     }
 
     private void EditMilestone()
@@ -52,6 +52,7 @@ internal sealed unsafe partial class CalendarPanel
                 ToggleUpcoming();
             else if (result != 0 && upcomingExpanded)
             {
+                CancelUpcomingRows();
                 RefreshUpcoming();
             }
         }
