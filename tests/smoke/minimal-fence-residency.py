@@ -102,7 +102,8 @@ def measure(app, cli, data, cache, real, terminate, files=None):
             if files is not None:
                 originals = {path.name: path.read_bytes() for path in files.iterdir()}
                 assert len(originals) == 12
-                refresh = installed.refresh_pixels(view, files, (label, icon))
+                refresh = installed.refresh_pixels(view, files, (label, icon),
+                                                   mounted_item_count=None if real else len(originals))
                 assert originals == {path.name: path.read_bytes() for path in files.iterdir()}
 
             stopping = probe.ticks()

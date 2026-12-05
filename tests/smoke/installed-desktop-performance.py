@@ -86,7 +86,7 @@ def icon_difference(left, right):
     return changed / (len(left) // 4)
 
 
-def refresh_pixels(view, desktop, baseline):
+def refresh_pixels(view, desktop, baseline, mounted_item_count=None):
     results = []
     file_icon = None
 
@@ -156,15 +156,26 @@ def refresh_pixels(view, desktop, baseline):
                 started = probe.ticks()
                 name_seen, closest_icon = None, 1.0
                 add()
+                submissions = {}
+                if mounted_item_count is not None:
+                    # A remote PrintWindow can block on the previous frame. Start the pixel read after this commit.
+                    added = mounted_item_count + 1
+                    name_submitted = view.submitted(started, added)
+                    icon_submitted = view.submitted(started, added, added)
+                    submissions.update(add_submit_ms=round(probe.milliseconds(started, name_submitted), 2),
+                                       icon_submit_ms=round(probe.milliseconds(started, icon_submitted), 2))
                 complete = probe.wait_for(complete_pixels, f"The {item} did not regain its calibrated Shell pixels")
                 time.sleep(delay)
                 remove_worker_present = worker_present()
                 removed = probe.ticks()
                 remove()
+                if mounted_item_count is not None:
+                    submitted = view.submitted(removed, mounted_item_count, mounted_item_count)
+                    submissions["delete_submit_ms"] = round(probe.milliseconds(removed, submitted), 2)
                 cleared = view.changed(baseline, lambda current, expected: current == expected)
-                name_ms = round(probe.milliseconds(started, name_seen), 2)
-                delete_ms = round(probe.milliseconds(removed, cleared), 2)
-                icon_ms = round(probe.milliseconds(started, complete), 2)
+                name_ms = probe.milliseconds(started, name_seen)
+                delete_ms = probe.milliseconds(removed, cleared)
+                icon_ms = probe.milliseconds(started, complete)
                 expected_worker = state == "warm"
                 results.append(dict(item=item, state=state, add_worker_present=add_worker_present,
                                     remove_worker_present=remove_worker_present,
@@ -172,7 +183,7 @@ def refresh_pixels(view, desktop, baseline):
                                     add_pixel_upper_ms=name_ms, delete_pixel_upper_ms=delete_ms,
                                     icon_pixel_upper_ms=icon_ms,
                                     pixel_budget_met=max(name_ms, delete_ms, icon_ms) <= 200,
-                                    icon_match_difference=round(closest_icon, 4), **calibration))
+                                    icon_match_difference=round(closest_icon, 4), **submissions, **calibration))
         except (AssertionError, OSError) as error:
             failure = dict(item=item, state=state, error=str(error), **calibration)
             if state != "calibration":
