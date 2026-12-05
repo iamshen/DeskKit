@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "C:\fixture\tests\verify-upgrade.py", line 128, in <module>
+    main()
+    ~~~~^^
+  File "C:\fixture\tests\verify-upgrade.py", line 71, in main
+    registration = user_install()
+  File "C:\fixture\tests\verify-upgrade.py", line 35, in user_install
+    assert len(matches) == 1, matches
+           ^^^^^^^^^^^^^^^^^
+AssertionError: []

@@ -8,6 +8,8 @@
 
 - 实际 MSI 四窗可在 Sandbox 登录命令给安装探针增加 `-WorkingSetPages`，连续读宿主原始合计和分类，之后才做便签 `PrintWindow`。22621 的像素读回短时触达约 3.1–3.3 MB，静置样本须在调用前记录。带保护页的私有区仅作候选栈线索。见[1.0.11 页归因](openspec/changes/archive/2026-12-05-attribute-current-installed-m5/delivery.md)。
 
+- 每用户 MSI 升级验证按固定 UpgradeCode 用 Windows Installer API 读前后唯一产品和版本。Sandbox 的 HKCU 卸载显示名可能查不到已成功安装的产品。先用旧版正常打开便签，再对 SQLite、配置、布局和原图做升级前后指纹，最后以新版正常入口复核窗口及图标恢复。[1.0.13 升级证据](openspec/changes/archive/2026-12-05-verify-release-1fc086d/delivery.md)。
+
 - 图片便签四窗用 `run-installed-desktop-sandbox.ps1 -ImageNoteSha256 <安装包应用哈希>`。同真实 MSI 在来宾内粘贴 1080p PNG，先采宿主与守护，再读图像像素和屏幕命中。首次可用计时在粘贴之前。1520×873 工作区让较高窗口先摆放，可保留真实四窗尺寸和无遮挡验证。快速重开若托盘曾出现后消失，先读原生错误对话框；安装态已定位到固定 `.bin.tmp` 的 CreateFile 打开失败，发生于便签恢复前。恢复写入使用本次 GUID 的 CreateNew 暂存；用 `run-installed-recovery-restart.ps1 -StagingBoundaries` 复验锁住旧文件、清理孤立暂存和真实桌面恢复。
 
 - 输入归因用普通安装的独立置顶便签区分无焦点显示、取焦、真实输入和失焦。搜索实际失焦可能自动销毁，探针发送关闭前先读回 HWND 是否有效。设置常规页本身就可能触达共享输入映像，首次成本需按窗口顺序测。

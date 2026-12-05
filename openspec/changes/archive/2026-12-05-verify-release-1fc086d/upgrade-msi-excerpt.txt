@@ -1,0 +1,26 @@
+MSI (s) (B4:38) [10:15:41:165]: PROPERTY CHANGE: Adding WIX_UPGRADE_DETECTED property. Its value is '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}'.
+MSI (s) (B4:38) [10:15:41:165]: PROPERTY CHANGE: Adding MIGRATE property. Its value is '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}'.
+MSI (s) (B4:38) [10:15:41:180]: Migrating feature settings from product(s) '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}'
+MSI (s) (B4:38) [10:15:41:196]: Doing action: RemoveExistingProducts
+操作开始 10:15:41: RemoveExistingProducts。
+           ******* Product: {E4D0C9E4-8464-47BE-BD9C-4031099638AE}
+MSI (s) (B4:2C) [10:15:41:196]: APPCOMPAT: looking for appcompat database entry with ProductCode '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}'.
+MSI (s) (B4:2C) [10:15:41:212]: APPCOMPAT: looking for appcompat database entry with ProductCode '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}'.
+MSI (s) (B4:2C) [10:15:41:212]: Product Code passed to Engine.Initialize:           '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}'
+MSI (s) (B4:2C) [10:15:41:212]: Product Code from property table before transforms: '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}'
+MSI (s) (B4:2C) [10:15:41:212]: Product Code from property table after transforms:  '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}'
+MSI (s) (B4:2C) [10:15:41:212]: Product {E4D0C9E4-8464-47BE-BD9C-4031099638AE} is not managed.
+MSI (s) (B4:2C) [10:15:41:212]: Product {E4D0C9E4-8464-47BE-BD9C-4031099638AE} is not managed.
+MSI (s) (B4:2C) [10:15:41:212]: Running product '{E4D0C9E4-8464-47BE-BD9C-4031099638AE}' with user privileges: It's not assigned.
+MSI (s) (B4:2C) [10:15:41:258]: Doing action: RemoveExistingProducts
+MSI (s) (B4:2C) [10:15:41:274]: Skipping RemoveExistingProducts action: current configuration is maintenance mode or an uninstall
+操作开始 10:15:41: RemoveExistingProducts。
+操作结束 10:15:41: RemoveExistingProducts。返回值 0。
+MSI (s) (B4:2C) [10:15:41:274]: Server not locked: locking for product {E4D0C9E4-8464-47BE-BD9C-4031099638AE}
+MSI (s) (B4:2C) [10:15:41:305]: Executing op: ProductInfo(ProductKey={E4D0C9E4-8464-47BE-BD9C-4031099638AE},ProductName=DeskKit 桌匣,PackageName=DeskKit-previous-x64.msi,Language=2052,Version=16777228,Assignment=0,ObsoleteArg=0,,,PackageCode={FC0AA2CF-B8B1-4CF2-A61E-B50C9223D6EA},,,InstanceType=0,LUASetting=0,RemoteURTInstalls=0,ProductDeploymentFlags=2)
+MSI (s) (B4:2C) [10:15:41:305]: Executing op: UnregisterSharedComponentProvider(Component={B7EC7E38-2B81-45F3-B170-D2F789445BF0},ProductCode={E4D0C9E4-8464-47BE-BD9C-4031099638AE})
+Property(N): ProductCode = {E4D0C9E4-8464-47BE-BD9C-4031099638AE}
+操作结束 10:15:41: RemoveExistingProducts。返回值 1。
+Property(S): WIX_UPGRADE_DETECTED = {E4D0C9E4-8464-47BE-BD9C-4031099638AE}
+Property(S): MIGRATE = {E4D0C9E4-8464-47BE-BD9C-4031099638AE}
+MSI (s) (B4:38) [10:15:42:026]: MainEngineThread is returning 0
