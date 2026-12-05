@@ -1,0 +1,87 @@
+diff --git a/src/DeskKit.App/GcConcurrencyProbe.cs b/src/DeskKit.App/GcConcurrencyProbe.cs
+new file mode 100644
+index 0000000..5f4df50
+--- /dev/null
++++ b/src/DeskKit.App/GcConcurrencyProbe.cs
+@@ -0,0 +1,67 @@
++
++using System.Diagnostics;
++using System.Runtime;
++using System.Runtime.InteropServices;
++
++namespace DeskKit.App;
++
++internal static class GcConcurrencyProbe
++{
++    internal static int Run()
++    {
++        Console.WriteLine($"framework={RuntimeInformation.FrameworkDescription} latency={GCSettings.LatencyMode} server={GCSettings.IsServerGC}");
++        foreach (var pair in GC.GetConfigurationVariables().OrderBy(item => item.Key, StringComparer.Ordinal))
++            Console.WriteLine($"gc-config {pair.Key}={pair.Value}");
++        Dump("before");
++
++        // Sustained, ordinary LOH allocation with a bounded live set encourages natural generation 2 collection.
++        var ring = new byte[24][];
++        for (int iteration = 0; iteration < 640; iteration++)
++        {
++            var bytes = new byte[384 * 1024];
++            for (int page = 0; page < bytes.Length; page += 4096)
++                bytes[page] = (byte)(iteration * 19);
++            ring[iteration % ring.Length] = bytes;
++            if (iteration % 32 == 31)
++                Thread.Sleep(2);
++        }
++        Thread.Sleep(100);
++        GC.KeepAlive(ring);
++        Dump("after");
++        return 0;
++    }
++
++    private static void Dump(string stage)
++    {
++        using var process = Process.GetCurrentProcess();
++        Console.WriteLine($"gc-phase {stage} pid={Environment.ProcessId} gen0={GC.CollectionCount(0)} gen1={GC.CollectionCount(1)} gen2={GC.CollectionCount(2)} background={GC.GetGCMemoryInfo(GCKind.Background).Index} full_blocking={GC.GetGCMemoryInfo(GCKind.FullBlocking).Index} working={process.WorkingSet64} private={process.PrivateMemorySize64}");
++        foreach (ProcessThread thread in process.Threads)
++        {
++            using (thread)
++            {
++                nint handle = OpenThread(0x0800, false, (uint)thread.Id);
++                if (handle == 0)
++                    continue;
++                try
++                {
++                    if (GetThreadDescription(handle, out nint description) < 0)
++                        continue;
++                    Console.WriteLine($"gc-thread {stage} id={thread.Id} name={Marshal.PtrToStringUni(description)}");
++                    LocalFree(description);
++                }
++                finally { CloseHandle(handle); }
++            }
++        }
++    }
++
++    [DllImport("kernel32.dll")]
++    private static extern nint OpenThread(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint id);
++    [DllImport("kernel32.dll")]
++    private static extern int GetThreadDescription(nint thread, out nint description);
++    [DllImport("kernel32.dll")]
++    private static extern nint LocalFree(nint memory);
++    [DllImport("kernel32.dll")]
++    [return: MarshalAs(UnmanagedType.Bool)]
++    private static extern bool CloseHandle(nint handle);
++}
++
+diff --git a/src/DeskKit.App/Program.cs b/src/DeskKit.App/Program.cs
+index 07ad194..45e25b3 100644
+--- a/src/DeskKit.App/Program.cs
++++ b/src/DeskKit.App/Program.cs
+@@ -23,6 +23,9 @@ internal static class Program
+         if (args is [RecentShellCommand.Switch])
+             return RecentShellCommand.RunWorker();
+ 
++        if (args is ["--diagnose-gc-concurrency"])
++            return GcConcurrencyProbe.Run();
++
+         return DesktopUiThread.Run(() => Run(args));
+     }
+ 
