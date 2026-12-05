@@ -1,0 +1,12 @@
+SEARCH notes USING INDEX sqlite_autoindex_notes_1 (id=?)
+PASS 12002 active rows, image ordering, exact ID, missing/deleted, restore and legacy defaults
+round=1 mode=full-list allocated_bytes=21387864 elapsed_ms=106.760
+round=1 mode=point allocated_bytes=5048 elapsed_ms=0.446
+round=2 mode=point allocated_bytes=5048 elapsed_ms=0.322
+round=2 mode=full-list allocated_bytes=21394824 elapsed_ms=114.264
+round=3 mode=full-list allocated_bytes=21387864 elapsed_ms=102.031
+round=3 mode=point allocated_bytes=5048 elapsed_ms=0.430
+round=4 mode=point allocated_bytes=5048 elapsed_ms=0.283
+round=4 mode=full-list allocated_bytes=21393704 elapsed_ms=123.925
+round=5 mode=full-list allocated_bytes=21387864 elapsed_ms=104.040
+round=5 mode=point allocated_bytes=5048 elapsed_ms=0.427

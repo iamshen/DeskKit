@@ -23,6 +23,13 @@ public sealed class NoteStore(string dataDirectory)
         );
         """;
 
+    private const string NoteProjection = """
+        SELECT id,coalesce(title,''),content_markdown,coalesce(image_paths,'[]'),pinned_display,pos_x,pos_y,width,height,
+          coalesce(color_preset,'warm_yellow'),coalesce(font_size,14),coalesce(opacity,0.95),
+          coalesce(is_topmost,0),coalesce(is_collapsed,0),coalesce(edge_auto_hide,0)
+        FROM notes
+        """;
+
     private SqliteConnection Open() => WidgetDatabase.Open(dataDirectory, Schema);
 
     public string Create(string title, string markdown)
@@ -129,28 +136,36 @@ public sealed class NoteStore(string dataDirectory)
         return cmd.ExecuteNonQuery() == 1;
     }
 
+    public DesktopNote? FindActive(string id)
+    {
+        using var connection = Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = NoteProjection + " WHERE id=$id AND coalesce(is_deleted,0)=0";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var rows = cmd.ExecuteReader();
+        return rows.Read() ? ReadNote(rows, deleted: false) : null;
+    }
+
     public IReadOnlyList<DesktopNote> List(bool deleted = false)
     {
         using var connection = Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT id,coalesce(title,''),content_markdown,coalesce(image_paths,'[]'),pinned_display,pos_x,pos_y,width,height,
-              coalesce(color_preset,'warm_yellow'),coalesce(font_size,14),coalesce(opacity,0.95),
-              coalesce(is_topmost,0),coalesce(is_collapsed,0),coalesce(edge_auto_hide,0)
-            FROM notes WHERE coalesce(is_deleted,0)=$deleted ORDER BY created_at,id
-            """;
+        cmd.CommandText = NoteProjection + " WHERE coalesce(is_deleted,0)=$deleted ORDER BY created_at,id";
         cmd.Parameters.AddWithValue("$deleted", deleted);
         using var rows = cmd.ExecuteReader();
         List<DesktopNote> notes = [];
         while (rows.Read())
-        {
-            var bounds = new NoteBounds(rows.IsDBNull(4) ? null : rows.GetString(4), rows.GetInt32(5), rows.GetInt32(6),
-                rows.GetInt32(7), rows.GetInt32(8));
-            notes.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2),
-                JsonSerializer.Deserialize(rows.GetString(3), NoteJson.Default.StringArray) ?? [], bounds,
-                rows.GetString(9), rows.GetInt32(10), rows.GetDouble(11), rows.GetBoolean(12), rows.GetBoolean(13), rows.GetBoolean(14), deleted));
-        }
+            notes.Add(ReadNote(rows, deleted));
         return notes;
+    }
+
+    private static DesktopNote ReadNote(SqliteDataReader row, bool deleted)
+    {
+        var bounds = new NoteBounds(row.IsDBNull(4) ? null : row.GetString(4), row.GetInt32(5), row.GetInt32(6),
+            row.GetInt32(7), row.GetInt32(8));
+        return new(row.GetString(0), row.GetString(1), row.GetString(2),
+            JsonSerializer.Deserialize(row.GetString(3), NoteJson.Default.StringArray) ?? [], bounds,
+            row.GetString(9), row.GetInt32(10), row.GetDouble(11), row.GetBoolean(12), row.GetBoolean(13), row.GetBoolean(14), deleted);
     }
 }
 

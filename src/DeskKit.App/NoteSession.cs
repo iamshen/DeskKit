@@ -63,7 +63,7 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
     {
         if (windows.TryGetValue(id, out var window))
             window.Show(true);
-        else if (store.List().FirstOrDefault(note => note.Id == id) is DesktopNote note)
+        else if (store.FindActive(id) is DesktopNote note)
             Show(note, true);
     });
 
