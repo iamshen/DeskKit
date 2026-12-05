@@ -64,6 +64,7 @@
 - 格子逐像素透明层采用 Direct2D BGRA 预乘、DC 目标与 UpdateLayeredWindow。截图捕获屏幕 DC 不可用时，可用独立预览的 --frame 输出验证同一合成缓冲。fence-render.ps1 对照浅/深色、0%/100% 透明度、真实 DPI 与 Shell 图标。格子目录监听应在建立监听后再读一次，跨根合并以完整路径为准。
 
 - 格子工作集的大头可来自硬件驱动和 Shell 图标扩展，单独删 DIB 不够。UpdateLayeredWindow 后可释放自有 DC、DIB 和 D2D/DWrite 目标，按需重建硬件帧。Shell 图标批量放进短生命周期同 exe 子进程，仍保留原生图标和覆盖。fence-memory.ps1 读真实工作集、捕获静置后选中重绘并复查无子进程残留。
+- 原生 Shell 图标去重复核按每个真实路径的宽、高与全部 BGRA 字节，不能用后缀。默认 320×450 格子实见 20 个图标，十二文件正式夹具重复上界 45,056 B；D2D 位图已随绘图闲置释放。保留缓存，见[图标重复实测](openspec/changes/archive/2026-12-05-measure-fence-icon-duplication/delivery.md)。
 - 格子的 DirectComposition 独立试验用相同的 320×450 位图，22631 硬件和 22621 WARP 均增加静置工作集。透明角需显式窗口区域，WARP 释放设备后未保持改动像素。检查 WindowFromPoint 时确保自有窗位于无遮挡区域。见[合成路径对照](openspec/changes/archive/2026-12-05-record-fence-composition-trial/delivery.md)。
 
 - 22631 远程四窗探针观测到屏幕大小的同一共享映射随重排、隐藏和重显变化约 4.6 MB。结合 VirtualQueryEx 分配基址、页 Shared 标记和实际窗口状态分析，不从预算扣除映射。当前两轮 35 秒静置的私有无持续增长。[远程四窗驻留](openspec/changes/archive/2026-12-05-attribute-four-window-shared-residency/delivery.md)。
