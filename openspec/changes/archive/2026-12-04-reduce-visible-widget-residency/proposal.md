@@ -13,4 +13,4 @@
 - widget-residency
 
 ## Impact
-影响 App 及同 EXE 启动的短生命周期子进程。无数据迁移。关联 [驻留活动案](../../2026-12-04-release-host-idle-resources/tasks.md)。
+影响 App 及同 EXE 启动的短生命周期子进程。无数据迁移。关联 [驻留活动案](../2026-12-04-release-host-idle-resources/tasks.md)。

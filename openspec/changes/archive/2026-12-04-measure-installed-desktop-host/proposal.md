@@ -13,4 +13,4 @@
 - widget-residency
 
 ## Impact
-只新增隔离验收。关联 [驻留测量父案](../../2026-12-04-release-host-idle-resources/tasks.md)。
+只新增隔离验收。关联 [驻留测量父案](../2026-12-04-release-host-idle-resources/tasks.md)。

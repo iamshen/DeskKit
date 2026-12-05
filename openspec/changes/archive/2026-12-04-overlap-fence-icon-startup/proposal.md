@@ -13,4 +13,4 @@
 - desktop-fence-rendering
 
 ## Impact
-涉及格子渲染和既有图标读取进程。关联 [可见组合性能活动案](../../2026-12-04-release-host-idle-resources/tasks.md)。
+涉及格子渲染和既有图标读取进程。关联 [可见组合性能活动案](../2026-12-04-release-host-idle-resources/tasks.md)。

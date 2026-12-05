@@ -13,4 +13,4 @@ M2 既有主机预览、正常安全挂载和含便签的实际安装样本使�
 - fence-engine
 
 ## Impact
-关联 [驻留活动案](../../2026-12-04-release-host-idle-resources/tasks.md)。主机测安全挂载，来宾测普通安装入口。只使用隔离资料与临时真实文件。
+关联 [驻留活动案](../2026-12-04-release-host-idle-resources/tasks.md)。主机测安全挂载，来宾测普通安装入口。只使用隔离资料与临时真实文件。

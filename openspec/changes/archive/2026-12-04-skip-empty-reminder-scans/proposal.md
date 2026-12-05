@@ -13,4 +13,4 @@
 - widget-reminder-responsiveness
 
 ## Impact
-关联 [驻留活动案](../../2026-12-04-release-host-idle-resources/tasks.md)。
+关联 [驻留活动案](../2026-12-04-release-host-idle-resources/tasks.md)。

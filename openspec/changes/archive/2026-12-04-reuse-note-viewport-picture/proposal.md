@@ -1,6 +1,6 @@
 ## Why
 
-原生便签在相同图片和相同视口结束移动后重复通过 WIC 解码并分配像素，增加 UI 线程阻塞和便签窗口私有驻留。本案服务[全功能静置内存复验](../../2026-12-04-release-host-idle-resources/tasks.md)。
+原生便签在相同图片和相同视口结束移动后重复通过 WIC 解码并分配像素，增加 UI 线程阻塞和便签窗口私有驻留。本案服务[全功能静置内存复验](../2026-12-04-release-host-idle-resources/tasks.md)。
 
 ## What Changes
 

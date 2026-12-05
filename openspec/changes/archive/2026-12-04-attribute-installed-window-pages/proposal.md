@@ -13,4 +13,4 @@
 - widget-residency
 
 ## Impact
-关联 [驻留活动案](../../2026-12-04-release-host-idle-resources/tasks.md)。仅变更复核探针与记录。
+关联 [驻留活动案](../2026-12-04-release-host-idle-resources/tasks.md)。仅变更复核探针与记录。

@@ -2,37 +2,37 @@
 
 - [x] 1.1 测定宿主与守护的可重复工作集及常驻模块。
 - [x] 1.2 对照 COM、原生窗口合成及入口线程，记录可释放资源与回归结果。
-- [x] 1.3 保留 OLE 与可见格子的交互。按 2026-12-05 批准的 M2 单格上限 23,000,000 B 复核，同源 6ba8347 主机与实际 MSI 六轮通过，最高 22,519,808 B，20,000,000 B 继续作为优化目标。[验收记录](../archive/2026-12-05-revise-mapped-fence-budget/delivery.md)。
+- [x] 1.3 保留 OLE 与可见格子的交互。按 2026-12-05 批准的 M2 单格上限 23,000,000 B 复核，同源 6ba8347 主机与实际 MSI 六轮通过，最高 22,519,808 B，20,000,000 B 继续作为优化目标。[验收记录](../2026-12-05-revise-mapped-fence-budget/delivery.md)。
 
 [Windows 已知文件夹驻留对照](known-folder-residency.md)记录目录监听与文件图标归因，以及真实常规与便携普通桌面的隔离实验。
 
-[真实 MSI 部署的四窗工作集与 Explorer 图标恢复](../archive/2026-12-04-measure-installed-desktop-host/delivery.md)记录独立 Windows Sandbox 原始测量，主机四窗超限仍以下列实际组合复验为准。
+[真实 MSI 部署的四窗工作集与 Explorer 图标恢复](../2026-12-04-measure-installed-desktop-host/delivery.md)记录独立 Windows Sandbox 原始测量，主机四窗超限仍以下列实际组合复验为准。
 
-[四窗托管工作集的自然收集对照](../archive/2026-12-04-reduce-visible-widget-residency/delivery.md)分别记录主机交替配对及沙盒真实部署的原始减量。
+[四窗托管工作集的自然收集对照](../2026-12-04-reduce-visible-widget-residency/delivery.md)分别记录主机交替配对及沙盒真实部署的原始减量。
 
-[待办与月历共用软件绘图资源](../archive/2026-12-04-share-widget-row-renderer/delivery.md)在正式安全挂载的两对四窗静置中减少 1.31–1.41 MB。首次与逐窗关闭后的最终静置未观察到同量级收益，25 MB 指标继续开放。
+[待办与月历共用软件绘图资源](../2026-12-04-share-widget-row-renderer/delivery.md)在正式安全挂载的两对四窗静置中减少 1.31–1.41 MB。首次与逐窗关闭后的最终静置未观察到同量级收益，25 MB 指标继续开放。
 
-[格子完整首帧图标时序](../archive/2026-12-04-overlap-fence-icon-startup/delivery.md)记录四种冷路径的配对完整像素、可用时间、多格与空闲退出。主线继续使用现有启动时序。
+[格子完整首帧图标时序](../2026-12-04-overlap-fence-icon-startup/delivery.md)记录四种冷路径的配对完整像素、可用时间、多格与空闲退出。主线继续使用现有启动时序。
 
-[独立搜索进程对照](../archive/2026-12-04-evaluate-search-session-process/delivery.md)的两组真实接管配对显示，独立进程最终省 2.36–3.17 MB，但搜索打开时多占 16.20–16.45 MB，热键至真实结果由 65–79 ms 增至 1.38–1.54 秒。保留搜索的宿主内实现。
+[独立搜索进程对照](../2026-12-04-evaluate-search-session-process/delivery.md)的两组真实接管配对显示，独立进程最终省 2.36–3.17 MB，但搜索打开时多占 16.20–16.45 MB，热键至真实结果由 65–79 ms 增至 1.38–1.54 秒。保留搜索的宿主内实现。
 
-[文件格与守护的零便签实际安装测量](../archive/2026-12-04-measure-minimal-fence-deployment/delivery.md)分别保留 Sandbox 普通安装默认扫描三轮 17,846,272–18,182,144 B 和 22631 主机安全挂载 23,810,048–23,932,928 B。主机原口径预算继续开放。
+[文件格与守护的零便签实际安装测量](../2026-12-04-measure-minimal-fence-deployment/delivery.md)分别保留 Sandbox 普通安装默认扫描三轮 17,846,272–18,182,144 B 和 22631 主机安全挂载 23,810,048–23,932,928 B。主机原口径预算继续开放。
 
-[原生进程快照的桌面冲突筛选](../archive/2026-12-04-filter-conflict-process-snapshot/delivery.md)以默认开启扫描，在三对主机安全挂载减少 593,920–905,216 B，三对沙盒实际安装减少 135,168–585,728 B。主机同口径仍超限。
+[原生进程快照的桌面冲突筛选](../2026-12-04-filter-conflict-process-snapshot/delivery.md)以默认开启扫描，在三对主机安全挂载减少 593,920–905,216 B，三对沙盒实际安装减少 135,168–585,728 B。主机同口径仍超限。
 
-[实际 MSI 四窗的逐窗口页归因](../archive/2026-12-04-attribute-installed-window-pages/delivery.md)记录首次便签取焦编辑后的主要输入系统映像，以及月历显示和搜索关闭后分别约 1.07 MB、1.28 MB 的宿主私有增量。
+[实际 MSI 四窗的逐窗口页归因](../2026-12-04-attribute-installed-window-pages/delivery.md)记录首次便签取焦编辑后的主要输入系统映像，以及月历显示和搜索关闭后分别约 1.07 MB、1.28 MB 的宿主私有增量。
 
-[月历同次读路径复用对照](../archive/2026-12-04-reuse-calendar-read-snapshot/delivery.md)三对安装态打开月历的私有增量均上升，四窗合计方向不一致，保留现有读取路径。
+[月历同次读路径复用对照](../2026-12-04-reuse-calendar-read-snapshot/delivery.md)三对安装态打开月历的私有增量均上升，四窗合计方向不一致，保留现有读取路径。
 
-[实际安装原生编辑焦点顺序对照](../archive/2026-12-04-isolate-input-focus-residency/delivery.md)分别验证便签、搜索、设置首先触达同一输入映像组，失焦闭窗后仍驻留。后续切片转向月历及搜索私有分配。
+[实际安装原生编辑焦点顺序对照](../2026-12-04-isolate-input-focus-residency/delivery.md)分别验证便签、搜索、设置首先触达同一输入映像组，失焦闭窗后仍驻留。后续切片转向月历及搜索私有分配。
 
-[月历同月日期重绘对照](../archive/2026-12-04-reduce-calendar-day-redraw/delivery.md)中，同月单次方向键从 86 次日期绘制和 178 个布局降为 6 和 12。独立月历交互后静置三对工作集少 684,032–1,089,536 B，初次显示与四窗静置仍按原口径跟踪。
+[月历同月日期重绘对照](../2026-12-04-reduce-calendar-day-redraw/delivery.md)中，同月单次方向键从 86 次日期绘制和 178 个布局降为 6 和 12。独立月历交互后静置三对工作集少 684,032–1,089,536 B，初次显示与四窗静置仍按原口径跟踪。
 
-[实际安装提醒空轮询](../archive/2026-12-04-skip-empty-reminder-scans/delivery.md)在仅便签库消除首次 139,424 B 逻辑写入、稳态每五秒逻辑读 16,744→28 B 和后台分配 12,448→144 B。当前仅是零格子宿主的稳态对照。
+[实际安装提醒空轮询](../2026-12-04-skip-empty-reminder-scans/delivery.md)在仅便签库消除首次 139,424 B 逻辑写入、稳态每五秒逻辑读 16,744→28 B 和后台分配 12,448→144 B。当前仅是零格子宿主的稳态对照。
 
 ## 2. 可见组合复验
 
-App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../archive/2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。
+App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 11.0.100。`dotnet publish src/DeskKit.App -c Release -r win-x64` 退出 0。使用原 [可见组合脚本](../2026-12-04-reduce-m2-resident-memory/measure-preview-and-guard.ps1)，保持一个含 12 个临时文件的映射格、托盘、监听和独立守护握手。静置 5 秒后累加原始 `WorkingSet64`。
 
 | 轮次 | 宿主 | 守护 | 合计 |
 | --- | ---: | ---: | ---: |
@@ -47,15 +47,15 @@ App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 
 ## 3. 资源归因
 
 - 入站前可见→隐藏两轮为 19,877,888→17,113,088 B、19,943,424→17,178,624 B。入站后可见→隐藏且已验证撤销 OLE 两轮为 22,196,224→19,517,440 B、22,142,976→19,460,096 B。两边隐藏均回收约 2.7 MB，差额在注册生命周期结束后未消失。
-- 可见持有 OLE 的映像抽查中，约 1.30 MB 的 `combase.dll`、0.36 MB 的 `twinapi.appcore.dll`、0.21 MB 的 `clbcatq.dll` 和 0.13 MB 的 `dataexchange.dll` 保持驻留。非发布对照仅省略系统 `RegisterDragDrop` 后为 20,316,160 B，同阶段功能产物为 21,979,136 B，差 1,662,976 B，参照 [入站子案](../archive/2026-12-04-drop-files-into-mapped-fences/tasks.md)。
+- 可见持有 OLE 的映像抽查中，约 1.30 MB 的 `combase.dll`、0.36 MB 的 `twinapi.appcore.dll`、0.21 MB 的 `clbcatq.dll` 和 0.13 MB 的 `dataexchange.dll` 保持驻留。非发布对照仅省略系统 `RegisterDragDrop` 后为 20,316,160 B，同阶段功能产物为 21,979,136 B，差 1,662,976 B，参照 [入站子案](../2026-12-04-drop-files-into-mapped-fences/tasks.md)。
 - 守护保持 3.58 MB 左右，主要由 Windows 映像占用。一次进程页归因含 `ntdll.dll` 2,187,264 B、`KERNELBASE.dll` 442,368 B、`apphelp.dll` 278,528 B，本程序映像约 16–24 KB。
 - 原生窗口两个私有区域分别约 1,499,136 和 1,265,664 B。现有逐像素层使用 `UpdateLayeredWindow`；临时对照加入 `WS_EX_NOREDIRECTIONBITMAP` 后合计 22,024,192 B，这两个区域的常驻量一致，窗口刷新仍可见。[Windows 分层窗口](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features#layered-windows)
 - 保持已注册 OLE，诊断版使用 `CoFreeUnusedLibrariesEx` 以 1,000 ms 延迟标记候选，在 1,250 ms 后再次调用。合计 22,069,248 B，上述 OLE 模块仍驻留。[COM 库候选释放规则](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-cofreeunusedlibrariesex)
 - 诊断版把消息循环移回直接以 STA 初始化的入口线程，合计 22,175,744 B；目录选择和 OLE 注册仍通过，未降低占用。上述对照已还原，正式产物无改动。
 
-分开测量的无格子轻办公驻留仍可用于 M5 定位。该样本与守护、映射格组合使用不同入口，保留各自的原始读数。[轻办公生命周期实测](../archive/2026-12-04-measure-widget-residency/tasks.md)
+分开测量的无格子轻办公驻留仍可用于 M5 定位。该样本与守护、映射格组合使用不同入口，保留各自的原始读数。[轻办公生命周期实测](../2026-12-04-measure-widget-residency/tasks.md)
 
-[M5 挂载组合的重复测量](../archive/2026-12-04-measure-m5-mounted-host/tasks.md)已用一种入口覆盖真实挂载、可见文件格、持续守护和五种按需窗口。基线 `50482d9` 搜索打开时为 44.38～46.02 MB，五窗关闭后约 36.8 MB，非空四窗可见且搜设已关闭时为 48.59～49.43 MB。25 MB 仍开放。
+[M5 挂载组合的重复测量](../2026-12-04-measure-m5-mounted-host/tasks.md)已用一种入口覆盖真实挂载、可见文件格、持续守护和五种按需窗口。基线 `50482d9` 搜索打开时为 44.38～46.02 MB，五窗关闭后约 36.8 MB，非空四窗可见且搜设已关闭时为 48.59～49.43 MB。25 MB 仍开放。
 
 ## 工具链体积优化对照
 
@@ -63,11 +63,11 @@ App 与守护源于 `2675e08`，Windows 11 x64 22631、单屏 96 DPI、.NET SDK 
 
 只把 App 发布参数改为 OptimizationPreference=Size，EXE 为 5,922,816 B。原口径三次合计 23,318,528 / 23,408,640 / 23,371,776 B，静置占用更高。产品项目保持既有配置。两组均超过阶段门槛，1.3 继续开放。
 
-[实际交互驱动的 Native AOT 映像布局对照](../archive/2026-12-04-evaluate-aot-image-layout/delivery.md)以原生 PDB 核实方法在 PE 中重排。两对四窗代码段均少驻留 16,384 B，但整个 EXE 分别少 4,096 B 和持平，进程合计一升一降，保留现发布配置。
+[实际交互驱动的 Native AOT 映像布局对照](../2026-12-04-evaluate-aot-image-layout/delivery.md)以原生 PDB 核实方法在 PE 中重排。两对四窗代码段均少驻留 16,384 B，但整个 EXE 分别少 4,096 B 和持平，进程合计一升一降，保留现发布配置。
 
-[发布经可达性训练的 App 原生布局](../archive/2026-12-04-publish-trained-app-native-layout/delivery.md)用同源真实 MSI 对照验证，四窗合计工作集三组各少 577,536–1,015,808 B。正常退出和强杀恢复通过，25 MB 仍开放。
+[发布经可达性训练的 App 原生布局](../2026-12-04-publish-trained-app-native-layout/delivery.md)用同源真实 MSI 对照验证，四窗合计工作集三组各少 577,536–1,015,808 B。正常退出和强杀恢复通过，25 MB 仍开放。
 
-[已发布原生布局的覆盖复核](../archive/2026-12-04-audit-trained-native-coverage/delivery.md)以 MSTAT 解释 6,116 个实际命中。未匹配的 3,183 个均无普通版独立方法体，既有 CPU 抽样未证明新增泛型实例覆盖可重复。
+[已发布原生布局的覆盖复核](../2026-12-04-audit-trained-native-coverage/delivery.md)以 MSTAT 解释 6,116 个实际命中。未匹配的 3,183 个均无普通版独立方法体，既有 CPU 抽样未证明新增泛型实例覆盖可重复。
 
 ## 4. Windows 可见分层页归因
 
@@ -103,7 +103,7 @@ Windows 11 x64 22631、SDK 11.0.100。两批分别重发 App 和 CLI 的 `Releas
 - `ccc5ac4` 基于 `eb1849f`，包括月历空闲释放 `9d37923` 和 Recent 一次性读取。它与主线快进的 `4a66048` 在 `src/`、`tests/` 的树一致。App 7,184,896 B，CLI 5,078,528 B，App SHA-256 为 `2f99e9a0ba9ec01de35a12efb4930f1c2f9757ad312897ac20fcdf31de5103c5`。[三轮原始数据](mounted-joint-retest-recent-calendar.jsonl)。
 - `9ba55a3` 在上述功能后纳入托盘撤销整理和便携启动路径提前判断。App 7,190,016 B，CLI 5,080,064 B，App SHA-256 为 `fbb51cd89c103b5eb9805104580154cac00c3530fb145c0fe84f02c27a403d67`。[三轮原始数据](mounted-joint-retest-9ba55a3.jsonl)。
 
-每批前两轮从托盘退出，末轮强杀宿主；六轮均核对守护正常退出并清理恢复记录，Windows 桌面图标偏好恢复到各轮初始值。正式挂载样本覆盖跨功能接缝；Recent 单变量 A/B 与页归因见 [Recent 子案](../archive/2026-12-04-isolate-recent-shell-reading/tasks.md)。联合复测两批间含多个变更，从该表只读集成结果。
+每批前两轮从托盘退出，末轮强杀宿主；六轮均核对守护正常退出并清理恢复记录，Windows 桌面图标偏好恢复到各轮初始值。正式挂载样本覆盖跨功能接缝；Recent 单变量 A/B 与页归因见 [Recent 子案](../2026-12-04-isolate-recent-shell-reading/tasks.md)。联合复测两批间含多个变更，从该表只读集成结果。
 
 | 发布版 / 轮次 | 冷启动 ms | 首次静置 B | 月历关闭 B | 搜索关闭 B | 最终静置三次 B | 四窗可见 B | 刷新上界 ms |
 | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
@@ -152,4 +152,4 @@ d1115a2 的 win-x64 Native AOT、Windows 11 22631。分别在临时资料目录�
 
 ### 同视口便签图片复用
 
-[子案与六轮原始输入](../archive/2026-12-04-reuse-note-viewport-picture/tasks.md)。同一原生隔离宿主按阶段区分空白、正文、截图、卷帘及关闭。完成四次同尺寸移动后，三轮私有驻留配对下降 159,744–245,760 B，移动完成消息中位 7.94 → 2.78 ms；关闭后私有驻留配对下降 114,688–253,952 B。该结果来自 96 DPI 单宿主预览，完整部署指标由正式四窗夹具复验。
+[子案与六轮原始输入](../2026-12-04-reuse-note-viewport-picture/tasks.md)。同一原生隔离宿主按阶段区分空白、正文、截图、卷帘及关闭。完成四次同尺寸移动后，三轮私有驻留配对下降 159,744–245,760 B，移动完成消息中位 7.94 → 2.78 ms；关闭后私有驻留配对下降 114,688–253,952 B。该结果来自 96 DPI 单宿主预览，完整部署指标由正式四窗夹具复验。
