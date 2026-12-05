@@ -188,7 +188,7 @@ def refresh_pixels(view, desktop, baseline):
 
 
 def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_window_phases=True, sync_lock=None,
-            inspect_restored_note=None, prepare_restored_note=None):
+            inspect_restored_note=None, prepare_restored_note=None, idle_series=False):
     original = dict(preference_hidden=False, list_visible=True)
     hidden = dict(preference_hidden=True, list_visible=False)
     icon_list_ready(original)
@@ -248,9 +248,19 @@ def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_win
             phase_sample = take_pages if capture_pages and capture_window_phases else None
             combined = probe.visible_widgets(process, guard, tray, fence, 5, phase_sample,
                                              restored_note=note if inspect_restored_note is not None else None)
+            if idle_series:
+                reference = time.monotonic()
+                for seconds in (5, 10, 20, 30, 60, 90):
+                    time.sleep(max(0, reference + seconds - 5 - time.monotonic()))
+                    elapsed = round(time.monotonic() - reference + 5, 3)
+                    phase = f"idle_{seconds}s"
+                    take_pages(phase, combined if seconds == 5 else probe.memory(process, guard))
+                    page_samples[phase]["elapsed_seconds"] = elapsed
             if inspect_restored_note is not None:
                 observations["combined_visible"] = inspect_restored_note(note)
-            if capture_pages:
+            if idle_series:
+                page_samples["combined_visible"] = page_samples["idle_5s"]
+            elif capture_pages:
                 take_pages("combined_visible", combined)
             assert icon_state() == hidden
             if inspect_restored_note is None:
@@ -306,6 +316,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--idle-series", action="store_true", help="Sample natural four-window residency through 90 seconds")
     parser.add_argument("--working-set-pages", action="store_true")
     parser.add_argument("--compare-sync", action="store_true", help="Run four rounds in off/on/on/off order")
     args = parser.parse_args()
@@ -328,7 +339,7 @@ def main():
     previous_dpi = probe.probe["set_dpi"](w.HANDLE(-4))
     assert previous_dpi
     capture_pages = None
-    if args.working_set_pages:
+    if args.working_set_pages or args.idle_series:
         from working_set_pages import pages
         capture_pages = pages
     refresh_passed = True
@@ -341,7 +352,8 @@ def main():
                 terminate = round_number > 2 if args.compare_sync else round_number % 2 == 0
                 sync_lock = data / ".widget-sync.lock"
                 record = measure(app, cli, cache, desktop, terminate=terminate, capture_pages=capture_pages,
-                                 sync_lock=sync_lock if sync_enabled else None)
+                                 sync_lock=sync_lock if sync_enabled else None, idle_series=args.idle_series,
+                                 capture_window_phases=not args.idle_series)
                 if args.compare_sync:
                     assert sync_lock.exists() == sync_enabled
                     record["sync_observed"] = sync_enabled

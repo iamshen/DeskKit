@@ -3,6 +3,7 @@ param(
     [string]$Results = 'C:\results',
     [ValidateRange(2, [int]::MaxValue)][int]$Rounds = 3,
     [switch]$WorkingSetPages,
+    [switch]$IdleSeries,
     [switch]$CompareSync,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ImageNoteSha256
 )
@@ -28,6 +29,7 @@ try {
         $arguments = '-X utf8 -B "{0}" --output "{1}" --pairs {2} --sha256 {3}' -f $probe, $output, $Rounds, $ImageNoteSha256
     } else {
         if ($WorkingSetPages) { $arguments += ' --working-set-pages' }
+        if ($IdleSeries) { $arguments += ' --idle-series' }
         if ($CompareSync) { $arguments += ' --compare-sync' }
     }
     $runtime = Start-Process -FilePath $python -ArgumentList $arguments `
