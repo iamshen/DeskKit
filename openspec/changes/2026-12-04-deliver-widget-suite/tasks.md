@@ -49,3 +49,4 @@
   - [正式 MSI 安装态 a54ed82](../archive/2026-12-04-measure-installed-desktop-host/delivery.md#a54ed82-发布-msi-复测)完成三轮启动、四窗、增删和两种实际图标恢复。四窗 25 MB 项保持开放。
 
 - [图片便签安装态重开回归](../archive/2026-12-04-verify-reopened-image-release/delivery.md)在 c8a3ffa 的正式 MSI 上六轮四窗仍超 25 MB，正常及强杀恢复通过，最终已保存图片重启可用 287.03 ms。4.19 继续开放。
+  - [258c218 正式 MSI 与便携包复测](../archive/2026-12-05-verify-release-258c218/delivery.md)在 Windows Sandbox 22621 安装态六轮测得文本四窗 25,706,496～26,247,168 B，图片四窗 26,550,272～27,000,832 B。宿主可用 231.44～340.35 ms，正常退出与强杀恢复通过。22631 便携包按另一开窗顺序测得 31,100,928 和 31,621,120 B。4.19 仍未通过。
