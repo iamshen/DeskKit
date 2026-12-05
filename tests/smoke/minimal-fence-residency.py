@@ -192,17 +192,23 @@ def main():
                                              files if args.measure_refresh else None)
                     record.update(trial=trial, conflict_scan=scan, scope=args.scope,
                                   windows_build=sys.getwindowsversion().build, payload=payload)
+                    if scan and args.measure_refresh:
+                        total = record["working_set"]["total"]
+                        record["optimization_target_delta_bytes"] = total - 20_000_000
+                        record["memory_budget_met"] = total <= 23_000_000
+                        if not record["memory_budget_met"]:
+                            failures.append((trial, scan, "memory"))
                     print(json.dumps(record), file=output, flush=True)
                     print(trial, scan, record["working_set"]["total"], file=sys.stderr, flush=True)
                     if args.measure_refresh:
                         refresh = record["refresh"]
                         if len(refresh) != 4 or not all(item.get("worker_state_verified") and
                                                        item.get("pixel_budget_met") for item in refresh):
-                            failures.append((trial, scan))
+                            failures.append((trial, scan, "pixels"))
     finally:
         probe.probe["set_dpi"](previous_dpi)
     if failures:
-        raise SystemExit(f"File or folder pixel acceptance failed in {failures}")
+        raise SystemExit(f"Mapped fence acceptance failed in {failures}")
 
 
 if __name__ == "__main__":
