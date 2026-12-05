@@ -1,0 +1,1 @@
+MSI ProductVersion 1.0.10

@@ -1,0 +1,2 @@
+PASS: all four MSI payload hashes match the portable ZIP
+PASS: embedded cabinet, per-user metadata, upgrade and shortcut tables, extraction, native CLI and SQLite

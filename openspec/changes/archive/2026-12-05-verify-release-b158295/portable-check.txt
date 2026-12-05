@@ -1,0 +1,1 @@
+PASS portable ZIP CRC, empty marker, native CLI and isolated SQLite round trip
