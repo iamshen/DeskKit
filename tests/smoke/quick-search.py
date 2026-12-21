@@ -31,8 +31,8 @@ parser.add_argument("--measure-rendering", action="store_true", help="Measure a 
 parser.add_argument("--published-app", type=Path, help="Use the given published DeskKit.exe for a comparison run")
 args = parser.parse_args()
 args.fallback |= args.timeout
-if (args.apps or args.recent or args.everything or args.fallback) and args.mounted:
-    parser.error("Use the isolated preview for shortcut and Recent fixtures.")
+if (args.apps or args.recent or args.fallback) and args.mounted:
+    parser.error("Use the isolated preview for shortcut, Recent and fallback fixtures.")
 if args.fallback and not args.files:
     parser.error("--fallback needs the --files fixture.")
 if args.everything and (args.fallback or args.files):
@@ -254,8 +254,7 @@ def verify_recent(search_dialog, tray, app_history, system_history):
     print("Recent Shell links and DeskKit history, recency, deduplication, empty/filter search and original path passed")
 
 
-def verify_everything(search_dialog, tray, fixture, cache):
-    assert post(tray, 0x111, 11, 0)
+def verify_everything(search_dialog, fixture, cache):
     panel = wait_for(search_dialog, "Could not open Everything search")
     edit, listing = get_item(panel, 202), get_item(panel, 205)
     # Two real queries into Everything, both contain only a unique disposable filename.
@@ -274,6 +273,7 @@ def verify_everything(search_dialog, tray, fixture, cache):
             found = True
             break
     assert found, f"Everything did not index the disposable fixture; rows={rows(listing)!r}, fallback={(cache / 'search-files.db').exists()}"
+    assert not args.mounted or cache.is_dir(), "Missing portable cache root"
     assert not (cache / "search-files.db").exists(), "Usable Everything unexpectedly started the fallback scanner"
     key(edit, 27)
     wait_for(lambda: not alive(panel), "Everything result window did not close")
@@ -503,7 +503,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
             return window if window and visible(window) else None
 
         if args.everything:
-            verify_everything(current_search, tray, everything_fixture, data / "cache")
+            verify_everything(current_search, everything_fixture, (path if args.mounted else data) / "cache")
             assert post(tray, 0x111, 2, 0) and process.wait(timeout=5) == 0
             if verify_registration:
                 assert register(None, 77, 0x4001, 0x58) and unregister(None, 77), "Alt+X was not released"
