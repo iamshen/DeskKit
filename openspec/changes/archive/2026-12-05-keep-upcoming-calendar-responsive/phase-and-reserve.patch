@@ -1,0 +1,114 @@
+diff --git a/src/DeskKit.App/CalendarPanel.Upcoming.cs b/src/DeskKit.App/CalendarPanel.Upcoming.cs
+index 0f982c6..c1d4182 100644
+--- a/src/DeskKit.App/CalendarPanel.Upcoming.cs
++++ b/src/DeskKit.App/CalendarPanel.Upcoming.cs
+@@ -1,4 +1,5 @@
+ using System.ComponentModel;
++using System.Diagnostics;
+ using System.Runtime.CompilerServices;
+ using System.Runtime.InteropServices;
+ using DeskKit.Widgets;
+@@ -35,10 +36,14 @@ internal sealed unsafe partial class CalendarPanel
+ 
+     private void RefreshUpcoming()
+     {
++        string? mode = Environment.GetEnvironmentVariable("DESKKIT_CALENDAR_PHASES");
++        long began = Stopwatch.GetTimestamp(), alloc = GC.GetAllocatedBytesForCurrentThread();
+         long start = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+         long end = new DateTimeOffset(DateTime.Today.AddDays(7)).ToUnixTimeSeconds();
+         var calendar = new CalendarStore(directory).List(start, end);
++        long calendarRead = Stopwatch.GetTimestamp(), allocCalendar = GC.GetAllocatedBytesForCurrentThread();
+         var todos = new TodoStore(directory).Upcoming(start, end);
++        long read = Stopwatch.GetTimestamp(), allocRead = GC.GetAllocatedBytesForCurrentThread();
+         nint list = GetDlgItem(window, UpcomingListId);
+         bool redraw = upcomingExpanded;
+         if (redraw)
+@@ -46,6 +51,16 @@ internal sealed unsafe partial class CalendarPanel
+         try
+         {
+             SendMessageW(list, 0x184, 0, 0);
++            long cleared = Stopwatch.GetTimestamp();
++            if (mode == "reserve" && calendar.Count + todos.Count >= 128)
++            {
++                long bytes = 0;
++                foreach (var item in calendar) bytes += (item.Title.Length + 21L) * 2;
++                foreach (var item in todos) bytes += (item.Content.Length + 21L) * 2;
++                if (bytes <= int.MaxValue)
++                    SendMessageW(list, 0x1A8, (nuint)(calendar.Count + todos.Count + 1), (nint)bytes);
++            }
++            long reserved = Stopwatch.GetTimestamp();
+             ShowMilestone(list);
+             int calendarIndex = 0, todoIndex = 0;
+             while (calendarIndex < calendar.Count || todoIndex < todos.Count)
+@@ -63,6 +78,12 @@ internal sealed unsafe partial class CalendarPanel
+                     SendText(list, 0x180, 0, $"待办  {LocalTime(item.DueAt):M月d日 HH:mm}  {item.Content}");
+                 }
+             }
++
++            if (mode is not null)
++            {
++                long finished = Stopwatch.GetTimestamp(), endAlloc = GC.GetAllocatedBytesForCurrentThread();
++                Console.WriteLine($"cal_phase upcoming mode={mode} items={calendar.Count + todos.Count} expand={!upcomingExpanded} calendar={PhaseMs(began, calendarRead)} todo={PhaseMs(calendarRead, read)} reset={PhaseMs(read, cleared)} reserve={PhaseMs(cleared, reserved)} fill={PhaseMs(reserved, finished)} allocated_calendar={allocCalendar - alloc} allocated_todo={allocRead - allocCalendar} allocated_fill={endAlloc - allocRead}");
++            }
+         }
+         finally
+         {
+@@ -74,11 +95,20 @@ internal sealed unsafe partial class CalendarPanel
+         }
+     }
+ 
++    private static double PhaseMs(long start, long end) => Math.Round(Stopwatch.GetElapsedTime(start, end).TotalMilliseconds, 4);
+     private static DateTimeOffset LocalTime(long time) => DateTimeOffset.FromUnixTimeSeconds(time).ToLocalTime();
+ 
+     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+     private static nint FooterKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
+     {
++        if (message == 0xF && GetDlgCtrlID(hwnd) == UpcomingListId &&
++            Environment.GetEnvironmentVariable("DESKKIT_CALENDAR_PHASES") is not null)
++        {
++            long paint = Stopwatch.GetTimestamp();
++            nint result = DefSubclassProc(hwnd, message, key, lParam);
++            Console.WriteLine($"cal_phase paint ms={PhaseMs(paint, Stopwatch.GetTimestamp())}");
++            return result;
++        }
+         if (HandleLayerKey(reference, message, key, lParam))
+             return 0;
+         if (message == 0x102 && key == 9)
+diff --git a/src/DeskKit.App/CalendarPanel.cs b/src/DeskKit.App/CalendarPanel.cs
+index b422c6e..94acfc9 100644
+--- a/src/DeskKit.App/CalendarPanel.cs
++++ b/src/DeskKit.App/CalendarPanel.cs
+@@ -1,4 +1,5 @@
+ using System.ComponentModel;
++using System.Diagnostics;
+ using System.Runtime.CompilerServices;
+ using System.Runtime.InteropServices;
+ using DeskKit.Host.Rendering;
+@@ -131,18 +132,25 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
+     private void SelectDate(DateTime date, bool refreshGrid = false)
+     {
+         if (date.Year is < 2 or > 9998) return;
++        bool trace = Environment.GetEnvironmentVariable("DESKKIT_CALENDAR_PHASES") is not null;
++        long began = Stopwatch.GetTimestamp();
+         UpdateDateGrid(date, DateTime.Today, refreshGrid);
++        long grid = Stopwatch.GetTimestamp();
+         SetWindowTextW(GetDlgItem(window, 5), $"{date:M月d日}日程");
+         var list = GetDlgItem(window, 6);
+         SendMessageW(list, 0x184, 0, 0);
+         var store = new CalendarStore(directory);
+-        foreach (var item in store.List(new DateTimeOffset(date).ToUnixTimeSeconds(),
+-                     new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds()))
++        var day = store.List(new DateTimeOffset(date).ToUnixTimeSeconds(),
++                     new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds());
++        long read = Stopwatch.GetTimestamp();
++        foreach (var item in day)
+         {
+             var start = DateTimeOffset.FromUnixTimeSeconds(item.StartAt).ToLocalTime();
+             var end = DateTimeOffset.FromUnixTimeSeconds(item.EndAt).ToLocalTime();
+             SendText(list, 0x180, 0, $"{start:M/d HH:mm} – {end:M/d HH:mm}  {item.Title}");
+         }
++        if (trace)
++            Console.WriteLine($"cal_phase day grid={PhaseMs(began, grid)} read={PhaseMs(grid, read)} fill={PhaseMs(read, Stopwatch.GetTimestamp())} items={day.Count}");
+         if (upcomingExpanded)
+             RefreshUpcoming();
+     }
