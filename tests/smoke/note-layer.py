@@ -1,4 +1,5 @@
 """Exercise desktop embedding and topmost in a real normal host with portable data and no fences."""
+import argparse
 import ctypes as c
 from ctypes import wintypes as w
 from contextlib import closing
@@ -12,7 +13,9 @@ import time
 from calendar_window import assert_widget_icon_order, api, child, owned, process_windows, publish, root, send
 from portable_fixture import prepare_empty_layout
 
-source = root / "DeskKit.App" / publish
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--package", type=Path, help="Extracted portable package directory")
+source = parser.parse_args().package or root / "DeskKit.App" / publish
 parent = api("GetAncestor", w.HWND, w.HWND, w.UINT)
 long_ptr = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)
 get_rect = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
