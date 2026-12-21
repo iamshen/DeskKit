@@ -1,0 +1,11 @@
+{"trial": 0, "pid": 19344, "forced": true, "hot": {"total": 290, "child": [1104, 1124], "pipes": [464, 468, 1108, 1116, 1120]}, "idle": {"total": 288, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 1, "pid": 21384, "forced": false, "hot": {"total": 296, "child": [1172, 1188], "pipes": [464, 468, 1108, 1112, 1168]}, "idle": {"total": 290, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 2, "pid": 19348, "forced": true, "hot": {"total": 296, "child": [1176, 1232], "pipes": [464, 468, 1108, 1224, 1228]}, "idle": {"total": 290, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 3, "pid": 13632, "forced": false, "hot": {"total": 296, "child": [1220, 1260], "pipes": [464, 468, 1108, 1252, 1256]}, "idle": {"total": 290, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 4, "pid": 12432, "forced": true, "hot": {"total": 296, "child": [1220, 1264], "pipes": [464, 468, 1108, 1248, 1268]}, "idle": {"total": 290, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 5, "pid": 11088, "forced": false, "hot": {"total": 296, "child": [1188, 1280], "pipes": [464, 468, 1108, 1220, 1248]}, "idle": {"total": 293, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 6, "pid": 22376, "forced": true, "hot": {"total": 299, "child": [1296, 1312], "pipes": [464, 468, 1108, 1284, 1288]}, "idle": {"total": 293, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 7, "pid": 21248, "forced": false, "hot": {"total": 299, "child": [1248, 1288], "pipes": [464, 468, 1108, 1220, 1272]}, "idle": {"total": 293, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 8, "pid": 12312, "forced": true, "hot": {"total": 299, "child": [1304, 1308], "pipes": [464, 468, 1108, 1284, 1312]}, "idle": {"total": 293, "child": [], "pipes": [464, 468, 1108]}}
+{"trial": 9, "pid": 19900, "forced": false, "hot": {"total": 299, "child": [1248, 1320], "pipes": [464, 468, 1108, 1280, 1316]}, "idle": {"total": 293, "child": [], "pipes": [464, 468, 1108]}}
+PASS beea7204d058fd995ebc0c0236c29ae03841feb240856fc5664aad49eba0b386

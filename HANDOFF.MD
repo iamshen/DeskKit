@@ -134,3 +134,5 @@
 - 核对 Direct2D 调用的 HRESULT 时先查看本仓库实际生成的 CsWin32 包装。以临时目录为 CompilerGeneratedFilesOutputPath，用 dotnet build src/DeskKit.Host -c Release -t:Rebuild -p:EmitCompilerGeneratedFiles=true 生成源码；ID2D1RenderTarget.CreateBitmap 的 void 包装会调用 ThrowOnFailure()，失败时后续缓存写入不会执行。
 
 - Windows Sandbox 关机后映射输出有时仍保留原长度，内容却全是 NUL。来宾在关机前等主机确认，主机读取退出码与末行 PASS、排除 NUL 并将内容写入映射外独立副本后再放行。见[格外图标实测](openspec/changes/archive/2026-12-05-keep-unfiled-desktop-items/native-session.txt)。
+
+- 复测图标进程托管分配必须匹配控制台状态。继承控制台时双管道默认启动约 22 KB，脱离控制台约 47 KB。对纯二进制 BaseStream 显式指定无 BOM UTF-8，脱离控制台也约 22 KB。用中文路径、补充平面字符及真实工作进程异常退出核对协议。[实测](openspec/changes/archive/2026-12-21-measure-icon-worker-launch/delivery.md)

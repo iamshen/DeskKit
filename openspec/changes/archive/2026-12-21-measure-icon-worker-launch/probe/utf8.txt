@@ -1,0 +1,20 @@
+launch=23816
+killed-before-write
+retry
+launch=23200
+killed-before-write
+retry
+launch=22184
+killed-before-write
+retry
+launch=23200
+killed-before-write
+retry
+launch=22184
+killed-before-write
+retry
+launch=22184
+killed-before-write
+retry
+launch=22184
+PASS: five complete icons

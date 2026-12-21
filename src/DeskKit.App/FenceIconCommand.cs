@@ -8,6 +8,8 @@ internal static class FenceIconCommand
 {
     internal const string Switch = "--read-fence-icons";
     private const int MaximumBatch = 256;
+    // Process creates text wrappers even though the icon protocol uses only BaseStream.
+    private static readonly System.Text.Encoding PipeEncoding = new System.Text.UTF8Encoding(false);
     private static readonly TimeSpan WorkerIdleTime = TimeSpan.FromMilliseconds(750);
     private static readonly SemaphoreSlim RequestGate = new(1);
     private static Process? worker;
@@ -69,7 +71,8 @@ internal static class FenceIconCommand
         var start = new ProcessStartInfo(executable)
         {
             UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true
+            RedirectStandardInput = true, RedirectStandardOutput = true,
+            StandardInputEncoding = PipeEncoding, StandardOutputEncoding = PipeEncoding
         };
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "DeskKit.dll"));
