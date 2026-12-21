@@ -2,6 +2,7 @@
 import ctypes as c
 from ctypes import wintypes as w
 import json
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -12,7 +13,7 @@ from settings_window import SEARCH, select_page
 register = api("RegisterHotKey", w.BOOL, w.HWND, c.c_int, w.UINT, w.UINT)
 unregister = api("UnregisterHotKey", w.BOOL, w.HWND, c.c_int)
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
-exe = root / "DeskKit.App" / publish / "DeskKit.exe"
+exe = Path(sys.argv[1]) if len(sys.argv) == 2 else root / "DeskKit.App" / publish / "DeskKit.exe"
 
 def free(mods, key):
     if register(None, 70, mods, ord(key)):

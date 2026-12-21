@@ -15,6 +15,7 @@ from threading import Event, Thread
 import time
 import uuid
 
+from msaa_probe import msaa_names
 from calendar_window import process_windows
 
 
@@ -229,6 +230,26 @@ def verify_apps(search_dialog, tray, personal_programs, marker, shadow_marker):
     print("Application shortcuts in All and Apps, precedence, extension filter and native launch passed")
 
 
+def capture_panel(panel, state):
+    if not args.recent or os.environ.get("USERNAME") != "WDAGUtilityAccount" or not os.environ.get("DESKKIT_SEARCH_SHOTS"):
+        return
+    bounds = w.RECT()
+    assert window_rect(panel, c.byref(bounds))
+    time.sleep(.3)
+    target = Path(os.environ["DESKKIT_SEARCH_SHOTS"]) / f"{state}.png"
+    command = f"""
+Add-Type -AssemblyName System.Drawing
+$b=[Drawing.Bitmap]::new({bounds.right - bounds.left},{bounds.bottom - bounds.top})
+$g=[Drawing.Graphics]::FromImage($b)
+try {{
+    $g.CopyFromScreen({bounds.left},{bounds.top},0,0,$b.Size)
+    $b.Save($env:DKShotPath,[Drawing.Imaging.ImageFormat]::Png)
+}} finally {{ $g.Dispose(); $b.Dispose() }}
+"""
+    subprocess.run(["powershell.exe", "-NoProfile", "-Command", command], timeout=15,
+                   env=dict(os.environ, DKShotPath=str(target)), check=True)
+
+
 def verify_recent(search_dialog, tray, app_history, system_history):
     assert post(tray, 0x111, 11, 0)
     panel = wait_for(search_dialog, "Could not open Recent search")
@@ -240,6 +261,7 @@ def verify_recent(search_dialog, tray, app_history, system_history):
         key(edit, 9)
     wait_for(lambda: text(get_item(panel, 203), 0x0D) == "最近文档", "Recent category missing")
     wait_for(lambda: len(rows(listing)) == 2, "Recent source merge, stale filtering or deduplication failed")
+    capture_panel(panel, "recent")
     recent_rows = rows(listing)
     assert recent_rows[0].startswith(f"最近 · {app_history.name}")
     assert recent_rows[1].startswith(f"最近 · {system_history.name}")
@@ -492,7 +514,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
             wait_for(app_owns_hotkey, "DeskKit did not reserve Alt+X")
             print("Windows confirmed DeskKit owns Alt+X")
         assert not owned(process.pid, "#32770", "桌匣快捷搜索"), "Search opened eagerly"
-        if args.measure_rendering:
+        if args.measure_rendering or not verify_registration:
+            if not verify_registration:
+                print("Alt+X occupied: using preview tray command; hotkey not tested")
             assert post(tray, 0x111, 11, 0)
         elif args.desktop_input:
             alt_x()
@@ -513,7 +537,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         assert window_rect(panel, c.byref(bounds))
         dpi = get_dpi(panel)
         assert bounds.right - bounds.left == round(640 * dpi / 96)
-        assert bounds.bottom - bounds.top == round(460 * dpi / 96)
+        assert bounds.bottom - bounds.top == round(48 * dpi / 96)
+        anchor = (bounds.left, bounds.top)
+        capture_panel(panel, "empty")
         region = create_region(0, 0, 0, 0)
         try:
             radius = round(12 * dpi / 96)
@@ -523,9 +549,17 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         finally:
             delete_object(region)
         edit = get_item(panel, 202)
+        assert msaa_names(edit) == "搜索桌匣与文件", "Missing accessible search input name"
         listing = get_item(panel, 205)
         set_text(edit, "核对部署")
         wait_for(lambda: len(rows(listing)) == 3, "FTS did not include both stores or retained a hidden record")
+        assert window_rect(panel, c.byref(bounds)) and (bounds.left, bounds.top) == anchor
+        assert bounds.bottom - bounds.top == round(160 * dpi / 96)
+        set_text(edit, "")
+        wait_for(lambda: window_rect(panel, c.byref(bounds)) and bounds.bottom - bounds.top == round(48 * dpi / 96),
+                 "Clearing the query did not collapse the panel")
+        set_text(edit, "核对部署")
+        wait_for(lambda: len(rows(listing)) == 3, "Reopening search results lost records")
         verify_rendered_list(panel, listing, dpi)
         if args.measure_rendering:
             def working_set():
@@ -629,5 +663,5 @@ if args.fallback:
     print(f"Everything {'reply timeout' if args.timeout else 'absent'}; configured FTS5 files remained available")
 
 print(f"{'mounted host and desktop command' if args.mounted else 'isolated preview'}; "
-      f"{'system Alt+X' if args.desktop_input else 'WM_HOTKEY'}; FTS5 literal/Chinese/body; categories; "
+      f"{'system Alt+X' if args.desktop_input else 'WM_HOTKEY' if verify_registration else 'tray command'}; FTS5 literal/Chinese/body; categories; "
       "Enter opens selected note and todo; Escape/deactivate; fresh index; read-only search passed")

@@ -8,16 +8,16 @@ namespace DeskKit.Host.Rendering;
 
 public sealed class QuickSearchRenderer : IDisposable
 {
-    public const int Width = 640, Height = 460, Radius = 12, InputSize = 16;
+    public const int Width = 640, Height = 460, BarHeight = 48, Radius = 12, InputSize = 16;
     private readonly FenceDrawing drawing = new(fenceFormats: false);
     private readonly FenceTokens.Colors colors = FenceTokens.Resolve(new FenceAppearance(), false);
 
     public uint Background => ColorRef(colors.Body);
-    public uint InputBackground => ColorRef(colors.Title);
+
     public uint Foreground => ColorRef(colors.Text);
 
-    public void Draw(nint dc, int left, int top, int right, int bottom, uint dpi, string text, bool selected) =>
-        drawing.DrawQuickSearch(dc, left, top, right, bottom, dpi, text, selected, colors);
+    public void Draw(nint dc, int left, int top, int right, int bottom, uint dpi, string text, bool selected, bool searchIcon) =>
+        drawing.DrawQuickSearch(dc, left, top, right, bottom, dpi, text, selected, colors, searchIcon);
 
     public void Dispose() => drawing.Dispose();
 
@@ -28,7 +28,7 @@ public sealed class QuickSearchRenderer : IDisposable
 internal sealed unsafe partial class FenceDrawing
 {
     internal void DrawQuickSearch(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool selected, FenceTokens.Colors colors)
+        bool selected, FenceTokens.Colors colors, bool searchIcon)
     {
         int width = right - left, height = bottom - top;
         if (width <= 0 || height <= 0)
@@ -44,6 +44,14 @@ internal sealed unsafe partial class FenceDrawing
         try
         {
             target->Clear(&background);
+            if (searchIcon)
+            {
+                SetColor(colors.Text);
+                var circle = new D2D1_ELLIPSE { point = new D2D_POINT_2F { x = 9, y = 13 }, radiusX = 6, radiusY = 6 };
+                target->DrawEllipse(&circle, (ID2D1Brush*)brush, 1.6f, null);
+                HeaderLine(13, 17, 19, 23);
+                return;
+            }
             if (selected)
             {
                 SetColor(colors.Selection);

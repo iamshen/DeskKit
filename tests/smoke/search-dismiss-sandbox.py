@@ -32,7 +32,11 @@ def check(payload):
             with subprocess.Popen([home / "DeskKit.exe"]) as host:
                 try:
                     tray = probe.owned(host, "DeskKit.Tray")
+                    # Tray creation precedes hotkey registration. Wait for the message pump.
+                    reply = c.c_size_t()
+                    assert probe.mounted.respond(tray, 0, 0, 0, 2, 5000, c.byref(reply))
                     for focus_list in (False, True):
+                        print(f"Opening search, focus_list={focus_list}", flush=True)
                         probe.hotkey()
                         panel = probe.owned(host, "#32770", "桌匣快捷搜索")
                         probe.mounted.wait_for(lambda: probe.actual_focus(panel), "Missing initial edit focus")

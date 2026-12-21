@@ -16,7 +16,10 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
     private QuickSearchWindow? window;
     private Task? rebuilding;
 
-    public void Show(nint owner)
+    public void Show(nint owner) => Show(owner, null);
+    public void ShowRecent(nint owner) => Show(owner, SearchCategory.Recent);
+
+    private void Show(nint owner, SearchCategory? selectedCategory)
     {
         if (rebuilding is { IsCompleted: false })
             return;
@@ -24,6 +27,7 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
         try
         {
             window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, preview, everythingInstance, Open, () => window = null);
+            if (selectedCategory is { } category) window.SelectCategory(category);
             window.Show();
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
@@ -84,8 +88,9 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private LocalFileIndex? files;
     private bool widgetSearchFailed, fileSearchFailed;
     private GCHandle self;
-    private nint hwnd, input, list, label, grouping, status, background, inputBackground, font;
-    private bool active;
+    private nint hwnd, input, list, label, grouping, status, background, font;
+    private bool active, expanded;
+    private int expandedHeight;
     private bool composing;
 
     public QuickSearchWindow(nint owner, string dataDirectory, string cacheDirectory, bool preview, string? everythingInstance,
@@ -112,12 +117,14 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             status = GetDlgItem(hwnd, StatusId);
             list = GetDlgItem(hwnd, ResultsId);
             background = CreateSolidBrush(renderer.Background);
-            inputBackground = CreateSolidBrush(renderer.InputBackground);
+
             nint state = GCHandle.ToIntPtr(self);
-            if (background == 0 || inputBackground == 0 || !SetWindowSubclass(input, &KeyboardProc, 1, state) ||
+            if (background == 0 || !SetWindowSubclass(input, &KeyboardProc, 1, state) ||
                 !SetWindowSubclass(list, &KeyboardProc, 1, state))
                 throw new Win32Exception();
             SendMessageW(input, 0x00C5, QueryLimit, 0); // EM_SETLIMITTEXT
+            fixed (char* cue = "搜索文件、应用、便签和待办")
+                SendMessageW(input, 0x1501, 1, (nint)cue); // EM_SETCUEBANNER
             Place();
             ReloadWidgets();
         }
@@ -164,7 +171,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         search?.Dispose();
         files?.Dispose();
         renderer.Dispose();
-        foreach (nint resource in new[] { font, background, inputBackground })
+        foreach (nint resource in new[] { font, background })
             if (resource != 0)
                 DeleteObject(resource);
         self.Free();
@@ -236,8 +243,8 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         writer.Write((ushort)9);
         WriteText("Segoe UI");
         Item(LabelId, 0x82, "搜索桌匣与文件", visibleChild | ownerDrawStatic);
-        Item(InputId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
-        Item(CategoryId, 0x82, "全部", visibleChild | ownerDrawStatic);
+        Item(InputId, 0x81, "", visibleChild | tabStop | 0x80);
+        Item(CategoryId, 0x82, "全部", visibleChild | ownerDrawStatic | 0x100); // SS_NOTIFY
         Item(StatusId, 0x82, "正在加载…", visibleChild | ownerDrawStatic);
         Item(ResultsId, 0x83, "", 0x40000000 | tabStop | 0x200000 | 0x0151); // Initially hidden.
         return stream.ToArray();
@@ -258,8 +265,9 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         double scale = selected.Display.DpiScale;
         int workWidth = (int)Math.Round(work.Width * scale), workHeight = (int)Math.Round(work.Height * scale);
         int width = Math.Min(workWidth, (int)Math.Round(QuickSearchRenderer.Width * scale));
-        int height = Math.Min(workHeight, (int)Math.Round(QuickSearchRenderer.Height * scale));
-        if (!SetWindowPos(hwnd, -1, left + (workWidth - width) / 2, top + (workHeight - height) / 2, width, height, 0x10))
+        expandedHeight = Math.Min(workHeight, (int)Math.Round(QuickSearchRenderer.Height * scale));
+        int height = Math.Min(expandedHeight, (int)Math.Round(QuickSearchRenderer.BarHeight * scale));
+        if (!SetWindowPos(hwnd, -1, left + (workWidth - width) / 2, top + (workHeight - expandedHeight) / 2, width, height, 0x10))
             throw new Win32Exception();
         uint ncRenderingEnabled = 2;
         DwmSetWindowAttribute(hwnd, 2, in ncRenderingEnabled, sizeof(uint));
@@ -286,11 +294,13 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                 DeleteObject(font);
             font = freshFont;
         }
-        MoveWindow(label, left, Dip(10), width, Dip(20), true);
-        MoveWindow(input, left, Dip(32), width, Dip(30), true);
-        MoveWindow(grouping, left, Dip(66), width, Dip(24), true);
-        MoveWindow(status, left, Dip(94), width, Dip(30), true);
-        MoveWindow(list, left, Dip(94), width, Math.Max(1, bounds.Bottom - Dip(106)), true);
+        int labelWidth = Math.Min(Dip(30), width / 3);
+        int groupWidth = Math.Min(Dip(94), width / 4);
+        MoveWindow(label, left, Dip(9), labelWidth, Dip(30), true);
+        MoveWindow(input, left + labelWidth, Dip(14), Math.Max(1, width - labelWidth - groupWidth), Dip(24), true);
+        MoveWindow(grouping, left + width - groupWidth, Dip(9), groupWidth, Dip(30), true);
+        MoveWindow(status, left, Dip(52), width, Dip(30), true);
+        MoveWindow(list, left, Dip(52), width, Math.Max(1, bounds.Bottom - Dip(64)), true);
         SendMessageW(list, LbSetItemHeight, 0, Dip(32));
     }
 
@@ -325,9 +335,16 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         char* buffer = stackalloc char[QueryLimit + 1];
         int length = GetWindowTextW(input, buffer, QueryLimit + 1);
         string query = new(buffer, 0, length);
+        bool showResults = !string.IsNullOrWhiteSpace(query) || category == SearchCategory.Recent;
+        expanded = showResults;
         bool includeWidgets = category != SearchCategory.Files;
         bool includeFiles = category is SearchCategory.All or SearchCategory.Files;
         EnsurePathQuery(includeFiles ? query.Trim() : string.Empty);
+        if (!showResults)
+        {
+            UpdateResults([], string.Empty);
+            return;
+        }
         IReadOnlyList<SearchResult> widgets = [], paths = [];
         try
         {
@@ -370,10 +387,21 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         }
     }
 
+    private int PanelHeight(int dpi)
+    {
+        int height = expanded ? Math.Min(QuickSearchRenderer.Height, 64 + 32 * Math.Max(1, results.Count))
+            : QuickSearchRenderer.BarHeight;
+        return Math.Min(expandedHeight, (height * dpi + 48) / 96);
+    }
+
     private void UpdateResults(IReadOnlyList<SearchResult> matches, string emptyMessage, bool keepSelection = false)
     {
         SearchResult? previous = keepSelection ? Selected() : null;
         results = matches;
+        int height = PanelHeight((int)GetDpiForWindow(hwnd));
+        if (GetWindowRect(hwnd, out var bounds) && bounds.Bottom - bounds.Top != height &&
+            SetWindowPos(hwnd, 0, 0, 0, bounds.Right - bounds.Left, height, 0x16))
+            Layout();
         SendMessageW(list, 0x0b, 0, 0); // WM_SETREDRAW
         SendMessageW(list, LbResetContent, 0, 0);
         int selected = 0;
@@ -395,7 +423,12 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private void ChangeCategory(bool reverse)
     {
         const int categoryCount = 6;
-        category = (SearchCategory)(((int)category + (reverse ? categoryCount - 1 : 1)) % categoryCount);
+        SelectCategory((SearchCategory)(((int)category + (reverse ? categoryCount - 1 : 1)) % categoryCount));
+    }
+
+    internal void SelectCategory(SearchCategory selectedCategory)
+    {
+        category = selectedCategory;
         SetWindowTextW(grouping, category switch
         {
             SearchCategory.Notes => "便签", SearchCategory.Todos => "待办", SearchCategory.Files => "文件",
@@ -487,7 +520,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         Rect rect = item.Bounds;
         try
         {
-            renderer.Draw(item.Dc, rect.Left, rect.Top, rect.Right, rect.Bottom, GetDpiForWindow(hwnd), text, (item.State & 1) != 0);
+            renderer.Draw(item.Dc, rect.Left, rect.Top, rect.Right, rect.Bottom, GetDpiForWindow(hwnd), text, (item.State & 1) != 0, item.Control == label);
         }
         catch (Exception error) when (error is COMException or Win32Exception)
         {
@@ -531,13 +564,23 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                 return 1;
             case WmDpiChanged when panel.input != 0:
                 var bounds = *(Rect*)lParam;
-                SetWindowPos(window, 0, bounds.Left, bounds.Top, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, 0x14);
+                var target = FenceMonitors.FindForBounds(FenceMonitors.Read(),
+                    Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom));
+                int dpi = (int)(wParam & 0xffff);
+                var area = target.Display.WorkArea;
+                var (left, top) = target.ToScreen(area);
+                int width = (int)Math.Round(Math.Min(area.Width, QuickSearchRenderer.Width) * dpi / 96d);
+                panel.expandedHeight = (int)Math.Round(Math.Min(area.Height, QuickSearchRenderer.Height) * dpi / 96d);
+                int height = panel.PanelHeight(dpi);
+                int x = Math.Clamp(bounds.Left, left, left + (int)Math.Round(area.Width * dpi / 96d) - width);
+                int y = Math.Clamp(bounds.Top, top, top + (int)Math.Round(area.Height * dpi / 96d) - panel.expandedHeight);
+                SetWindowPos(window, 0, x, y, width, height, 0x14);
                 panel.Layout();
                 return 1;
             case WmEditColor:
                 SetTextColor((nint)wParam, panel.renderer.Foreground);
-                SetBkColor((nint)wParam, panel.renderer.InputBackground);
-                return panel.inputBackground;
+                SetBkColor((nint)wParam, panel.renderer.Background);
+                return panel.background;
             case WmListColor:
                 SetTextColor((nint)wParam, panel.renderer.Foreground);
                 SetBkColor((nint)wParam, panel.renderer.Background);
@@ -548,6 +591,9 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                 return 1;
             case WmDrawItem:
                 return panel.Draw(in *(DrawItem*)lParam) ? 1 : 0;
+            case WmCommand when wParam == CategoryId:
+                panel.ChangeCategory(false);
+                return 1;
             case WmCommand when (wParam & 0xffff) == InputId && (wParam >> 16) == 0x300:
                 panel.Refresh();
                 return 1;
