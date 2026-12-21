@@ -1,0 +1,7 @@
+Generating native code
+Generating native code
+正在合并 trainer\sqlite!1.pgc
+trainer\sqlite!1.pgc: 已使用总预留空间的  4.7%(972680/20856832)。因溢出原因，放弃了  0.0% 的计数。
+170 of 3949 (  4.30%) profiled functions will be compiled for speed, and the rest of the functions will be compiled for size
+3949 of 3949 functions (100.0%) were optimized using profile data
+22052243 of 22052243 instructions (100.0%) were optimized using profile data

@@ -18,4 +18,6 @@ dotnet publish src/DeskKit.App -c Release -r win-x64
 
 开发机在仓库根目录运行 `python scripts/package-portable.py` 可生成 `publish/DeskKit-win-x64-portable.zip`。将 ZIP 解压到可写目录后启动 DeskKit.exe，同目录的 portable.flag 会让程序使用旁边的 data 和 cache 文件夹。解压包包含命令行、恢复守护和 SQLite 原生库。
 
+正式打包还会用 MSVC x64 和 .NET SDK 11 在临时目录训练原生 SQLite。默认从 SQLite 官网下载 3.53.4 源码，离线打包可将环境变量 `DESKKIT_SQLITE_SOURCE` 设为本地 `sqlite-amalgamation-3530400.zip` 的绝对路径。两种方式都核验 SHA-256。训练只使用合成数据。更新 SQLite 时须同步核对 [构建脚本](scripts/sqlite/profile_sqlite.py) 中的来源、包散列、功能开关和导出接口。直接运行 `dotnet publish` 仍使用 NuGet 中的原生库。
+
 当前用户安装包使用 WiX 4 和 MSVC x64 构建工具。运行 `python scripts/package-installer.py --version 1.0.0` 可生成 `publish/DeskKit-win-x64.msi`，其中版本号应取实际发布版本。安装目录为 `%LOCALAPPDATA%\Programs\DeskKit`，开始菜单提供「桌匣」入口。可用 `--wix` 指定 WiX 可执行文件路径。

@@ -3,6 +3,7 @@ import argparse
 import hashlib
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -30,6 +31,11 @@ def package(output: Path) -> None:
         missing = required.difference(payload)
         if missing:
             raise ValueError(f"Missing release files: {sorted(missing)}")
+        # Rebuild only after both AOT publishes agree on the native dependency.
+        sqlite = staging / "sqlite"
+        subprocess.run([root / "scripts/sqlite/build.cmd", sys.executable, payload["e_sqlite3.dll"], sqlite],
+                       cwd=root, check=True)
+        payload["e_sqlite3.dll"] = sqlite / "e_sqlite3.dll"
         archive = staging / "release.zip"
         with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as bundle:
             for name, file in sorted(payload.items()):
