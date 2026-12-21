@@ -1,0 +1,6 @@
+mode=release exit=0
+mode=crash exit=0
+mode=corrupt exit=1
+mode=wrong-owner acknowledged=False
+Host: {"version":1,"hwnd":"0x170762","parentClass":"Progman","isWindow":true,"bottomLayer":true}
+PASS: ZIP payload, clean normal launch, portable directories, host pipe, SQLite and desktop todo panel

@@ -57,3 +57,4 @@
   - [异步便签图片的正式 MSI](../archive/2026-12-05-evaluate-async-note-image-decode/delivery.md)默认在后台解码且保持窗口响应，诊断对照四窗减少 806,912／344,064 B。22621 正式安装两轮四窗为 26,042,368～26,537,984 B，宿主可用 257.32～369.70 ms，最慢实际文件格像素刷新 135.9177 ms，正常退出和强杀均恢复。4.19 继续开放。
   - [同源原生 SQLite 对照](../archive/2026-12-05-evaluate-native-sqlite-size/delivery.md)用 1.0.13 相同 App、CLI、守护比较 NuGet 和资源一致的 CFG /O1，两对 SQLite 均少 307,200 B，候选四窗 25,645,056 和 26,087,424 B。保留 NuGet 依赖及 4.19 开放。
   - [工作站 GC 并发对照](../archive/2026-12-05-evaluate-workstation-gc-concurrency/delivery.md)用同一实装包开关后台 GC，普通四窗一降一升，关闭并发后的两组大库静置均增长。保留首次候选冷启动 657.29 ms 失败，维持默认模式与 4.19 开放。
+  - [1.0.14 实装与升级](../archive/2026-12-21-verify-release-86127af/delivery.md) 六轮四窗 25,235,456～25,837,568 B，冷启动 250.53～348.08 ms，最慢像素 135.8772 ms。恢复与格外图标通过，4.19 仍开放。

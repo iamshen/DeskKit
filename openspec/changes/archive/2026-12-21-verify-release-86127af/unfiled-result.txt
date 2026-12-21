@@ -1,0 +1,25 @@
+sys.getwindowsversion(major=10, minor=0, build=22621, platform=2, service_pack='')
+hit 131758 1936 60 131758
+opened ignore.cmd
+hit 131758 1936 144 131758
+opened later.cmd
+hit 262218 1936 60 262218
+opened ignore.cmd
+hit 262218 1936 144 262218
+opened later.cmd
+undo True
+bounds 0 381 1904
+bounds 381 762 1904
+bounds 762 1143 1904
+bounds 1142 1523 1904
+bounds 1523 1904 1904
+move 0 40 381 381
+move 40 80 381 381
+restart width 381
+hit 524978 1936 60 524978
+opened ignore.cmd
+hit 524978 1936 144 524978
+opened later.cmd
+menu opened and dismissed
+Ctrl copy into Explorer, source and destination identical
+PASS
