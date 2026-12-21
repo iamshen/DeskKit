@@ -1,0 +1,15 @@
+--- a/tests/smoke/installed-desktop-performance.py
++++ b/tests/smoke/installed-desktop-performance.py
+@@ -8,0 +9 @@
++from importlib import import_module
+@@ -236 +237 @@
+-            inspect_restored_note=None, prepare_restored_note=None, idle_series=False):
++            inspect_restored_note=None, prepare_restored_note=None, idle_series=False, verify_shell_menu=False):
+@@ -337,0 +339,5 @@
++            if verify_shell_menu:
++                observations["native_shell_menu"] = import_module("installed-shell-menu").exercise(
++                    probe, process, fence, note, dpi)
++                take_pages("after_native_shell_menu")
++
+@@ -350,0 +357 @@
++                        native_shell_menu=observations.get("native_shell_menu"),

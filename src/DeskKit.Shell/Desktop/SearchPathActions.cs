@@ -1,3 +1,4 @@
+using DeskKit.Core.Storage;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -59,10 +60,7 @@ public static partial class SearchPathActions
     public static string? DownloadsFolder()
     {
         Guid downloads = new("374DE290-123F-4565-9164-39C4925E467B");
-        if (SHGetKnownFolderPath(in downloads, 0x4000, 0, out var path) < 0) // KF_FLAG_DONT_VERIFY
-            return null;
-        try { return Marshal.PtrToStringUni(path); }
-        finally { Marshal.FreeCoTaskMem(path); }
+        return WindowsKnownFolder.Get(downloads, Environment.SpecialFolderOption.DoNotVerify);
     }
 
     private static void CheckExists(string path)
@@ -75,8 +73,6 @@ public static partial class SearchPathActions
     private static partial int SHParseDisplayName(string displayName, nint binding, out nint item, uint mask, nint attributes);
     [LibraryImport("shell32.dll")]
     private static partial int SHOpenFolderAndSelectItems(nint folder, uint count, nint items, uint flags);
-    [LibraryImport("shell32.dll")]
-    private static partial int SHGetKnownFolderPath(in Guid folder, uint flags, nint token, out nint path);
     [LibraryImport("ole32.dll")] private static partial int CoInitializeEx(nint reserved, uint flags);
     [LibraryImport("ole32.dll")] private static partial void CoUninitialize();
     [LibraryImport("kernel32.dll", SetLastError = true)] private static partial nint GlobalAlloc(uint flags, nuint bytes);

@@ -1,0 +1,4 @@
+mode=release exit=0
+mode=crash exit=0
+mode=corrupt exit=1
+mode=wrong-owner acknowledged=False

@@ -1,0 +1,28 @@
+diff --git a/src/DeskKit.Shell/Desktop/ShellFolderDrop.cs b/src/DeskKit.Shell/Desktop/ShellFolderDrop.cs
+index 3ec7be0..88cf8eb 100644
+--- a/src/DeskKit.Shell/Desktop/ShellFolderDrop.cs
++++ b/src/DeskKit.Shell/Desktop/ShellFolderDrop.cs
+@@ -64 +64,6 @@ public sealed unsafe partial class ShellFolderDrop : IFolderDropTarget, IDisposa
+-                return enter(native, data, keys, point, result);
++                {
++                    uint before = *result;
++                    int hr = enter(native, data, keys, point, result);
++                    File.AppendAllText("C:/results/keys.txt", $"enter keys={keys} allowed={before} actual={*result} hr={hr}\n");
++                    return hr;
++                }
+@@ -83 +88,6 @@ public sealed unsafe partial class ShellFolderDrop : IFolderDropTarget, IDisposa
+-                return over(native, keys, point, result);
++                {
++                    uint before = *result;
++                    int hr = over(native, keys, point, result);
++                    File.AppendAllText("C:/results/keys.txt", $"over keys={keys} allowed={before} actual={*result} hr={hr}\n");
++                    return hr;
++                }
+@@ -108 +118,6 @@ public sealed unsafe partial class ShellFolderDrop : IFolderDropTarget, IDisposa
+-                return drop(native, data, keys, point, result);
++                {
++                    uint before = *result;
++                    int hr = drop(native, data, keys, point, result);
++                    File.AppendAllText("C:/results/keys.txt", $"drop keys={keys} allowed={before} actual={*result} hr={hr}\n");
++                    return hr;
++                }

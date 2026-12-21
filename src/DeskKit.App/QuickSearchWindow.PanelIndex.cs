@@ -1,3 +1,4 @@
+using DeskKit.Core.Storage;
 using DeskKit.Search;
 using DeskKit.Widgets;
 
@@ -9,7 +10,7 @@ internal sealed partial class QuickSearchWindow
         CancellationToken token)
     {
         string recent = preview ? Path.Combine(dataDirectory, "Recent") :
-            Environment.GetFolderPath(Environment.SpecialFolder.Recent, Environment.SpecialFolderOption.DoNotVerify);
+            WindowsKnownFolder.Get(Environment.SpecialFolder.Recent, Environment.SpecialFolderOption.DoNotVerify);
         RecentDocument[] fromWindows = await RecentShellCommand.ReadAsync(recent, token).ConfigureAwait(false);
         return new QuickSearchIndex(PanelDocuments(dataDirectory, cacheDirectory, preview, fromWindows, token), token);
     }
@@ -22,8 +23,8 @@ internal sealed partial class QuickSearchWindow
 
         string[] programs = preview ? [Path.Combine(dataDirectory, "Programs"), Path.Combine(dataDirectory, "CommonPrograms")] :
         [
-            Environment.GetFolderPath(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.DoNotVerify),
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolderOption.DoNotVerify)
+            WindowsKnownFolder.Get(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.DoNotVerify),
+            WindowsKnownFolder.Get(Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolderOption.DoNotVerify)
         ];
         foreach (var document in ApplicationShortcuts.Read(programs, token))
             yield return document;

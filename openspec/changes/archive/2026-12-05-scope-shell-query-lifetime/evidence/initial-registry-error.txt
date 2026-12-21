@@ -1,0 +1,17 @@
+Running pair 1, baseline
+Running pair 1, candidate
+Running pair 2, candidate
+Traceback (most recent call last):
+  File "C:\fixture\tests\paired-installed-desktop.py", line 125, in <module>
+    main()
+    ~~~~^^
+  File "C:\fixture\tests\paired-installed-desktop.py", line 108, in main
+    row = measure_variant(variant, pair, packages, metadata, app, data, cache, desktop,
+                          workspace, args.output.parent)
+  File "C:\fixture\tests\paired-installed-desktop.py", line 68, in measure_variant
+    row["updated_desktop_menu"] = read_updated_menu()
+                                  ~~~~~~~~~~~~~~~~~^^
+  File "C:\fixture\tests\paired-installed-desktop.py", line 38, in read_updated_menu
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, menu_submenu) as group:
+         ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。

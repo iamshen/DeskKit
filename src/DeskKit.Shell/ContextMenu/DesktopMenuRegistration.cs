@@ -1,3 +1,4 @@
+using DeskKit.Core.Interop;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -117,7 +118,20 @@ public static partial class DesktopMenuRegistration
         shell.DeleteSubKeyTree(GroupName, throwOnMissingSubKey: false);
     }
 
-    public static void NotifyShell() => SHChangeNotify(0x08000000, 0, 0, 0); // SHCNE_ASSOCCHANGED
+    public static unsafe void NotifyShell()
+    {
+        nint shell = SystemShell.Load();
+        if (shell == 0)
+            throw new IOException("无法通知 Windows 桌面菜单更新。");
+        try
+        {
+            if (!NativeLibrary.TryGetExport(shell, "SHChangeNotify", out nint export))
+                throw new IOException("Windows 未提供桌面菜单通知接口。");
+            var notify = (delegate* unmanaged[Stdcall]<int, uint, nint, nint, void>)export;
+            notify(0x08000000, 0, 0, 0); // SHCNE_ASSOCCHANGED
+        }
+        finally { SystemShell.Free(shell); }
+    }
 
     private static void CheckOwner(RegistryKey group)
     {
@@ -127,7 +141,4 @@ public static partial class DesktopMenuRegistration
 
     private static bool IsVerbName(string name) =>
         !string.IsNullOrEmpty(name) && name.All(character => character is >= 'a' and <= 'z' or '-');
-
-    [LibraryImport("shell32.dll")]
-    private static partial void SHChangeNotify(int eventId, uint flags, nint item1, nint item2);
 }

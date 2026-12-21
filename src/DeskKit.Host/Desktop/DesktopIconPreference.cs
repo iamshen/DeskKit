@@ -1,3 +1,4 @@
+using DeskKit.Core.Interop;
 using System.Runtime.InteropServices;
 
 namespace DeskKit.Host.Desktop;
@@ -145,8 +146,21 @@ internal static partial class DesktopIconPreference
         public uint Private;
     }
 
-    [LibraryImport("shell32.dll")]
-    private static partial void SHGetSetSettings(ref ShellState state, uint mask, [MarshalAs(UnmanagedType.Bool)] bool set);
+    private static unsafe void SHGetSetSettings(ref ShellState state, uint mask, bool set)
+    {
+        nint shell = SystemShell.Load();
+        if (shell == 0)
+            throw new IOException("无法加载 Windows 桌面图标偏好。");
+        try
+        {
+            if (!NativeLibrary.TryGetExport(shell, "SHGetSetSettings", out nint export))
+                throw new IOException("Windows 未提供桌面图标偏好接口。");
+            var settings = (delegate* unmanaged[Stdcall]<ShellState*, uint, int, void>)export;
+            fixed (ShellState* pointer = &state)
+                settings(pointer, mask, set ? 1 : 0);
+        }
+        finally { SystemShell.Free(shell); }
+    }
 
     [LibraryImport("user32.dll")]
     private static partial nint GetShellWindow();

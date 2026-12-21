@@ -1,3 +1,4 @@
+using DeskKit.Core.Storage;
 using DeskKit.Core.Desktop;
 
 namespace DeskKit.Shell.Desktop;
@@ -6,8 +7,8 @@ public static class DirectoryCatalog
 {
     public static DirectorySource[] GetDesktopSources()
     {
-        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        var publicDesktop = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
+        var desktop = WindowsKnownFolder.Get(Environment.SpecialFolder.DesktopDirectory);
+        var publicDesktop = WindowsKnownFolder.Get(Environment.SpecialFolder.CommonDesktopDirectory);
         var sources = new List<DirectorySource>(2);
         if (desktop.Length != 0)
         {

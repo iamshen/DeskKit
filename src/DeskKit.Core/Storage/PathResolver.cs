@@ -9,7 +9,7 @@ public sealed record StoragePaths(string DataDirectory, string CacheDirectory, b
 public static class PathResolver
 {
     public static StoragePaths Initialize() => Initialize(AppContext.BaseDirectory,
-        static folder => Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify));
+        static folder => WindowsKnownFolder.Get(folder, Environment.SpecialFolderOption.DoNotVerify));
 
     internal static StoragePaths Initialize(string executableDirectory, Func<Environment.SpecialFolder, string> profile)
     {

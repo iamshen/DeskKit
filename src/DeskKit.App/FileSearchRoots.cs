@@ -1,3 +1,4 @@
+using DeskKit.Core.Storage;
 using System.Text.Json.Nodes;
 using DeskKit.Core.Settings;
 using DeskKit.Shell.Desktop;
@@ -34,8 +35,8 @@ internal static class FileSearchRoots
 
         string?[] defaults =
         [
-            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.DoNotVerify),
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify),
+            WindowsKnownFolder.Get(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.DoNotVerify),
+            WindowsKnownFolder.Get(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify),
             SearchPathActions.DownloadsFolder()
         ];
         return defaults.Where(IsLocalPath).Select(root => NormalizeRoot(root!)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

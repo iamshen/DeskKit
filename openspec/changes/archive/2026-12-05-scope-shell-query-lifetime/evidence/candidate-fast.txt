@@ -1,0 +1,13 @@
+guest Windows 22H2 22621.3296
+DeskKit.exe SHA256 3D08371F73D3B7C17E7E164A9E60CB81D86512E24DFBB27C445549BA5F4ECFDF
+source=CabinetWClass target=DeskKit.DesktopFence root=Progman
+FAIL Resolve-Path : Cannot find path 'C:\DropSource\copy-测试.txt' because it does
+not exist.
+At C:\Windows\system32\WindowsPowerShell\v1.0\Modules\Microsoft.PowerShell.Util
+ity\Microsoft.PowerShell.Utility.psm1:106 char:36
++ ...     $pathsToProcess += Resolve-Path -LiteralPath $LiteralPath | Forea ...
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\DropSource\copy-测试.txt:Strin
+   g) [Resolve-Path], ItemNotFoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.Resol
+   vePathCommand
