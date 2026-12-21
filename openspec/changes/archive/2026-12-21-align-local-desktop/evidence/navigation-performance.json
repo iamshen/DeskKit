@@ -1,0 +1,54 @@
+{
+  "installed-fresh": {
+    "startup_ms": 288.44,
+    "idle_bytes": 26984448,
+    "startup_pass": true,
+    "memory_pass": false
+  },
+  "installed-restarted": {
+    "startup_ms": 214.26,
+    "idle_bytes": 25280512,
+    "startup_pass": true,
+    "memory_pass": false
+  },
+  "installed-upgraded-normal": {
+    "startup_ms": 259.49,
+    "idle_bytes": 24993792,
+    "startup_pass": true,
+    "memory_pass": true,
+    "pixel_pass": true
+  },
+  "installed-upgraded-forced": {
+    "startup_ms": 195.69,
+    "idle_bytes": 24997888,
+    "startup_pass": true,
+    "memory_pass": true,
+    "pixel_pass": true
+  },
+  "portable-fresh": {
+    "startup_ms": 282.94,
+    "idle_bytes": 27000832,
+    "startup_pass": true,
+    "memory_pass": false
+  },
+  "portable-restarted": {
+    "startup_ms": 216.88,
+    "idle_bytes": 25120768,
+    "startup_pass": true,
+    "memory_pass": false
+  },
+  "portable-upgraded-normal": {
+    "startup_ms": 226.12,
+    "idle_bytes": 24891392,
+    "startup_pass": true,
+    "memory_pass": true,
+    "pixel_pass": true
+  },
+  "portable-upgraded-forced": {
+    "startup_ms": 186.92,
+    "idle_bytes": 24678400,
+    "startup_pass": true,
+    "memory_pass": true,
+    "pixel_pass": true
+  }
+}

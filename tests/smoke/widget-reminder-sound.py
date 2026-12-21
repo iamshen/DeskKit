@@ -52,9 +52,7 @@ def sound_option(process, tray):
     assert post(tray, 0x111, 12, 0)
     dialog = owned(process, "#32770", "设置中心")
     wait_for(lambda: visible(dialog))
-    pages = control(dialog, 112)
-    send(pages, 0x186, 3, 0)
-    send(dialog, 0x111, 0x10070, pages)
+    send(control(dialog, 392), 0xf5, 0, 0)
     option = control(dialog, 206)
     wait_for(lambda: visible(option))
     assert read_text(option) == "提醒提示音"

@@ -1,0 +1,59 @@
+[
+  {
+    "variant": "baseline",
+    "sha256": "1C3EB077667BB0C94307D875652EB94B952064581059FEC31C317405586618BF",
+    "exe_bytes": 7687168,
+    "fresh_ms": 267.2,
+    "fresh_total": 25600000,
+    "restart_ms": 187.89,
+    "restart_total": 24416256,
+    "fresh_host": {
+      "private": 4055040,
+      "mapped": 2011136,
+      "image": 17084416
+    },
+    "fresh_image": {
+      "deskkit_image": 4395008,
+      "sqlite": 770048,
+      "windows_images": 11919360
+    }
+  },
+  {
+    "variant": "cluster",
+    "sha256": "3BC31CD8188F0CFC720E8975EC05F008341B29BB9D6B91B91449238FDA29CCB4",
+    "exe_bytes": 7687168,
+    "fresh_ms": 272.24,
+    "fresh_total": 24961024,
+    "restart_ms": 199.75,
+    "restart_total": 24727552,
+    "fresh_host": {
+      "private": 3817472,
+      "mapped": 2056192,
+      "image": 16633856
+    },
+    "fresh_image": {
+      "deskkit_image": 3944448,
+      "sqlite": 770048,
+      "windows_images": 11919360
+    }
+  },
+  {
+    "variant": "lean",
+    "sha256": "EE3BD59DB199067D58F27D7698E0D93463A7649284EADF8E6CB9685077B1B440",
+    "exe_bytes": 7548416,
+    "fresh_ms": 269.99,
+    "fresh_total": 25165824,
+    "restart_ms": 201.92,
+    "restart_total": 24174592,
+    "fresh_host": {
+      "private": 4042752,
+      "mapped": 2060288,
+      "image": 16601088
+    },
+    "fresh_image": {
+      "deskkit_image": 3903488,
+      "sqlite": 774144,
+      "windows_images": 11923456
+    }
+  }
+]

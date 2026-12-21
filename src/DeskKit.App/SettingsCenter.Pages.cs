@@ -12,18 +12,20 @@ internal sealed partial class SettingsCenter
     private const int NavigationId = 112, NavigationLabelId = 113, PageTitleId = 114, DividerId = 115;
     private const int AppearanceThemeId = 116, AppearanceIconSizeId = 117, RulesStateId = 118;
     private const nuint PageSelectionChanged = (1u << 16) | NavigationId; // LBN_SELCHANGE
-    private static readonly string[] PageNames = ["常规设置", "外观与格子", "整理规则", "轻办公组件", "快捷键与搜索"];
-    private const int GeneralPage = 0, AppearancePage = 1, RulesPage = 2, WidgetsPage = 3, SearchPage = 4;
+    private const ushort AppearanceButtonId = 391, WidgetsButtonId = 392, AboutVersionId = 393, AboutStorageId = 394;
+    private static readonly string[] PageNames = ["常用", "桌面整理", "快捷搜索", "关于", "外观与格子", "轻办公组件"];
+    private const int GeneralPage = 0, RulesPage = 1, SearchPage = 2, AboutPage = 3, AppearancePage = 4, WidgetsPage = 5;
     private const uint Child = 0x40000000, Visible = 0x10000000, Tab = 0x10000;
     private int selectedPage = -1;
     private int createdPages = 1 << GeneralPage;
 
     private NativeDialogTemplate BuildInitialDialog()
     {
-        int count = 17 + (tray?.HasDesktopMenu == true ? 1 : 0) + (tray?.HasDesktopHost == true ? 1 : 0);
+        int count = 19 + (tray?.HasDesktopMenu == true ? 1 : 0) + (tray?.HasDesktopHost == true ? 1 : 0);
         var template = new NativeDialogTemplate("设置中心", 350, 242, (ushort)count);
         template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", Child | Visible);
-        template.Item(8, 23, 98, 185, NavigationId, 0x83, "", Child | Visible | Tab | 1, 0x200);
+        // LBS_OWNERDRAWFIXED | LBS_HASSTRINGS keeps the native list's accessible item names.
+        template.Item(8, 23, 98, 185, NavigationId, 0x83, "", Child | Visible | Tab | 1 | 0x10 | 0x40);
         template.Item(111, 9, 1, 199, DividerId, 0x82, "", Child | Visible | 0x11); // SS_ETCHEDVERT
         template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", Child | Visible);
 
@@ -43,6 +45,8 @@ internal sealed partial class SettingsCenter
         if (tray?.HasDesktopHost == true)
             template.Item(122, 168, 104, 17, RestoreNativeDesktopId, 0x80, "退出并恢复原生桌面", Child | Tab);
         template.Item(236, 171, 104, 13, LayoutBackupStatusId, 0x82, "", Child);
+        template.Item(122, 190, 104, 17, AppearanceButtonId, 0x80, PageNames[AppearancePage], Child | Tab);
+        template.Item(236, 190, 104, 17, WidgetsButtonId, 0x80, PageNames[WidgetsPage], Child | Tab);
         template.Item(236, 215, 49, 18, 1, 0x80, "保存", Child | Visible | Tab | 1);
         template.Item(291, 215, 49, 18, 2, 0x80, "取消", Child | Visible | Tab);
         return template;
@@ -148,8 +152,9 @@ internal sealed partial class SettingsCenter
     private void InitializeNavigation(nint hwnd)
     {
         nint navigation = GetDlgItem(hwnd, NavigationId);
-        foreach (string page in PageNames)
-            SendListText(navigation, 0x180, 0, page); // LB_ADDSTRING
+        SendMessageW(navigation, 0x1A0, 0, (nint)(36 * GetDpiForWindow(hwnd) / 96)); // LB_SETITEMHEIGHT
+        for (int page = GeneralPage; page <= AboutPage; page++)
+            SendListText(navigation, 0x180, 0, PageNames[page]); // LB_ADDSTRING
         SendMessageW(navigation, 0x186, 0, 0); // LB_SETCURSEL
         ShowSelectedPage(hwnd);
     }
@@ -157,7 +162,13 @@ internal sealed partial class SettingsCenter
     private void ShowSelectedPage(nint hwnd)
     {
         int page = (int)SendMessageW(GetDlgItem(hwnd, NavigationId), 0x188, 0, 0); // LB_GETCURSEL
-        if ((uint)page >= PageNames.Length || page == selectedPage)
+        if ((uint)page <= AboutPage)
+            ShowPage(hwnd, page);
+    }
+
+    private void ShowPage(nint hwnd, int page)
+    {
+        if (page == selectedPage)
             return;
 
         try
@@ -166,7 +177,7 @@ internal sealed partial class SettingsCenter
         }
         catch (Win32Exception)
         {
-            SendMessageW(GetDlgItem(hwnd, NavigationId), 0x186, unchecked((nuint)selectedPage), 0);
+            SendMessageW(GetDlgItem(hwnd, NavigationId), 0x186, selectedPage > AboutPage ? nuint.MaxValue : unchecked((nuint)selectedPage), 0);
             throw;
         }
         foreach (int control in PageControls(selectedPage))
@@ -176,6 +187,13 @@ internal sealed partial class SettingsCenter
                 ShowWindow(item, 0);
         }
         selectedPage = page;
+        if (page > AboutPage)
+        {
+            // Clear the selection so clicking 常用 again returns from a detail page.
+            nint navigation = GetDlgItem(hwnd, NavigationId);
+            SendMessageW(navigation, 0x186, nuint.MaxValue, 0);
+            SendMessageW(hwnd, 0x28, (nuint)navigation, 1); // WM_NEXTDLGCTL
+        }
         SetWindowTextW(GetDlgItem(hwnd, PageTitleId), PageNames[page]);
         if (page == GeneralPage)
         {
@@ -206,6 +224,11 @@ internal sealed partial class SettingsCenter
         {
             switch (page)
             {
+                case AboutPage:
+                    var version = typeof(SettingsCenter).Assembly.GetName().Version;
+                    controls.Item(122, 32, 218, 16, AboutVersionId, "Static", $"桌匣 DeskKit  {version?.ToString(3)}", Child);
+                    controls.Item(122, 54, 218, 32, AboutStorageId, "Static", "无需账户即可使用全部功能。便签、待办和日程保存在本机，可在常用页打开数据目录。", Child);
+                    break;
                 case AppearancePage:
                     CreateAppearancePage(controls);
                     break;
@@ -276,10 +299,11 @@ internal sealed partial class SettingsCenter
 
     private static ReadOnlySpan<int> PageControls(int page) => page switch
     {
-        GeneralPage => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId, DoubleClickWidgetsId,
+        GeneralPage => [104, AppearanceButtonId, WidgetsButtonId, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId, DoubleClickWidgetsId,
             DesktopMenuSettingId, ConflictDetectionSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
         AppearancePage => [AppearanceThemeId, ThemeModeId, MaterialLabelId, MaterialId, AppearanceIconSizeId, IconSizeId, 240, 241,
             SliderId, 244, PaletteId, RestoreAppearanceId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId, 255, FontFamilyId],
+        AboutPage => [AboutVersionId, AboutStorageId],
         RulesPage => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         WidgetsPage => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,

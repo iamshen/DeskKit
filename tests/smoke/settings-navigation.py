@@ -1,4 +1,4 @@
-"""Verify the five native settings pages, keyboard order, MSAA names, and window lifecycle."""
+"""Verify native settings navigation, detail pages, keyboard order, MSAA and lifetime."""
 import ctypes as c
 from ctypes import wintypes as w
 import json
@@ -9,14 +9,15 @@ import tempfile
 import time
 
 from calendar_window import api, child, is_window, owned, owner, publish, root, send, text
-from settings_window import APPEARANCE, GENERAL, RULES, SEARCH, WIDGETS, navigation, select_page
+from msaa_probe import msaa_names
+from settings_window import ABOUT, APPEARANCE, GENERAL, RULES, SEARCH, WIDGETS, navigation, select_page
 
 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
 visible = api("IsWindowVisible", w.BOOL, w.HWND)
 next_tab = api("GetNextDlgTabItem", w.HWND, w.HWND, w.HWND, w.BOOL)
-exe = root / "DeskKit.App" / publish / "DeskKit.exe"
-titles = ["常规设置", "外观与格子", "整理规则", "轻办公组件", "快捷键与搜索"]
+exe = Path(os.environ.get("DESKKIT_TEST_APP", root / "DeskKit.App" / publish / "DeskKit.exe"))
+titles = ["常用", "外观与格子", "桌面整理", "轻办公组件", "快捷搜索", "关于"]
 first_tab = [104, 242, 119, 101, 106]
 
 
@@ -44,40 +45,6 @@ def focus_of(window):
     return info.focus if gui(thread_id, c.byref(info)) else None
 
 
-def msaa_names(window):
-    command = r"""
-[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-Add-Type -AssemblyName Accessibility
-Add-Type -ReferencedAssemblies Accessibility @'
-using System;
-using Accessibility;
-using System.Runtime.InteropServices;
-public static class DeskKitSettingsAccessibility {
-  [DllImport("oleacc.dll")]
-  private static extern int AccessibleObjectFromWindow(IntPtr window, uint obj,
-    ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IAccessible accessible);
-  public static string[] Names(IntPtr window) {
-    Guid iid = typeof(IAccessible).GUID;
-    IAccessible accessible;
-    Marshal.ThrowExceptionForHR(AccessibleObjectFromWindow(window, unchecked((uint)-4), ref iid, out accessible));
-    try {
-      var names = new string[accessible.accChildCount + 1];
-      for (int i = 0; i < names.Length; i++) names[i] = accessible.get_accName(i);
-      return names;
-    } finally { Marshal.ReleaseComObject(accessible); }
-  }
-}
-'@
-[DeskKitSettingsAccessibility]::Names([IntPtr][Int64]$env:DeskKitSettingsProbe) | ConvertTo-Json -Compress
-"""
-    probe = dict(os.environ, DeskKitSettingsProbe=str(window))
-    with subprocess.Popen(["powershell.exe", "-NoProfile", "-Command", command], env=probe,
-                          stdout=subprocess.PIPE, encoding="utf-8") as process:
-        output, _ = process.communicate(timeout=10)
-        assert process.returncode == 0
-        return json.loads(output)
-
-
 def set_text(control, value):
     buffer = c.create_unicode_buffer(value)
     assert send(control, 0x0c, 0, c.addressof(buffer))
@@ -101,6 +68,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
     data = Path(directory)
     scope = data / "测试索引范围"
     scope.mkdir()
+    # A guest TEMP can use a DOS short name. Compare the selected directory by identity.
+    canonical_scope = scope.resolve(strict=True)
     settings_path = data / "settings.json"
     original = {"calendar": {"future": 17, "show_holidays": False}, "search": {"index_roots": []}}
     settings_path.write_text(json.dumps(original), encoding="utf8")
@@ -116,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
         assert settings_path.read_bytes() == before_save
 
         dialog, nav = settings(process, tray)
-        assert msaa_names(nav) == ["设置类别", *titles]
+        assert msaa_names(nav) == ["设置类别", "常用", "桌面整理", "快捷搜索", "关于"]
         assert visible(child(dialog, 104)) and all(not child(dialog, control) for control in first_tab[1:])
         send(dialog, 0x28, nav, 1)  # WM_NEXTDLGCTL: explicitly set keyboard focus.
         wait(lambda: focus_of(dialog) == nav, "The category list did not receive focus")
@@ -124,13 +93,18 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
         wait(lambda: focus_of(dialog) == child(dialog, 104), "Tab did not move to the visible setting")
         send(dialog, 0x28, nav, 1)
 
-        for index in (APPEARANCE, RULES, WIDGETS, SEARCH):
+        for index in (RULES, SEARCH, ABOUT):
             assert post(nav, 0x100, 0x28, 0)  # Down Arrow delivered to the native LISTBOX.
+            wait(lambda: text(child(dialog, 114)) == titles[index], "Arrow navigation failed")
+            assert focus_of(dialog) == nav
+        assert visible(child(dialog, 393)) and "DeskKit" in text(child(dialog, 393))
+        assert not child(dialog, 242) and not child(dialog, 101)
+        for index in (APPEARANCE, RULES, WIDGETS, SEARCH):
+            select_page(dialog, index)
             wait(lambda: text(child(dialog, 114)) == titles[index] and visible(child(dialog, first_tab[index])),
                  f"Keyboard navigation failed for {titles[index]}")
             assert focus_of(dialog) == nav
             assert next_tab(dialog, nav, False) == child(dialog, first_tab[index])
-            assert all(not child(dialog, control) for control in first_tab[index + 1:])
             if index == APPEARANCE:
                 assert text(child(dialog, 116)) == "格子主题" and send(child(dialog, 242), 0x147, 0, 0) == 2 and text(child(dialog, 117)) == "全局图标大小" and send(child(dialog, 243), 0x147, 0, 0) == 2
             if index == RULES:
@@ -153,10 +127,14 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
         assert draft.value == str(scope)
         close(dialog, 1)
         assert not is_window(nav) and not is_window(lunar)
-        assert json.loads(settings_path.read_text(encoding="utf8")) == {
+        saved = json.loads(settings_path.read_text(encoding="utf8"))
+        root_path, = saved["search"]["index_roots"]
+        print(f"search root input={scope!s} resolved={canonical_scope!s} saved={root_path}")
+        assert Path(root_path).is_absolute() and canonical_scope.samefile(root_path)
+        assert saved == {
             "calendar": {"future": 17, "show_lunar": False, "show_holidays": False},
-            "search": {"index_roots": [str(scope)]},
-        }
+            "search": {"index_roots": [root_path]},
+        }, saved
 
         reopened, nav = settings(process, tray)
         assert all(not child(reopened, control) for control in first_tab[1:])

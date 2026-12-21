@@ -228,6 +228,11 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     private static nint Proc(nint hwnd, uint message, nuint wp, nint lp)
     {
         int offset = 2 * IntPtr.Size;
+        if (message == 0x2B && wp == NavigationId)
+        {
+            DrawNavigation(*(NavigationItem*)lp);
+            return 1;
+        }
         if (message == 0x110)
         {
             active = hwnd;
@@ -237,6 +242,11 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             CheckDlgButton(hwnd, ConflictDetectionSettingId, center.originalConflictDetection ? 1u : 0u);
             center.InitializeNavigation(hwnd);
             return 1;
+        }
+        if (message is 0x136 or 0x138 or 0x135) // dialog, static text and buttons
+        {
+            SetBkColor((nint)wp, GetSysColor(5));
+            return GetSysColorBrush(5); // COLOR_WINDOW, including high contrast
         }
         if (message == 0x10 || (message == 0x111 && wp == 2))
         {
@@ -291,6 +301,10 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 case PageSelectionChanged:
                     center.ShowSelectedPage(hwnd);
                     break;
+                case AppearanceButtonId:
+                case WidgetsButtonId:
+                    center.ShowPage(hwnd, wp == AppearanceButtonId ? AppearancePage : WidgetsPage);
+                    break;
                 case RebuildId:
                     center.StartIndexRebuild(hwnd);
                     break;
@@ -333,6 +347,10 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     [DllImport("user32", ExactSpelling = true, SetLastError = true)]
     private static extern nint DialogBoxIndirectParamW(nint module, byte* template, nint owner,
         delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> procedure, nint data);
+    [DllImport("user32")] private static extern uint GetDpiForWindow(nint hwnd);
+    [DllImport("user32")] private static extern nint GetSysColorBrush(int index);
+    [DllImport("user32")] private static extern uint GetSysColor(int index);
+    [DllImport("gdi32")] private static extern uint SetBkColor(nint dc, uint color);
     [DllImport("user32")] private static extern bool EndDialog(nint hwnd, nint result);
     [DllImport("user32")] private static extern bool CheckDlgButton(nint hwnd, int id, uint state);
     [DllImport("user32")] private static extern uint IsDlgButtonChecked(nint hwnd, int id);

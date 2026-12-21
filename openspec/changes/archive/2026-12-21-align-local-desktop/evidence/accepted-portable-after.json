@@ -1,0 +1,1083 @@
+{
+  "files": {
+    "deskkit.db": "b370099fc3a6cc2628f0b8a83e3aeeac17dd9ae1aaedecb4c5b5b8ea71e8ac4c",
+    "images\\edad972f0c5e49518e003957ff296175.png": "74257e2dbacd8c4e424d7466ddf90f6f181a34baa29af8838a04933767a6ed48",
+    "layout.json": "4980868b901fdf9893b435eda9c09382a4e66edf3e7789069a3665e20ecbdc4b",
+    "settings.json": "4eb17f039a79187279e522ffd707dfa90eb88162cabc34f1e72d2025b5b6761f",
+    "upgrade-user-data.txt": "18c147ffa1c82102c1413d52aac4520802d35fe7230535b0bcd69df9f71aee96"
+  },
+  "records": {
+    "notes": [
+      [
+        "99e4d41d0c62406aa65d6befe996b239",
+        "测量启动便签",
+        "恢复与搜索测量"
+      ]
+    ],
+    "todos": [
+      [
+        "36ed3d0698414074a7f71b254e8ccb1f",
+        "旧版清单",
+        "旧版已完成待办",
+        1
+      ],
+      [
+        "c07a02133ee44e55b37b31e861444884",
+        "default",
+        "测量列表待办",
+        0
+      ]
+    ],
+    "events": [
+      [
+        "e3b23e6456c64e2b95071c3fd3c871ca",
+        "测量月历日程",
+        1797942277,
+        1797945877
+      ]
+    ]
+  },
+  "desktop": {
+    "offline-document.txt": "156fe38b6122f4a0b0eac2145536a80a0489273c6dbccfd97eb35be93be14df9",
+    "z00.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z01.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z02.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z03.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z04.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z05.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z06.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z07.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z08.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z09.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z10.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z11.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355"
+  },
+  "layout": {
+    "version": 2,
+    "theme": {
+      "mode": "dark",
+      "global_opacity": 0.54,
+      "search_hotkey": "Ctrl+Alt+Shift+X"
+    },
+    "displays": [
+      {
+        "device_id": "measure",
+        "resolution": {
+          "width": 1920,
+          "height": 1080
+        },
+        "fences": [
+          {
+            "id": "files",
+            "title": "性能映射格",
+            "rect": {
+              "x": 570,
+              "y": 118,
+              "width": 320,
+              "height": 410
+            },
+            "tabs": [
+              {
+                "tab_id": "root",
+                "target_path": "C:\\Users\\WDAGUtilityAccount\\DeskKitOfflineDesktop",
+                "is_mapped_folder": true
+              }
+            ],
+            "opacity": 0.72,
+            "theme_override": {
+              "mode": "light"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "search": {
+      "index_roots": [
+        "C:\\Users\\WDAGUtilityAccount\\DeskKitOfflineDesktop"
+      ],
+      "prefer_everything": false
+    },
+    "widgets": {
+      "todo_auto_collapse": true
+    },
+    "shortcuts": {
+      "new_note": "Ctrl+Alt+Shift+N",
+      "toggle_fences": "Ctrl+Alt+Shift+V"
+    }
+  },
+  "image": "74257e2dbacd8c4e424d7466ddf90f6f181a34baa29af8838a04933767a6ed48",
+  "normal": {
+    "exit": "normal",
+    "exit_code": 0,
+    "guard_exit": 0,
+    "parent": "Progman",
+    "guard_pid": 2204,
+    "usable_observed_ms": 275.5,
+    "recovery_observed_ms": 90.82,
+    "first_idle": {
+      "host": 16560128,
+      "guard": 2207744,
+      "total": 18767872
+    },
+    "combined_visible": {
+      "host": 21360640,
+      "guard": 2207744,
+      "total": 23568384
+    },
+    "bounds": {
+      "↗ 性能映射格": [
+        570,
+        118,
+        890,
+        528
+      ],
+      "测量启动便签": [
+        898,
+        426,
+        1218,
+        666
+      ],
+      "待办": [
+        898,
+        8,
+        1238,
+        418
+      ],
+      "桌面月历": [
+        8,
+        8,
+        316,
+        496
+      ]
+    },
+    "refresh": [
+      {
+        "item": "file",
+        "state": "cold",
+        "add_worker_present": false,
+        "remove_worker_present": false,
+        "worker_state_verified": true,
+        "add_pixel_upper_ms": 135.191,
+        "delete_pixel_upper_ms": 135.0636,
+        "icon_pixel_upper_ms": 135.191,
+        "pixel_budget_met": true,
+        "icon_match_difference": 0.0,
+        "reference_colors": 10,
+        "reference_vs_seed": 0.0
+      },
+      {
+        "item": "file",
+        "state": "warm",
+        "add_worker_present": true,
+        "remove_worker_present": true,
+        "worker_state_verified": true,
+        "add_pixel_upper_ms": 128.6835,
+        "delete_pixel_upper_ms": 127.5592,
+        "icon_pixel_upper_ms": 128.6835,
+        "pixel_budget_met": true,
+        "icon_match_difference": 0.0,
+        "reference_colors": 10,
+        "reference_vs_seed": 0.0
+      },
+      {
+        "item": "folder",
+        "state": "cold",
+        "add_worker_present": false,
+        "remove_worker_present": false,
+        "worker_state_verified": true,
+        "add_pixel_upper_ms": 134.7591,
+        "delete_pixel_upper_ms": 134.8783,
+        "icon_pixel_upper_ms": 134.7591,
+        "pixel_budget_met": true,
+        "icon_match_difference": 0.0,
+        "reference_colors": 240,
+        "reference_vs_seed": 0.6836,
+        "reference_vs_file": 0.6836
+      },
+      {
+        "item": "folder",
+        "state": "warm",
+        "add_worker_present": true,
+        "remove_worker_present": true,
+        "worker_state_verified": true,
+        "add_pixel_upper_ms": 126.7998,
+        "delete_pixel_upper_ms": 125.9956,
+        "icon_pixel_upper_ms": 126.7998,
+        "pixel_budget_met": true,
+        "icon_match_difference": 0.0,
+        "reference_colors": 240,
+        "reference_vs_seed": 0.6836,
+        "reference_vs_file": 0.6836
+      }
+    ],
+    "restored_note": {
+      "first_idle": {
+        "picture_visible": true,
+        "note_rect": [
+          80,
+          80,
+          400,
+          320
+        ],
+        "picture_rect": [
+          162,
+          220,
+          318,
+          308
+        ],
+        "picture_control_rect": [
+          88,
+          216,
+          392,
+          312
+        ],
+        "fixture_color_pixels": [
+          2288,
+          2288
+        ],
+        "center_hits_note": true
+      },
+      "combined_visible": {
+        "picture_visible": true,
+        "note_rect": [
+          898,
+          426,
+          1218,
+          666
+        ],
+        "picture_rect": [
+          980,
+          566,
+          1136,
+          654
+        ],
+        "picture_control_rect": [
+          906,
+          562,
+          1210,
+          658
+        ],
+        "fixture_color_pixels": [
+          2288,
+          2288
+        ],
+        "center_hits_note": true
+      }
+    },
+    "page_samples": {
+      "first_idle": {
+        "working_set": {
+          "host": 16560128,
+          "guard": 2207744,
+          "total": 18767872
+        },
+        "working_set_read_ms": 0.06,
+        "page_snapshot_after_working_set_ms": {
+          "host": 0.0085,
+          "guard": 12.733
+        },
+        "host": {
+          "totals": {
+            "private": 2330624,
+            "mapped": 1368064,
+            "image": 12828672
+          },
+          "images": {
+            "deskkit.exe": 3518464,
+            "e_sqlite3.dll": 499712,
+            "textshaping.dll": 196608,
+            "dataexchange.dll": 106496,
+            "comctl32.dll": 352256,
+            "apphelp.dll": 106496,
+            "uxtheme.dll": 249856,
+            "twinapi.appcore.dll": 335872,
+            "version.dll": 24576,
+            "dxcore.dll": 86016,
+            "kernel.appcore.dll": 57344,
+            "ntmarta.dll": 69632,
+            "win32queryhost.sandbox.dll": 20480,
+            "msvcp_win.dll": 204800,
+            "ucrtbase.dll": 376832,
+            "win32u.dll": 143360,
+            "gdi32full.dll": 466944,
+            "bcryptprimitives.dll": 102400,
+            "bcrypt.dll": 73728,
+            "ole32.dll": 217088,
+            "msvcrt.dll": 266240,
+            "sechost.dll": 176128,
+            "rpcrt4.dll": 495616,
+            "gdi32.dll": 151552,
+            "kernel32.dll": 335872,
+            "kernelbase.dll": 802816,
+            "msctf.dll": 167936,
+            "advapi32.dll": 253952,
+            "combase.dll": 1134592,
+            "clbcatq.dll": 143360,
+            "user32.dll": 372736,
+            "imm32.dll": 65536,
+            "ntdll.dll": 1253376
+          },
+          "page_count": 4035,
+          "image_classes": {
+            "deskkit_image": 3518464,
+            "sqlite": 499712,
+            "windows_images": 8810496
+          },
+          "mapped": {
+            "unnamed": 1044480,
+            "c_1252.nls": 8192,
+            "sortdefault.nls": 110592,
+            "user32.dll.mui": 8192,
+            "l_intl.nls": 12288,
+            "c_936.nls": 86016,
+            "locale.nls": 98304
+          },
+          "largest_unnamed_bytes": [
+            528384,
+            131072,
+            122880,
+            118784,
+            24576,
+            20480,
+            12288,
+            12288,
+            12288,
+            8192,
+            8192,
+            8192
+          ],
+          "private_guarded_bytes": 188416,
+          "private_guarded_allocations": 20,
+          "private_unclassified_bytes": 2142208,
+          "largest_private_bytes": [
+            643072,
+            577536,
+            282624,
+            225280,
+            143360,
+            86016,
+            57344,
+            28672,
+            20480,
+            12288,
+            8192,
+            8192
+          ]
+        },
+        "guard": {
+          "totals": {
+            "private": 86016,
+            "mapped": 212992,
+            "image": 1871872
+          },
+          "images": {
+            "deskkit.guard.exe": 16384,
+            "kernel32.dll": 196608,
+            "kernelbase.dll": 405504,
+            "ntdll.dll": 1253376
+          },
+          "page_count": 530,
+          "image_classes": {
+            "deskkit_image": 16384,
+            "windows_images": 1855488
+          },
+          "mapped": {
+            "unnamed": 151552,
+            "l_intl.nls": 8192,
+            "c_936.nls": 12288,
+            "locale.nls": 40960
+          },
+          "largest_unnamed_bytes": [
+            106496,
+            24576,
+            8192,
+            8192,
+            4096
+          ],
+          "private_guarded_bytes": 12288,
+          "private_guarded_allocations": 1,
+          "private_unclassified_bytes": 73728,
+          "largest_private_bytes": [
+            40960,
+            12288,
+            8192,
+            8192,
+            4096
+          ]
+        }
+      },
+      "combined_visible": {
+        "working_set": {
+          "host": 21360640,
+          "guard": 2207744,
+          "total": 23568384
+        },
+        "working_set_read_ms": 0.0141,
+        "page_snapshot_after_working_set_ms": {
+          "host": 0.0049,
+          "guard": 15.7216
+        },
+        "host": {
+          "totals": {
+            "private": 3063808,
+            "mapped": 1675264,
+            "image": 16588800
+          },
+          "images": {
+            "deskkit.exe": 3969024,
+            "e_sqlite3.dll": 823296,
+            "oleacc.dll": 188416,
+            "textinputframework.dll": 565248,
+            "coreuicomponents.dll": 606208,
+            "textshaping.dll": 196608,
+            "dataexchange.dll": 106496,
+            "comctl32.dll": 548864,
+            "apphelp.dll": 106496,
+            "uxtheme.dll": 290816,
+            "twinapi.appcore.dll": 335872,
+            "dwmapi.dll": 73728,
+            "coremessaging.dll": 524288,
+            "version.dll": 24576,
+            "dxcore.dll": 86016,
+            "wintypes.dll": 94208,
+            "kernel.appcore.dll": 57344,
+            "ntmarta.dll": 69632,
+            "cryptbase.dll": 36864,
+            "win32queryhost.sandbox.dll": 20480,
+            "msvcp_win.dll": 204800,
+            "ucrtbase.dll": 376832,
+            "win32u.dll": 143360,
+            "gdi32full.dll": 507904,
+            "bcryptprimitives.dll": 102400,
+            "bcrypt.dll": 73728,
+            "ole32.dll": 217088,
+            "msvcrt.dll": 266240,
+            "sechost.dll": 176128,
+            "rpcrt4.dll": 495616,
+            "oleaut32.dll": 151552,
+            "gdi32.dll": 155648,
+            "kernel32.dll": 356352,
+            "kernelbase.dll": 823296,
+            "msctf.dll": 520192,
+            "advapi32.dll": 253952,
+            "combase.dll": 1134592,
+            "clbcatq.dll": 143360,
+            "user32.dll": 430080,
+            "imm32.dll": 77824,
+            "ntdll.dll": 1253376
+          },
+          "page_count": 5207,
+          "image_classes": {
+            "deskkit_image": 3969024,
+            "sqlite": 823296,
+            "windows_images": 11796480
+          },
+          "mapped": {
+            "unnamed": 1241088,
+            "c_1252.nls": 8192,
+            "sortdefault.nls": 110592,
+            "oleaccrc.dll": 4096,
+            "user32.dll.mui": 8192,
+            "l_intl.nls": 12288,
+            "c_936.nls": 86016,
+            "locale.nls": 204800
+          },
+          "largest_unnamed_bytes": [
+            602112,
+            180224,
+            172032,
+            122880,
+            32768,
+            24576,
+            12288,
+            12288,
+            12288,
+            8192,
+            8192,
+            8192
+          ],
+          "private_guarded_bytes": 200704,
+          "private_guarded_allocations": 20,
+          "private_unclassified_bytes": 2863104,
+          "largest_private_bytes": [
+            1036288,
+            729088,
+            364544,
+            225280,
+            118784,
+            86016,
+            61440,
+            57344,
+            53248,
+            28672,
+            16384,
+            12288
+          ]
+        },
+        "guard": {
+          "totals": {
+            "private": 86016,
+            "mapped": 212992,
+            "image": 1871872
+          },
+          "images": {
+            "deskkit.guard.exe": 16384,
+            "kernel32.dll": 196608,
+            "kernelbase.dll": 405504,
+            "ntdll.dll": 1253376
+          },
+          "page_count": 530,
+          "image_classes": {
+            "deskkit_image": 16384,
+            "windows_images": 1855488
+          },
+          "mapped": {
+            "unnamed": 151552,
+            "l_intl.nls": 8192,
+            "c_936.nls": 12288,
+            "locale.nls": 40960
+          },
+          "largest_unnamed_bytes": [
+            106496,
+            24576,
+            8192,
+            8192,
+            4096
+          ],
+          "private_guarded_bytes": 12288,
+          "private_guarded_allocations": 1,
+          "private_unclassified_bytes": 73728,
+          "largest_private_bytes": [
+            40960,
+            12288,
+            8192,
+            8192,
+            4096
+          ]
+        }
+      },
+      "after_note_capture": {
+        "working_set": {
+          "host": 29720576,
+          "guard": 2207744,
+          "total": 31928320
+        },
+        "working_set_read_ms": 0.0243,
+        "page_snapshot_after_working_set_ms": {
+          "host": 0.0035,
+          "guard": 22.9361
+        },
+        "host": {
+          "totals": {
+            "private": 4435968,
+            "mapped": 1687552,
+            "image": 23564288
+          },
+          "images": {
+            "deskkit.exe": 3969024,
+            "e_sqlite3.dll": 823296,
+            "oleacc.dll": 188416,
+            "textinputframework.dll": 565248,
+            "coreuicomponents.dll": 606208,
+            "textshaping.dll": 196608,
+            "dataexchange.dll": 106496,
+            "comctl32.dll": 548864,
+            "atidxx64.dll": 2666496,
+            "aticfx64.dll": 290816,
+            "atiuxp64.dll": 180224,
+            "apphelp.dll": 106496,
+            "d3dscache.dll": 77824,
+            "d2d1.dll": 970752,
+            "uxtheme.dll": 290816,
+            "winmm.dll": 77824,
+            "d3d11.dll": 716800,
+            "twinapi.appcore.dll": 335872,
+            "dwmapi.dll": 73728,
+            "coremessaging.dll": 524288,
+            "version.dll": 24576,
+            "directxdatabasehelper.dll": 208896,
+            "dxcore.dll": 86016,
+            "dxgi.dll": 348160,
+            "wintypes.dll": 94208,
+            "windows.storage.dll": 569344,
+            "kernel.appcore.dll": 57344,
+            "ntmarta.dll": 69632,
+            "userenv.dll": 69632,
+            "cryptbase.dll": 36864,
+            "win32queryhost.sandbox.dll": 20480,
+            "cfgmgr32.dll": 86016,
+            "msvcp_win.dll": 204800,
+            "ucrtbase.dll": 376832,
+            "win32u.dll": 143360,
+            "gdi32full.dll": 507904,
+            "bcryptprimitives.dll": 102400,
+            "bcrypt.dll": 73728,
+            "shcore.dll": 126976,
+            "ole32.dll": 217088,
+            "msvcrt.dll": 266240,
+            "shlwapi.dll": 118784,
+            "sechost.dll": 176128,
+            "rpcrt4.dll": 495616,
+            "oleaut32.dll": 151552,
+            "gdi32.dll": 155648,
+            "kernel32.dll": 356352,
+            "kernelbase.dll": 823296,
+            "setupapi.dll": 126976,
+            "msctf.dll": 520192,
+            "advapi32.dll": 253952,
+            "shell32.dll": 339968,
+            "combase.dll": 1134592,
+            "clbcatq.dll": 143360,
+            "user32.dll": 430080,
+            "imm32.dll": 77824,
+            "ntdll.dll": 1253376
+          },
+          "page_count": 7248,
+          "image_classes": {
+            "deskkit_image": 3969024,
+            "sqlite": 823296,
+            "windows_images": 15634432,
+            "other_images": 3137536
+          },
+          "mapped": {
+            "unnamed": 1245184,
+            "c_1252.nls": 8192,
+            "24a486c880c1f64afde0271deb729178dacabe668403bfa0.bin": 8192,
+            "sortdefault.nls": 110592,
+            "oleaccrc.dll": 4096,
+            "user32.dll.mui": 8192,
+            "l_intl.nls": 12288,
+            "c_936.nls": 86016,
+            "locale.nls": 204800
+          },
+          "largest_unnamed_bytes": [
+            602112,
+            180224,
+            172032,
+            122880,
+            32768,
+            24576,
+            12288,
+            12288,
+            12288,
+            8192,
+            8192,
+            8192
+          ],
+          "private_guarded_bytes": 212992,
+          "private_guarded_allocations": 22,
+          "private_unclassified_bytes": 4222976,
+          "largest_private_bytes": [
+            1138688,
+            864256,
+            753664,
+            376832,
+            364544,
+            225280,
+            94208,
+            61440,
+            61440,
+            57344,
+            53248,
+            32768
+          ]
+        },
+        "guard": {
+          "totals": {
+            "private": 86016,
+            "mapped": 212992,
+            "image": 1871872
+          },
+          "images": {
+            "deskkit.guard.exe": 16384,
+            "kernel32.dll": 196608,
+            "kernelbase.dll": 405504,
+            "ntdll.dll": 1253376
+          },
+          "page_count": 530,
+          "image_classes": {
+            "deskkit_image": 16384,
+            "windows_images": 1855488
+          },
+          "mapped": {
+            "unnamed": 151552,
+            "l_intl.nls": 8192,
+            "c_936.nls": 12288,
+            "locale.nls": 40960
+          },
+          "largest_unnamed_bytes": [
+            106496,
+            24576,
+            8192,
+            8192,
+            4096
+          ],
+          "private_guarded_bytes": 12288,
+          "private_guarded_allocations": 1,
+          "private_unclassified_bytes": 73728,
+          "largest_private_bytes": [
+            40960,
+            12288,
+            8192,
+            8192,
+            4096
+          ]
+        }
+      },
+      "after_note_capture_idle": {
+        "working_set": {
+          "host": 21532672,
+          "guard": 2207744,
+          "total": 23740416
+        },
+        "working_set_read_ms": 0.0395,
+        "page_snapshot_after_working_set_ms": {
+          "host": 0.0065,
+          "guard": 15.576
+        },
+        "host": {
+          "totals": {
+            "private": 3235840,
+            "mapped": 1675264,
+            "image": 16588800
+          },
+          "images": {
+            "deskkit.exe": 3969024,
+            "e_sqlite3.dll": 823296,
+            "oleacc.dll": 188416,
+            "textinputframework.dll": 565248,
+            "coreuicomponents.dll": 606208,
+            "textshaping.dll": 196608,
+            "dataexchange.dll": 106496,
+            "comctl32.dll": 548864,
+            "apphelp.dll": 106496,
+            "uxtheme.dll": 290816,
+            "twinapi.appcore.dll": 335872,
+            "dwmapi.dll": 73728,
+            "coremessaging.dll": 524288,
+            "version.dll": 24576,
+            "dxcore.dll": 86016,
+            "wintypes.dll": 94208,
+            "kernel.appcore.dll": 57344,
+            "ntmarta.dll": 69632,
+            "cryptbase.dll": 36864,
+            "win32queryhost.sandbox.dll": 20480,
+            "msvcp_win.dll": 204800,
+            "ucrtbase.dll": 376832,
+            "win32u.dll": 143360,
+            "gdi32full.dll": 507904,
+            "bcryptprimitives.dll": 102400,
+            "bcrypt.dll": 73728,
+            "ole32.dll": 217088,
+            "msvcrt.dll": 266240,
+            "sechost.dll": 176128,
+            "rpcrt4.dll": 495616,
+            "oleaut32.dll": 151552,
+            "gdi32.dll": 155648,
+            "kernel32.dll": 356352,
+            "kernelbase.dll": 823296,
+            "msctf.dll": 520192,
+            "advapi32.dll": 253952,
+            "combase.dll": 1134592,
+            "clbcatq.dll": 143360,
+            "user32.dll": 430080,
+            "imm32.dll": 77824,
+            "ntdll.dll": 1253376
+          },
+          "page_count": 5249,
+          "image_classes": {
+            "deskkit_image": 3969024,
+            "sqlite": 823296,
+            "windows_images": 11796480
+          },
+          "mapped": {
+            "unnamed": 1241088,
+            "c_1252.nls": 8192,
+            "sortdefault.nls": 110592,
+            "oleaccrc.dll": 4096,
+            "user32.dll.mui": 8192,
+            "l_intl.nls": 12288,
+            "c_936.nls": 86016,
+            "locale.nls": 204800
+          },
+          "largest_unnamed_bytes": [
+            602112,
+            180224,
+            172032,
+            122880,
+            32768,
+            24576,
+            12288,
+            12288,
+            12288,
+            8192,
+            8192,
+            8192
+          ],
+          "private_guarded_bytes": 200704,
+          "private_guarded_allocations": 20,
+          "private_unclassified_bytes": 3035136,
+          "largest_private_bytes": [
+            1064960,
+            733184,
+            364544,
+            258048,
+            225280,
+            86016,
+            61440,
+            57344,
+            53248,
+            28672,
+            16384,
+            12288
+          ]
+        },
+        "guard": {
+          "totals": {
+            "private": 86016,
+            "mapped": 212992,
+            "image": 1871872
+          },
+          "images": {
+            "deskkit.guard.exe": 16384,
+            "kernel32.dll": 196608,
+            "kernelbase.dll": 405504,
+            "ntdll.dll": 1253376
+          },
+          "page_count": 530,
+          "image_classes": {
+            "deskkit_image": 16384,
+            "windows_images": 1855488
+          },
+          "mapped": {
+            "unnamed": 151552,
+            "l_intl.nls": 8192,
+            "c_936.nls": 12288,
+            "locale.nls": 40960
+          },
+          "largest_unnamed_bytes": [
+            106496,
+            24576,
+            8192,
+            8192,
+            4096
+          ],
+          "private_guarded_bytes": 12288,
+          "private_guarded_allocations": 1,
+          "private_unclassified_bytes": 73728,
+          "largest_private_bytes": [
+            40960,
+            12288,
+            8192,
+            8192,
+            4096
+          ]
+        }
+      }
+    },
+    "work_area": [
+      0,
+      0,
+      1520,
+      873
+    ],
+    "dpi": 96,
+    "icons_before": {
+      "preference_hidden": false,
+      "list_visible": true
+    },
+    "icons_during": {
+      "preference_hidden": true,
+      "list_visible": false
+    },
+    "icons_after": {
+      "preference_hidden": false,
+      "list_visible": true
+    },
+    "filename_pixels_sha256": "fd761237b4b2ad595b56339b5ca0dd058e986b5f16460138ba0a151a297f337d",
+    "icon_pixels_sha256": "ea0ab070f234454f53926a60bc1c78fcad245cdb76bd285b94ec13956b5120d6"
+  },
+  "forced": {
+    "exit": "forced",
+    "exit_code": 1,
+    "guard_exit": 0,
+    "parent": "Progman",
+    "guard_pid": 6344,
+    "usable_observed_ms": 264.6,
+    "recovery_observed_ms": 69.93,
+    "first_idle": {
+      "host": 16576512,
+      "guard": 2207744,
+      "total": 18784256
+    },
+    "combined_visible": {
+      "host": 21291008,
+      "guard": 2207744,
+      "total": 23498752
+    },
+    "bounds": {
+      "↗ 性能映射格": [
+        570,
+        118,
+        890,
+        528
+      ],
+      "测量启动便签": [
+        898,
+        426,
+        1218,
+        666
+      ],
+      "待办": [
+        898,
+        8,
+        1238,
+        418
+      ],
+      "桌面月历": [
+        8,
+        8,
+        316,
+        496
+      ]
+    },
+    "refresh": [
+      {
+        "item": "file",
+        "state": "cold",
+        "add_worker_present": false,
+        "remove_worker_present": false,
+        "worker_state_verified": true,
+        "add_pixel_upper_ms": 135.4605,
+        "delete_pixel_upper_ms": 135.4708,
+        "icon_pixel_upper_ms": 135.4605,
+        "pixel_budget_met": true,
+        "icon_match_difference": 0.0,
+        "reference_colors": 10,
+        "reference_vs_seed": 0.0
+      },
+      {
+        "item": "file",
+        "state": "warm",
+        "add_worker_present": true,
+        "remove_worker_present": true,
+        "worker_state_verified": true,
+        "add_pixel_upper_ms": 127.3613,
+        "delete_pixel_upper_ms": 127.1172,
+        "icon_pixel_upper_ms": 127.3613,
+        "pixel_budget_met": true,
+        "icon_match_difference": 0.0,
+        "reference_colors": 10,
+        "reference_vs_seed": 0.0
+      },
+      {
+        "item": "folder",
+        "state": "cold",
+        "add_worker_present": false,
+        "remove_worker_present": false,
+        "worker_state_verified": true,
+        "add_pixel_upper_ms": 136.3552,
+        "delete_pixel_upper_ms": 136.2717,
+        "icon_pixel_upper_ms": 136.3552,
+        "pixel_budget_met": true,
+        "icon_match_difference": 0.0,
+        "reference_colors": 240,
+        "reference_vs_seed": 0.6836,
+        "reference_vs_file": 0.6836
+      },
+      {
+        "item": "folder",
+        "state": "warm",
+        "add_worker_present": true,
+        "remove_worker_present": true,
+        "worker_state_verified": true,
+        "add_pixel_upper_ms": 127.3558,
+        "delete_pixel_upper_ms": 126.3074,
+        "icon_pixel_upper_ms": 127.3558,
+        "pixel_budget_met": true,
+        "icon_match_difference": 0.0,
+        "reference_colors": 240,
+        "reference_vs_seed": 0.6836,
+        "reference_vs_file": 0.6836
+      }
+    ],
+    "restored_note": {
+      "first_idle": {
+        "picture_visible": true,
+        "note_rect": [
+          80,
+          80,
+          400,
+          320
+        ],
+        "picture_rect": [
+          162,
+          220,
+          318,
+          308
+        ],
+        "picture_control_rect": [
+          88,
+          216,
+          392,
+          312
+        ],
+        "fixture_color_pixels": [
+          2288,
+          2288
+        ],
+        "center_hits_note": true
+      },
+      "combined_visible": {
+        "picture_visible": true,
+        "note_rect": [
+          898,
+          426,
+          1218,
+          666
+        ],
+        "picture_rect": [
+          980,
+          566,
+          1136,
+          654
+        ],
+        "picture_control_rect": [
+          906,
+          562,
+          1210,
+          658
+        ],
+        "fixture_color_pixels": [
+          2288,
+          2288
+        ],
+        "center_hits_note": true
+      }
+    },
+    "work_area": [
+      0,
+      0,
+      1520,
+      873
+    ],
+    "dpi": 96,
+    "icons_before": {
+      "preference_hidden": false,
+      "list_visible": true
+    },
+    "icons_during": {
+      "preference_hidden": true,
+      "list_visible": false
+    },
+    "icons_after": {
+      "preference_hidden": false,
+      "list_visible": true
+    },
+    "filename_pixels_sha256": "fd761237b4b2ad595b56339b5ca0dd058e986b5f16460138ba0a151a297f337d",
+    "icon_pixels_sha256": "ea0ab070f234454f53926a60bc1c78fcad245cdb76bd285b94ec13956b5120d6"
+  },
+  "exe": "fd8cfd914036cbac1eef7f2a58ec8c1403de1fd47abd89f2e751e1aef7b12c2a"
+}

@@ -1,0 +1,153 @@
+{
+  "files": {
+    "deskkit.db": "abd1063a8245205d3b5b5275ff874f0b8f0b5d9db9813c3cba3a02a0e8cde431",
+    "images\\0d94f04d6b8e4dab9d87d64145325c76.png": "74257e2dbacd8c4e424d7466ddf90f6f181a34baa29af8838a04933767a6ed48",
+    "layout.json": "4980868b901fdf9893b435eda9c09382a4e66edf3e7789069a3665e20ecbdc4b",
+    "settings.json": "4eb17f039a79187279e522ffd707dfa90eb88162cabc34f1e72d2025b5b6761f",
+    "upgrade-user-data.txt": "18c147ffa1c82102c1413d52aac4520802d35fe7230535b0bcd69df9f71aee96"
+  },
+  "records": {
+    "notes": [
+      [
+        "05adc5aa69634855ac4254a422759c5e",
+        "测量启动便签",
+        "恢复与搜索测量"
+      ]
+    ],
+    "todos": [
+      [
+        "adfbba8ad16d40b2b5df725f6e6531ed",
+        "旧版清单",
+        "旧版已完成待办",
+        1
+      ],
+      [
+        "c712bfe90dea4cb9be0515af1b8b63fd",
+        "default",
+        "测量列表待办",
+        0
+      ]
+    ],
+    "events": [
+      [
+        "c6bb50cea67c49248f85c4aaec006a59",
+        "测量月历日程",
+        1797942229,
+        1797945829
+      ]
+    ]
+  },
+  "desktop": {
+    "offline-document.txt": "156fe38b6122f4a0b0eac2145536a80a0489273c6dbccfd97eb35be93be14df9",
+    "z00.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z01.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z02.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z03.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z04.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z05.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z06.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z07.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z08.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z09.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z10.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355",
+    "z11.txt": "404faa2be29d788733463d2853b0d5558bde46b198d588a498ec49382b9cd355"
+  },
+  "layout": {
+    "version": 2,
+    "theme": {
+      "mode": "dark",
+      "global_opacity": 0.54,
+      "search_hotkey": "Ctrl+Alt+Shift+X"
+    },
+    "displays": [
+      {
+        "device_id": "measure",
+        "resolution": {
+          "width": 1920,
+          "height": 1080
+        },
+        "fences": [
+          {
+            "id": "files",
+            "title": "性能映射格",
+            "rect": {
+              "x": 570,
+              "y": 118,
+              "width": 320,
+              "height": 410
+            },
+            "tabs": [
+              {
+                "tab_id": "root",
+                "target_path": "C:\\Users\\WDAGUtilityAccount\\DeskKitOfflineDesktop",
+                "is_mapped_folder": true
+              }
+            ],
+            "opacity": 0.72,
+            "theme_override": {
+              "mode": "light"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "search": {
+      "index_roots": [
+        "C:\\Users\\WDAGUtilityAccount\\DeskKitOfflineDesktop"
+      ],
+      "prefer_everything": false
+    },
+    "widgets": {
+      "todo_auto_collapse": true
+    },
+    "shortcuts": {
+      "new_note": "Ctrl+Alt+Shift+N",
+      "toggle_fences": "Ctrl+Alt+Shift+V"
+    }
+  },
+  "image": "74257e2dbacd8c4e424d7466ddf90f6f181a34baa29af8838a04933767a6ed48",
+  "exe": "4edee5e3e3c6d91d4d8684b6e81c0191c343728cc2f2e6e17c2e20097867e576",
+  "reopen": {
+    "dialogs": [],
+    "timed_out": false,
+    "note": {
+      "picture_visible": true,
+      "note_rect": [
+        80,
+        80,
+        400,
+        320
+      ],
+      "picture_rect": [
+        180,
+        232,
+        300,
+        300
+      ],
+      "picture_control_rect": [
+        96,
+        228,
+        384,
+        304
+      ],
+      "fixture_color_pixels": [
+        1360,
+        1360
+      ],
+      "center_hits_note": true
+    },
+    "exit_before_cleanup": 0,
+    "milestones_ms": {
+      "fence": 36.39,
+      "tray": 137.42,
+      "note": 273.73,
+      "usable": 308.06
+    },
+    "icons_restored": {
+      "preference_hidden": false,
+      "list_visible": true
+    }
+  }
+}

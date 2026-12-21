@@ -49,6 +49,7 @@ def pages(handle, detailed=False):
     totals, images = Counter(), Counter()
     image_classes, mapped, private_allocations = Counter(), Counter(), Counter()
     names = {}
+    unnamed_allocations = Counter()
     for address in sorted((value >> 12) * PAGE_SIZE for value in items[1:items[0] + 1]):
         if not current.base or not (current.base <= address < current.base + current.size):
             if not query_region(handle, address, c.byref(current), c.sizeof(current)):
@@ -76,6 +77,8 @@ def pages(handle, detailed=False):
                         image_classes["other_images"] += PAGE_SIZE
             elif detailed:
                 mapped[name] += PAGE_SIZE
+                if name == "unnamed":
+                    unnamed_allocations[current.allocation] += PAGE_SIZE
         elif detailed and kind == "private" and current.allocation:
             private_allocations[current.allocation] += PAGE_SIZE
 
@@ -86,6 +89,7 @@ def pages(handle, detailed=False):
             bucket = guarded if guarded_allocation(handle, allocation) else unclassified
             bucket.append(size)
         result.update(page_count=items[0], image_classes=image_classes, mapped=mapped,
+                      largest_unnamed_bytes=sorted(unnamed_allocations.values(), reverse=True)[:12],
                       private_guarded_bytes=sum(guarded), private_guarded_allocations=len(guarded),
                       private_unclassified_bytes=sum(unclassified), largest_private_bytes=sorted(unclassified, reverse=True)[:12])
         assert sum(totals.values()) == items[0] * PAGE_SIZE

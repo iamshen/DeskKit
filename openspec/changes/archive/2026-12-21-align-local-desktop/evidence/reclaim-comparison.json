@@ -1,0 +1,102 @@
+[
+  {
+    "variant": "control",
+    "sha256": "C7A3C898D4938BD7FDA1AEB48EBF90B890EFEC4E524002F183B0384AE4BB6CBC",
+    "exe_bytes": 7687168,
+    "fresh_ms": 292.13,
+    "fresh_total": 25989120,
+    "restart_ms": 200.57,
+    "restart_total": 24563712,
+    "after_ticks": [
+      4833280,
+      5345280,
+      5627904,
+      5578752
+    ],
+    "fresh_host": {
+      "private": 4456448,
+      "mapped": 2011136,
+      "image": 17072128
+    },
+    "fresh_image": {
+      "deskkit_image": 4345856,
+      "sqlite": 806912,
+      "windows_images": 11919360
+    }
+  },
+  {
+    "variant": "release",
+    "sha256": "ACB6555B7AB60F456660E8E6AF36717B0C7191CA2F52B9670181BBDBBA088454",
+    "exe_bytes": 7687680,
+    "fresh_ms": 277.69,
+    "fresh_total": 25313280,
+    "restart_ms": 202.25,
+    "restart_total": 24444928,
+    "after_ticks": [
+      4075520,
+      4988928,
+      5132288,
+      5152768
+    ],
+    "fresh_host": {
+      "private": 3760128,
+      "mapped": 2056192,
+      "image": 17047552
+    },
+    "fresh_image": {
+      "deskkit_image": 4349952,
+      "sqlite": 778240,
+      "windows_images": 11919360
+    }
+  },
+  {
+    "variant": "segment",
+    "sha256": "6ADA55D67666E204C7463B6B305A1782C3053B49D1A37568870F0F1EA0118C57",
+    "exe_bytes": 7687680,
+    "fresh_ms": 326.31,
+    "fresh_total": 26771456,
+    "restart_ms": 199.39,
+    "restart_total": 24256512,
+    "after_ticks": [
+      5361664,
+      5787648,
+      5775360,
+      5758976
+    ],
+    "fresh_host": {
+      "private": 5169152,
+      "mapped": 2060288,
+      "image": 17059840
+    },
+    "fresh_image": {
+      "deskkit_image": 4358144,
+      "sqlite": 778240,
+      "windows_images": 11923456
+    }
+  },
+  {
+    "variant": "fold",
+    "sha256": "E1EF6AA95C54251D8D264228A7A54CD51ECD27E03DEF56764EE1CB8F1B7BA9B0",
+    "exe_bytes": 7510528,
+    "fresh_ms": 275.15,
+    "fresh_total": 25640960,
+    "restart_ms": 214.35,
+    "restart_total": 24645632,
+    "after_ticks": [
+      4218880,
+      5087232,
+      5206016,
+      5271552
+    ],
+    "fresh_host": {
+      "private": 3923968,
+      "mapped": 2064384,
+      "image": 17190912
+    },
+    "fresh_image": {
+      "deskkit_image": 4489216,
+      "sqlite": 774144,
+      "windows_images": 11927552
+    }
+  }
+]
