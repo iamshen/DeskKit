@@ -167,6 +167,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private void ApplySnapshot(IReadOnlyList<FenceItem> snapshot)
     {
         string? selectedPath = selection >= 0 ? items[selection].FullPath : null;
+        icons.InvalidateRecent();
         items = snapshot;
         var (first, last) = VisibleItemRange(Cells());
         icons.AcceptPrefetch(items, first, last);
@@ -209,6 +210,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         Interlocked.Exchange(ref pendingIconHint, null);
         icons.DiscardPrefetch();
         title = nextTitle;
+        icons.InvalidateRecent();
         items = snapshot;
         scroll = scrollStart = scrollTarget = 0;
         KillTimer(Hwnd, ScrollTimer);

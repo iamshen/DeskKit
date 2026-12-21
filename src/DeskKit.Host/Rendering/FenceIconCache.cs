@@ -12,6 +12,10 @@ internal sealed class FenceIconCache
     private Loading? pending;
     private Prefetch? prefetched;
     private bool acceptPrefetch;
+    private const int RecentLimit = 16, RecentByteLimit = 64 * 1024;
+    private List<(FenceItem Item, FenceIconPixels Pixels)>? recent;
+    private int recentBytes;
+    private bool snapshotChanged;
 
     internal FenceIconCache(Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels?>>> load) => this.load = load;
     internal IReadOnlyDictionary<FenceItem, FenceIconPixels?> Visible => visible;
@@ -46,13 +50,53 @@ internal sealed class FenceIconCache
         acceptPrefetch = false;
     }
 
+    internal void InvalidateRecent()
+    {
+        recent?.Clear();
+        recentBytes = 0;
+        // Departures on the next render may be deletions, not scrolling.
+        snapshotChanged = true;
+    }
+
+    private void Remember(FenceItem item, FenceIconPixels pixels)
+    {
+        int bytes = pixels.Bgra.Length;
+        if (bytes > RecentByteLimit)
+            return;
+        recent ??= new(RecentLimit);
+        while (recent.Count == RecentLimit || recentBytes + bytes > RecentByteLimit)
+        {
+            recentBytes -= recent[0].Pixels.Bgra.Length;
+            recent.RemoveAt(0);
+        }
+        recent.Add((item, pixels));
+        recentBytes += bytes;
+    }
+
     internal Task? Use(IReadOnlyList<FenceItem> items, int first, int last)
     {
         current.Clear();
         for (int index = first; index < last; index++)
             current.Add(items[index]);
+        // Restore hits before admitting departures so a full cache cannot evict this frame's hits.
+        if (recent is not null)
+        {
+            for (int i = recent.Count - 1; i >= 0; i--)
+            {
+                var (item, pixels) = recent[i];
+                if (!current.Contains(item))
+                    continue;
+                visible[item] = pixels;
+                recentBytes -= pixels.Bgra.Length;
+                recent.RemoveAt(i);
+            }
+        }
         foreach (FenceItem stale in visible.Keys.Where(item => !current.Contains(item)).ToArray())
-            visible.Remove(stale);
+        {
+            if (visible.Remove(stale, out var pixels) && !snapshotChanged && pixels is not null)
+                Remember(stale, pixels);
+        }
+        snapshotChanged = false;
 
         if (retrying is { } attempts)
         {

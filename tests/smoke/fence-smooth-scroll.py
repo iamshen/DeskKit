@@ -59,7 +59,21 @@ with tempfile.TemporaryDirectory() as tmp:
         resting = region(hwnd, bar)
         send(hwnd, 0x200, 0, 100 << 16 | 45)
         shown = rules.wait_for(lambda: (value if (value := region(hwnd, bar)) != resting else None))
+        workers = import_module("fence-startup-pairs").icon_workers
+        time.sleep(1.3)
+        assert not workers(proc.pid)
         start = region(hwnd, content)
+        send(hwnd, 0x20a, (-240 & 0xffff) << 16, 0)
+        time.sleep(.32)
+        assert workers(proc.pid), "Forward scroll did not exercise a cold icon request"
+        assert region(hwnd, content) != start
+        rules.wait_for(lambda: not workers(proc.pid))
+        send(hwnd, 0x20a, 240 << 16, 0)
+        time.sleep(.32)
+        assert not workers(proc.pid), "Returning to cached rows restarted the icon worker"
+        send(hwnd, 0x200, 0, 100 << 16 | 45)  # Wheel input clears hover. Restore it for pixel equality.
+        assert region(hwnd, content) == start, "Returned rows did not restore the original pixels"
+        print("PASS: cold scroll launched worker; reverse scroll restored pixels without a worker")
         send(hwnd, 0x20a, (-60 & 0xffff) << 16, 0)
         frames = {start}
         deadline = time.monotonic() + .32
