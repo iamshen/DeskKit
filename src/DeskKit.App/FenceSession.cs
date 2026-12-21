@@ -345,7 +345,8 @@ internal sealed partial class FenceSession : IDisposable
         {
             "light" => FenceTheme.Light,
             "dark" => FenceTheme.Dark,
-            _ => FenceTheme.System
+            "system" => FenceTheme.System,
+            _ => FenceTheme.Desktop
         };
         var palette = (local?.Preset ?? global.Preset)?.ToLowerInvariant() switch
         {
@@ -355,10 +356,17 @@ internal sealed partial class FenceSession : IDisposable
             "sage" => FencePalette.Sage,
             "sand" => FencePalette.Sand,
             "indigo" => FencePalette.Indigo,
+            "desktop-gray" => FencePalette.DesktopGray,
+            "desktop-red" => FencePalette.DesktopRed,
+            "desktop-orange" => FencePalette.DesktopOrange,
+            "desktop-green" => FencePalette.DesktopGreen,
+            "desktop-cyan" => FencePalette.DesktopCyan,
+            "desktop-blue" => FencePalette.DesktopBlue,
+            "desktop-purple" => FencePalette.DesktopPurple,
             _ => FencePalette.Default
         };
         return new(theme, palette, placement?.Opacity ?? local?.Opacity ?? global.Opacity,
-            placement?.IconSizeOverride ?? local?.IconSize ?? global.IconSize ?? 32, local?.CornerRadius ?? global.CornerRadius ?? 8,
+            placement?.IconSizeOverride ?? local?.IconSize ?? global.IconSize ?? 32, local?.CornerRadius ?? global.CornerRadius ?? (theme == FenceTheme.Desktop || palette >= FencePalette.DesktopGray ? 0 : 8),
             local?.TextSize ?? global.TextSize ?? 12, local?.FontFamily ?? global.FontFamily ?? "default",
             (local?.Material ?? global.Material) == "acrylic" ? FenceMaterial.Acrylic : FenceMaterial.Solid, placement?.GridSpacing ?? 0);
     }

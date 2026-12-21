@@ -29,7 +29,9 @@ internal static partial class FenceMenu
     internal static readonly (string? Key, string Name)[] Palettes =
     [
         (null, "跟随主题"), ("obsidian", "极夜曜黑"), ("mist", "经典雾白"), ("sky", "晴空浅蓝"),
-        ("sage", "鼠尾草绿"), ("sand", "暖沙米灰"), ("indigo", "静谧靛蓝")
+        ("sage", "鼠尾草绿"), ("sand", "暖沙米灰"), ("indigo", "静谧靛蓝"),
+        ("desktop-gray", "桌面灰"), ("desktop-red", "桌面红"), ("desktop-orange", "桌面橙"),
+        ("desktop-green", "桌面绿"), ("desktop-cyan", "桌面青"), ("desktop-blue", "桌面蓝"), ("desktop-purple", "桌面紫")
     ];
     internal const uint FirstPaletteCommand = 200;
 

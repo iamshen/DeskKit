@@ -117,17 +117,18 @@ internal sealed partial class FenceSession
         EditLayout(next => next.RecordOrganization(() =>
         {
             var work = display.WorkArea;
-            double availableWidth = Math.Max(work.Width - IconColumnWidth, work.Width / 2);
-            int columns = Math.Clamp((int)(availableWidth / 260), 1, categories.Count);
-            int rows = (categories.Count + columns - 1) / columns;
-            double width = Math.Min(320, availableWidth / columns);
-            double height = Math.Min(450, work.Height / rows);
-            int index = 0;
+            double reserved = Math.Min(IconColumnWidth, work.Width / 2);
+            var area = work with { X = work.X + reserved, Width = work.Width - reserved };
+            var obstacles = WidgetBounds(monitors.First(m => m.Display == display)).ToList();
             foreach (var (id, title) in categories)
             {
-                var bounds = new LayoutRect(work.X + index % columns * width, work.Y + index / columns * height, width, height);
+                var existing = next.Resolve(monitors.Select(m => m.Display).ToArray());
+                if (existing.Any(item => item.Fence.Tabs.Any(tab => LayoutStore.CategoryOf(tab) == id)))
+                    continue;
+                var match = existing.FirstOrDefault(item => item.Fence.Id == id);
+                var bounds = match?.Fence.Bounds ?? FencePlacementPolicy.Find(area,
+                    obstacles.Concat(existing.Where(item => item.Display == display).Select(item => item.Fence.Bounds)));
                 next.EnsureCategory(display, bounds, id, title);
-                index++;
             }
             next.SaveOrganizedPaths(files.Select(file => file.FullPath));
         }));

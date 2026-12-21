@@ -145,12 +145,13 @@ with tempfile.TemporaryDirectory() as tmp:
         hwnds = handles(proc)
         original = body(hwnds[1])
         seen = []
-        for index, name in enumerate(("obsidian", "mist", "sky", "sage", "sand", "indigo"), 1):
+        for index, name in enumerate(("obsidian", "mist", "sky", "sage", "sand", "indigo", "desktop-gray",
+                                      "desktop-red", "desktop-orange", "desktop-green", "desktop-cyan", "desktop-blue", "desktop-purple"), 1):
             change(proc, tray, "", 1, palette=index)
             seen.append(body(hwnds[0]))
             assert body(hwnds[1]) == original and handles(proc) == hwnds
             assert json.loads(layout.read_text(encoding="utf8"))["theme"]["preset"] == name
-        assert len(set(seen)) == 6, seen
+        assert len(set(seen[-7:])) == 7 and len(set(seen[:6])) == 6, seen
         final_color = seen[-1]
     def default_palette(proc, tray):
         hwnds = handles(proc)
@@ -161,6 +162,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "preset" not in json.loads(layout.read_text(encoding="utf8"))["theme"]
     rules.run(profile, desktop, palettes)
     rules.run(profile, desktop, default_palette)
+    def reset_appearance(proc, tray):
+        hwnds = handles(proc)
+        neighbor = body(hwnds[1])
+        change(proc, tray, "100", 1, mode=3, palette=13, radius=20)
+        assert rules.post(tray, 0x111, 12, 0)
+        dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(rules.SETTINGS))
+        select_page(dialog, APPEARANCE)
+        send(dialog, 0x111, 259, 0)
+        assert send(child(dialog, 246), 0x400, 0, 0) == 19
+        rules.close(proc, dialog, 1)
+        theme = json.loads(layout.read_text(encoding="utf8"))["theme"]
+        assert theme["mode"] == "desktop" and "preset" not in theme and "global_opacity" not in theme
+        assert "corner_radius" not in theme and body(hwnds[1]) == neighbor
+        change(proc, tray, "", 1, mode=0)
+    rules.run(profile, desktop, reset_appearance)
     def corners(proc, tray):
         global final_corners
         hwnds = handles(proc)
@@ -286,6 +302,6 @@ with tempfile.TemporaryDirectory() as tmp:
     print("Three distinct DirectWrite fonts, override, cancel and restart passed")
     print("Three distinct title renders, local override, cancel and restart passed")
     print("Square, 8 and 20 DIP corners, per-fence override and native restart passed")
-    print("Six preset colors, overridden fence, restart, cancel and reset passed")
+    print("Six legacy and seven desktop preset colors, overridden fence, restart, cancel and reset passed")
     print("Four distinct native icon presentations; local override, cancel and restart passed")
 print("Global opacity changed inherited pixels on same HWND, override preserved; cancel, restart and theme default passed")

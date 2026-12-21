@@ -122,6 +122,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private static extern bool AppendMenuW(nint menu, uint flags, nuint id, string title);
 
     private DesktopWidgetVisibility desktopVisibility;
+    internal nint WidgetWindow => window;
     public bool HiddenByDesktop => desktopVisibility.IsHidden;
 
     public void SetDesktopVisible(bool show)

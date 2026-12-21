@@ -72,10 +72,11 @@ public sealed partial class LayoutStore
         EditableTheme()["text_size"] = size;
     }
 
-    public void SetCornerRadius(int radius)
+    public void SetCornerRadius(int? radius)
     {
         if (radius < 0) throw new ArgumentOutOfRangeException(nameof(radius));
-        EditableTheme()["corner_radius"] = radius;
+        if (radius is null) EditableTheme().Remove("corner_radius");
+        else EditableTheme()["corner_radius"] = radius.Value;
     }
 
     public void SetGlobalPalette(string? preset)
@@ -99,7 +100,7 @@ public sealed partial class LayoutStore
 
     public void SetThemeMode(string mode)
     {
-        if (mode is not ("system" or "light" or "dark")) throw new ArgumentOutOfRangeException(nameof(mode));
+        if (mode is not ("system" or "light" or "dark" or "desktop")) throw new ArgumentOutOfRangeException(nameof(mode));
         EditableTheme()["mode"] = mode;
     }
 

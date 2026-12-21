@@ -263,6 +263,9 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             }
             switch (wp)
             {
+                case RestoreAppearanceId:
+                    center.RestoreAppearance(hwnd);
+                    return 1;
                 case RestoreNativeDesktopId:
                     center.RestoreNativeDesktop(hwnd);
                     break;

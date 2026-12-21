@@ -12,6 +12,7 @@ internal sealed class TodoPanelSession(string dataDirectory, bool desktopHosted 
 {
     private TodoPanel? panel;
 
+    internal nint WidgetWindow => panel?.WidgetWindow ?? 0;
     public bool HasDraft => panel?.HasDraft == true;
     public void Reload() => panel?.ReloadFromStore();
 
@@ -63,6 +64,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private TodoDisplay display;
     private bool completedExpanded, showCompletedGroup, composing;
 
+    internal nint WidgetWindow => window;
     public bool HasDraft => composing || !WidgetLiveSync.WindowEnabled(window) || GetWindowTextLengthW(input) > 0;
 
     public TodoPanel(string directory, bool desktopHosted, TodoStore store, TodoDisplay display, Action closed)

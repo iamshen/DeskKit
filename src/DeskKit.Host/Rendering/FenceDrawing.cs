@@ -114,8 +114,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             var actions = new FenceHeaderActions(width);
             bool drawActions = hasHeaderActions && actions.ButtonWidth >= 12 && edgeStrip == FenceRollup.Side.None;
             float titleRight = drawActions ? actions.Left(0) : width - FenceTokens.HeaderPadding;
-            if (colors.Title.a > 0 && titleRight > FenceTokens.HeaderPadding)
-                Text(title, titleText, FenceTokens.HeaderPadding, 0, titleRight - FenceTokens.HeaderPadding, header, colors.Text, false);
+            if (!iconsOnly && titleRight > FenceTokens.HeaderPadding)
+                Text(title, titleText, FenceTokens.HeaderPadding, 0, titleRight - FenceTokens.HeaderPadding, header, colors.Text, true);
             if (drawActions)
                 DrawHeaderActions(actions, collapsed, headerOpacity, headerFocus, colors);
 

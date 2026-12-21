@@ -10,6 +10,7 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
     private readonly Dictionary<string, NoteWindow> windows = [];
     private readonly HashSet<string> seen = [];
 
+    internal IEnumerable<nint> WidgetWindows => windows.Values.Select(window => window.WidgetWindow);
     public bool HasDraft => windows.Values.Any(window => window.HasDraft);
 
     public void Reload(nint owner)

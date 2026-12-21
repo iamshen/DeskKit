@@ -52,7 +52,7 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         controls.Item(122, 34, 62, 14, AppearanceThemeId, "Static", "格子主题", Child);
-        controls.Item(186, 31, 62, 68, ThemeModeId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(186, 31, 62, 85, ThemeModeId, "ComboBox", "", Child | Tab | 0x200003);
         controls.Item(255, 34, 27, 14, MaterialLabelId, "Static", "材质", Child);
         controls.Item(282, 31, 58, 60, MaterialId, "ComboBox", "", Child | Tab | 0x200003);
         controls.Item(122, 55, 62, 14, AppearanceIconSizeId, "Static", "全局图标大小", Child);
@@ -61,7 +61,8 @@ internal sealed partial class SettingsCenter
         controls.Item(122, 93, 65, 15, 241, "Edit", "", Child | Tab | 0x80, 0x200);
         controls.Item(190, 91, 150, 19, SliderId, "msctls_trackbar32", "全局不透明度", Child | Tab | 0x10);
         controls.Item(122, 119, 62, 14, 244, "Static", "默认格子配色", Child);
-        controls.Item(186, 116, 125, 100, PaletteId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(186, 116, 90, 180, PaletteId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(282, 116, 58, 16, RestoreAppearanceId, "Button", "恢复默认", Child | Tab);
         controls.Item(122, 142, 65, 14, 247, "Static", "外框圆角（DIP）", Child);
         controls.Item(192, 139, 34, 15, CornerRadiusId, "Edit", "", Child | Tab | 0x2080, 0x200);
         controls.Item(232, 142, 62, 14, 251, "Static", "贴边触发距离", Child);
@@ -278,7 +279,7 @@ internal sealed partial class SettingsCenter
         GeneralPage => [104, PortableModeId, DataDirectoryLabelId, DataDirectoryId, OpenDataDirectoryId, DesktopDoubleClickId, DoubleClickWidgetsId,
             DesktopMenuSettingId, ConflictDetectionSettingId, ExportLayoutBackupId, ImportLayoutBackupId, LayoutBackupStatusId, RestoreNativeDesktopId],
         AppearancePage => [AppearanceThemeId, ThemeModeId, MaterialLabelId, MaterialId, AppearanceIconSizeId, IconSizeId, 240, 241,
-            SliderId, 244, PaletteId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId, 255, FontFamilyId],
+            SliderId, 244, PaletteId, RestoreAppearanceId, 247, CornerRadiusId, 249, DelayId, 251, EdgeDistanceId, 253, TextSizeId, 255, FontFamilyId],
         RulesPage => [RuleAutomaticId, RuleExclusionLabelId, RuleExclusionId, RuleListLabelId, RuleListId, AddRuleId,
             EditRuleId, DeleteRuleId, MoveRuleUpId, MoveRuleDownId, RulesStateId],
         WidgetsPage => [101, 102, TodoFoldId, ReminderSoundId, NoteDefaultColorLabelId, NoteDefaultColorId, NoteDefaultSizeLabelId,
@@ -288,13 +289,14 @@ internal sealed partial class SettingsCenter
     };
 
     private const int ThemeModeId = 242;
-    private static readonly string[] ThemeModes = ["system", "light", "dark"];
+    private static readonly string[] ThemeModes = ["system", "light", "dark", "desktop"];
     private const int MaterialLabelId = 257, MaterialId = 258;
     private static readonly string[] Materials = ["solid", "acrylic"];
     private int originalMaterial;
     private const int IconSizeId = 243;
     private static readonly int[] IconSizes = [24, 32, 48, 64];
     private const int PaletteId = 245;
+    private const int RestoreAppearanceId = 259;
 
     private const int CornerRadiusId = 248;
     private const int DelayId = 250;
@@ -309,7 +311,7 @@ internal sealed partial class SettingsCenter
     private int originalFontIndex;
     private int originalTextSize;
     private int originalDelay;
-    private int originalRadius;
+    private int? originalRadius;
     private int originalPalette;
     private int originalIconSize;
     private int originalMode;
@@ -335,9 +337,14 @@ internal sealed partial class SettingsCenter
         nint radiusField = GetDlgItem(hwnd, CornerRadiusId);
         char* radiusText = stackalloc char[12];
         int radiusLength = GetWindowTextLengthW(radiusField);
-        if (radiusLength > 10 || !int.TryParse(new ReadOnlySpan<char>(radiusText, GetWindowTextW(radiusField, radiusText, 12)),
-            System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int radius))
-            throw new InvalidDataException("外框圆角应为非负整数。");
+        int? radius = null;
+        if (radiusLength != 0)
+        {
+            if (radiusLength > 10 || !int.TryParse(new ReadOnlySpan<char>(radiusText, GetWindowTextW(radiusField, radiusText, 12)),
+                System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int customRadius))
+                throw new InvalidDataException("外框圆角应为非负整数。");
+            radius = customRadius;
+        }
         int delayIndex = (int)SendMessageW(GetDlgItem(hwnd, DelayId), 0x147, 0, 0);
         if ((uint)delayIndex >= CollapseDelays.Length) throw new InvalidDataException("请选择自动折叠延迟。");
         int delay = CollapseDelays[delayIndex];
@@ -385,6 +392,19 @@ internal sealed partial class SettingsCenter
         originalDelay = delay;
     }
 
+    private void RestoreAppearance(nint hwnd)
+    {
+        SendMessageW(GetDlgItem(hwnd, ThemeModeId), 0x14e, 3, 0);
+        SendMessageW(GetDlgItem(hwnd, PaletteId), 0x14e, 0, 0);
+        SendMessageW(GetDlgItem(hwnd, MaterialId), 0x14e, 0, 0);
+        SendMessageW(GetDlgItem(hwnd, IconSizeId), 0x14e, 1, 0);
+        SendMessageW(GetDlgItem(hwnd, TextSizeId), 0x14e, 0, 0);
+        SendMessageW(GetDlgItem(hwnd, FontFamilyId), 0x14e, 0, 0);
+        SetWindowTextW(GetDlgItem(hwnd, CornerRadiusId), "");
+        SetWindowTextW(GetDlgItem(hwnd, 241), "");
+        SyncOpacitySlider(hwnd);
+    }
+
     private void ShowAppearanceStatus(nint hwnd)
     {
         nint themeStatus = GetDlgItem(hwnd, AppearanceThemeId);
@@ -395,9 +415,10 @@ internal sealed partial class SettingsCenter
             if (originalOpacityText is null)
             {
                 nint combo = GetDlgItem(hwnd, ThemeModeId);
-                foreach (string name in new[] { "跟随系统", "浅色", "深色" })
+                foreach (string name in new[] { "跟随系统", "浅色", "深色", "桌面风格" })
                     SendListText(combo, 0x143, 0, name); // CB_ADDSTRING
-                originalMode = Math.Max(0, Array.FindIndex(ThemeModes, mode => string.Equals(mode, theme.Mode, StringComparison.OrdinalIgnoreCase)));
+                originalMode = Array.FindIndex(ThemeModes, mode => string.Equals(mode, theme.Mode ?? "desktop", StringComparison.OrdinalIgnoreCase));
+                if (originalMode < 0) originalMode = 3;
                 SendMessageW(combo, 0x14e, (nuint)originalMode, 0); // CB_SETCURSEL
                 nint materials = GetDlgItem(hwnd, MaterialId);
                 SendListText(materials, 0x143, 0, "半透明纯色");
@@ -429,8 +450,8 @@ internal sealed partial class SettingsCenter
                 foreach (int delay in CollapseDelays) SendListText(delays, 0x143, 0, $"{delay} ms");
                 originalDelay = layout.GlobalCollapseDelay;
                 SendMessageW(delays, 0x14e, (nuint)Array.IndexOf(CollapseDelays, originalDelay), 0);
-                originalRadius = theme.CornerRadius ?? 8;
-                SetWindowTextW(GetDlgItem(hwnd, CornerRadiusId), originalRadius.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                originalRadius = theme.CornerRadius;
+                SetWindowTextW(GetDlgItem(hwnd, CornerRadiusId), originalRadius?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "");
                 originalOpacityText = theme.Opacity is double alpha ? (alpha * 100).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "";
                 SetWindowTextW(GetDlgItem(hwnd, 241), originalOpacityText);
                 SyncOpacitySlider(hwnd);

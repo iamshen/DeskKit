@@ -260,6 +260,7 @@ internal sealed class MountedDesktop : IDisposable
         calendar = new CalendarPanel(dataDirectory, desktopHosted: true);
         notes = new NoteSession(dataDirectory, desktopHosted: true);
         search = new QuickSearchSession(dataDirectory, cacheDirectory, todos, notes);
+        fences.WidgetWindows = () => [calendar.WidgetWindow, todos.WidgetWindow, .. notes.WidgetWindows];
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);

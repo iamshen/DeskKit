@@ -92,6 +92,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
             InvalidateRect(GetDlgItem(window, id), 0, false);
     }
 
+    internal nint WidgetWindow => window;
     public bool HasDraft => !WidgetLiveSync.WindowEnabled(window);
     public void Reload()
     {

@@ -42,6 +42,22 @@ public sealed class LayoutStoreTests : IDisposable
     }
 
     [Fact]
+    public void PersistsInitialDesktopIdentityForCurrentView()
+    {
+        var store = LayoutStore.Load(root.FullName);
+        LayoutDisplay display = new("Primary", 1920, 1080, 1, new(0, 0, 1920, 1040));
+        var bounds = FencePlacementPolicy.Find(display.WorkArea, []);
+        var first = store.AddInitialDesktopFence(display, bounds, "桌面");
+        Assert.Equal("desktop", first.Id);
+        Assert.True(store.SetViewOption(first.Id, FenceViewOption.List));
+        store.Save();
+        var saved = Assert.Single(LayoutStore.Load(root.FullName).Resolve([display])).Fence;
+        Assert.Equal(first.Id, saved.Id);
+        Assert.Equal("list", saved.ViewMode);
+        Assert.Equal(bounds, saved.Bounds);
+    }
+
+    [Fact]
     public void CreatesAnOrdinaryFenceInAnEmptyLayout()
     {
         var store = LayoutStore.Load(root.FullName);

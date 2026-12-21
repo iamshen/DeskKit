@@ -10,6 +10,7 @@ internal static class FencePreview
         string? frame = null;
         string? wallpaper = null;
         FenceMaterial material = FenceMaterial.Solid;
+        FencePalette palette = FencePalette.Default;
         int positional = args.Length < 2 ? -1 : Array.FindIndex(args, 2, argument => argument.StartsWith("--", StringComparison.Ordinal));
         if (positional >= 0)
         {
@@ -19,6 +20,11 @@ internal static class FencePreview
                     frame = option["--frame=".Length..];
                 else if (option.StartsWith("--wallpaper=", StringComparison.Ordinal))
                     wallpaper = Path.GetFullPath(option["--wallpaper=".Length..]);
+                else if (option.StartsWith("--palette=", StringComparison.Ordinal))
+                {
+                    if (!Enum.TryParse(option["--palette=".Length..], true, out palette) || !Enum.IsDefined(palette))
+                        return 2;
+                }
                 else if (option == "--acrylic")
                     material = FenceMaterial.Acrylic;
                 else
@@ -29,7 +35,7 @@ internal static class FencePreview
         if (args.Length < 2 || args.Length > 5 || !Directory.Exists(args[1]))
             return 2;
 
-        FenceTheme theme = FenceTheme.System;
+        FenceTheme theme = FenceTheme.Desktop;
         if (args.Length >= 3 && (!Enum.TryParse(args[2], true, out theme) || !Enum.IsDefined(theme)))
             return 2;
         double? opacity = null;
@@ -48,7 +54,7 @@ internal static class FencePreview
         string title = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         var source = new DirectorySource(DirectorySourceKind.Mapped, path);
         using var window = new DesktopFenceWindow(0, 120, 110, 392, 312, title, FenceSession.ReadItems([source]),
-            new FenceAppearance(theme, Opacity: opacity, Material: material), FenceIconCommand.LoadAsync, list, previewWallpaper: wallpaper);
+            new FenceAppearance(theme, palette, Opacity: opacity, CornerRadius: theme == FenceTheme.Desktop || palette >= FencePalette.DesktopGray ? 0 : 8, Material: material), FenceIconCommand.LoadAsync, list, previewWallpaper: wallpaper);
         if (frame is not null)
         {
             using FileStream output = new(frame, FileMode.CreateNew, FileAccess.Write, FileShare.Read);

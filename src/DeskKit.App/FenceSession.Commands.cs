@@ -39,13 +39,15 @@ internal sealed partial class FenceSession
         LayoutRect work = display.WorkArea;
         EditLayout(next =>
         {
+            var obstacles = WidgetBounds(monitors.First(m => m.Display == display)).ToList();
             if (next.SnapshotCount == 0 && !preview)
-                next.AddFence(display, DefaultBounds(work), "桌面");
+                next.AddInitialDesktopFence(display, views.FirstOrDefault(v => v.Placement.Id == InitialDesktopId)?.Placement.Bounds ??
+                    FencePlacementPolicy.Find(work, obstacles), "桌面");
 
-            int count = next.Resolve([display]).Count;
-            LayoutRect initial = DefaultBounds(work);
-            double spacing = Math.Min(count * 32d, Math.Min(work.Width - initial.Width, work.Height - initial.Height));
-            next.AddFence(display, initial with { X = initial.X + spacing, Y = initial.Y + spacing }, title, mappedDirectory);
+            obstacles.AddRange(next.Resolve(monitors.Select(m => m.Display).ToArray())
+                .Where(item => item.Display == display).Select(item => item.Fence.IsCollapsed
+                    ? item.Fence.Bounds with { Height = Math.Min(32, item.Fence.Bounds.Height) } : item.Fence.Bounds));
+            next.AddFence(display, FencePlacementPolicy.Find(work, obstacles), title, mappedDirectory);
             return true;
         });
     }
@@ -90,10 +92,7 @@ internal sealed partial class FenceSession
         {
             RunCommand(view.Window.Hwnd, () => EditLayout(next =>
             {
-                string id = view.Placement.Id;
-                if (next.SnapshotCount == 0)
-                    id = next.AddFence(view.Display, view.Placement.Bounds, view.Placement.Title).Id;
-                return next.SetViewOption(id, (FenceViewOption)command);
+                return next.SetViewOption(EnsureStoredFence(next, view), (FenceViewOption)command);
             }));
         }
         else if (command >= FenceMenu.FirstPaletteCommand && command - FenceMenu.FirstPaletteCommand < FenceMenu.Palettes.Length)
@@ -215,7 +214,7 @@ internal sealed partial class FenceSession
 
     private string EnsureStoredFence(LayoutStore next, View view) =>
         next.SnapshotCount == 0 && !preview && view.Placement.Id == InitialDesktopId
-            ? next.AddFence(view.Display, view.Placement.Bounds, view.Placement.Title).Id
+            ? next.AddInitialDesktopFence(view.Display, view.Placement.Bounds, view.Placement.Title).Id
             : view.Placement.Id;
 
     private void SaveManualFileOrder(View view, IReadOnlyList<string> order) => RunCommand(view.Window.Hwnd, () =>
@@ -251,13 +250,7 @@ internal sealed partial class FenceSession
         return true;
     }
 
-    private static LayoutRect DefaultBounds(LayoutRect work)
-    {
-        double width = Math.Min(work.Width, 320);
-        double height = Math.Min(work.Height, 450);
-        return new LayoutRect(Math.Clamp(100, work.X, work.X + work.Width - width),
-            Math.Clamp(80, work.Y, work.Y + work.Height - height), width, height);
-    }
+    private static LayoutRect DefaultBounds(LayoutRect work) => FencePlacementPolicy.Find(work, []);
 
     private static string DirectoryLabel(string path)
     {

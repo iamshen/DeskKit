@@ -7,7 +7,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "version": 2,
   "theme": {
-    "mode": "system",
+    "mode": "desktop",
     "material": "acrylic",
     "preset": "obsidian",
     "global_opacity": 0.62,

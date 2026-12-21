@@ -20,6 +20,10 @@ public sealed partial class LayoutStore
     public FencePlacement AddFence(LayoutDisplay display, LayoutRect bounds, string title, string? mappedDirectory = null)
         => AddFence(display, bounds, title, mappedDirectory, Guid.NewGuid().ToString("N"), null);
 
+    public FencePlacement AddInitialDesktopFence(LayoutDisplay display, LayoutRect bounds, string title) =>
+        SnapshotCount == 0 ? AddFence(display, bounds, title, null, "desktop", null) :
+            throw new InvalidOperationException("桌面初始格子已存在。");
+
     private FencePlacement AddFence(LayoutDisplay display, LayoutRect bounds, string title, string? mappedDirectory,
         string id, string? virtualSource)
     {

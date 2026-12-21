@@ -201,6 +201,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (appearance.TextSize != value.TextSize || appearance.FontFamily != value.FontFamily)
             ReleaseDrawingResources();
         appearance = value;
+        if (shown && appearance.Opacity == 0) SetTimer(Hwnd, 1, 100, 0);
+        else KillTimer(Hwnd, 1);
         Redraw();
     }
 
