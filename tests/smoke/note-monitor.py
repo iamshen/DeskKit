@@ -15,9 +15,10 @@ from portable_fixture import prepare_empty_layout
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--mounted", action="store_true", help="Use the real host with a portable empty fence layout")
+parser.add_argument("--package", type=Path, help="Extracted portable package directory")
 args = parser.parse_args()
 
-source = root / "DeskKit.App" / publish
+source = args.package.resolve() if args.package else root / "DeskKit.App" / publish
 message = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
 menu = api("GetSystemMenu", w.HMENU, w.HWND, w.BOOL)
 check = api("GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
