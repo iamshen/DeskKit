@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using DeskKit.Core.Desktop;
@@ -16,6 +17,7 @@ public sealed class DirectoryChangeMonitor : IDisposable
     private readonly Timer timer;
     private readonly Action<IReadOnlyList<DirectorySource>>? batchStarting;
     private readonly Action<string, string?>? iconHint;
+    private long batchStarted;
     private bool hinted;
     private bool disposed;
 
@@ -126,7 +128,10 @@ public sealed class DirectoryChangeMonitor : IDisposable
                 return;
 
             if (pending.Count == 0)
+            {
+                batchStarted = Stopwatch.GetTimestamp();
                 timer.Change(MergeWindow, Timeout.InfiniteTimeSpan);
+            }
             foreach (DirectorySource source in sources)
             {
                 if (pending.Add(source) && batchStarting is not null)
@@ -148,6 +153,14 @@ public sealed class DirectoryChangeMonitor : IDisposable
         {
             if (disposed)
             {
+                return;
+            }
+
+            // A coarse timer can fire before the monotonic merge deadline.
+            TimeSpan remaining = MergeWindow - Stopwatch.GetElapsedTime(batchStarted);
+            if (remaining > TimeSpan.Zero)
+            {
+                timer.Change((int)Math.Ceiling(remaining.TotalMilliseconds), Timeout.Infinite);
                 return;
             }
 
