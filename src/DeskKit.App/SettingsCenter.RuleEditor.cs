@@ -11,7 +11,7 @@ internal sealed unsafe partial class SettingsCenter
     private sealed class OrganizationRuleEditor(JsonObject? original)
     {
         private const ushort NameId = 301, TargetId = 303, MatchId = 305, ExtensionId = 307, PatternId = 309,
-            KeywordId = 311, DirectoryId = 313;
+            KeywordId = 311, DirectoryId = 313, PresetId = 315, AppendId = 316;
         private const uint Child = 0x50000000, Tab = 0x10000;
         private const uint SetSelection = 0x14E, GetSelection = 0x147, AddString = 0x143;
         private static readonly (string Id, string Label)[] Categories =
@@ -24,6 +24,12 @@ internal sealed unsafe partial class SettingsCenter
             ("any", "满足任一条件"), ("all", "满足全部条件"), ("extension", "仅按扩展名"),
             ("name", "仅按文件名"), ("directory", "仅按目录属性")
         ];
+        private static readonly (string Label, string Extensions)[] Presets =
+        [
+            ("压缩包", ".zip .7z .rar .tar .gz .bz2 .xz .tgz .zst"),
+            ("音频", ".mp3 .wav .flac .aac .m4a .ogg .opus .wma"),
+            ("视频", ".mp4 .mkv .mov .avi .webm .wmv .m4v .mpeg .mpg")
+        ];
         private JsonObject? result;
 
         public static string LabelFor(string category) =>
@@ -35,11 +41,14 @@ internal sealed unsafe partial class SettingsCenter
             var state = GCHandle.Alloc(editor);
             try
             {
-                using var template = new NativeDialogTemplate(original is null ? "新建分类规则" : "编辑分类规则", 256, 269, 16);
+                using var template = new NativeDialogTemplate(original is null ? "新建分类规则" : "编辑分类规则", 256, 269, 19);
                 AddEditor(template, NameId, "规则名称", 9, 14);
                 AddCombo(template, TargetId, "目标分类（新格子 ID 将在下次整理时创建）", 38, editable: true);
                 AddCombo(template, MatchId, "匹配方式", 67);
-                AddEditor(template, ExtensionId, "文件扩展名（每行一个）", 96, 28);
+                AddEditor(template, ExtensionId, "文件扩展名（每行一个）", 96, 28, 130);
+                template.Item(145, 96, 102, 11, PresetId - 1, 0x82, "追加扩展名", Child);
+                template.Item(145, 107, 60, 80, PresetId, 0x85, "", Child | Tab | 3);
+                template.Item(209, 107, 38, 15, AppendId, 0x80, "添加", Child | Tab);
                 AddEditor(template, PatternId, "文件名通配符（每行一个）", 139, 28);
                 AddEditor(template, KeywordId, "文件名关键词（每行一个）", 182, 28);
                 AddCombo(template, DirectoryId, "目录属性", 225);
@@ -53,11 +62,11 @@ internal sealed unsafe partial class SettingsCenter
             finally { state.Free(); }
         }
 
-        private static void AddEditor(NativeDialogTemplate template, ushort id, string label, short top, short height)
+        private static void AddEditor(NativeDialogTemplate template, ushort id, string label, short top, short height, short width = 238)
         {
-            template.Item(9, top, 238, 11, (ushort)(id - 1), 0x82, label, Child);
+            template.Item(9, top, width, 11, (ushort)(id - 1), 0x82, label, Child);
             uint style = height == 14 ? 0x80u : 0x002010c4;
-            template.Item(9, (short)(top + 11), 238, height, id, 0x81, "", Child | Tab | style, 0x200);
+            template.Item(9, (short)(top + 11), width, height, id, 0x81, "", Child | Tab | style, 0x200);
         }
 
         private static void AddCombo(NativeDialogTemplate template, ushort id, string label, short top, bool editable = false)
@@ -89,6 +98,10 @@ internal sealed unsafe partial class SettingsCenter
                 SendListText(mode, AddString, 0, entry.Label);
             string key = conditions?["match_type"]?.GetValue<string>() ?? "any";
             SendMessageW(mode, SetSelection, (nuint)Math.Max(0, Array.FindIndex(Modes, item => item.Key == key)), 0);
+            var preset = GetDlgItem(hwnd, PresetId);
+            foreach (var entry in Presets)
+                SendListText(preset, AddString, 0, entry.Label);
+            SendMessageW(preset, SetSelection, 0, 0);
             ReadConditions(hwnd, ExtensionId, conditions?["extensions"]);
             ReadConditions(hwnd, PatternId, conditions?["name_patterns"]);
             ReadConditions(hwnd, KeywordId, conditions?["keywords"]);
@@ -109,10 +122,27 @@ internal sealed unsafe partial class SettingsCenter
         private static void SetAvailableConditions(nint hwnd)
         {
             int selected = (int)SendMessageW(GetDlgItem(hwnd, MatchId), GetSelection, 0, 0);
+            EnableWindow(GetDlgItem(hwnd, AppendId), selected is 0 or 1 or 2);
+            EnableWindow(GetDlgItem(hwnd, PresetId), selected is 0 or 1 or 2);
             EnableWindow(GetDlgItem(hwnd, ExtensionId), selected is 0 or 1 or 2);
             EnableWindow(GetDlgItem(hwnd, PatternId), selected is 0 or 1 or 3);
             EnableWindow(GetDlgItem(hwnd, KeywordId), selected is 0 or 1 or 3);
             EnableWindow(GetDlgItem(hwnd, DirectoryId), selected is 0 or 1 or 4);
+        }
+
+        private static void AppendPreset(nint hwnd)
+        {
+            nint preset = GetDlgItem(hwnd, PresetId);
+            int index = (int)SendMessageW(preset, GetSelection, 0, 0);
+            if ((uint)index >= Presets.Length || !IsWindowEnabled(preset))
+                return;
+
+            var lines = ReadRuleLines(hwnd, ExtensionId).ToList();
+            var existing = new HashSet<string>(lines.Select(value => value.TrimStart('.')), StringComparer.OrdinalIgnoreCase);
+            foreach (string extension in Presets[index].Extensions.Split(' '))
+                if (existing.Add(extension[1..]))
+                    lines.Add(extension);
+            SetWindowTextW(GetDlgItem(hwnd, ExtensionId), string.Join("\r\n", lines));
         }
 
         private JsonObject ReadResult(nint hwnd)
@@ -172,6 +202,11 @@ internal sealed unsafe partial class SettingsCenter
             if (wp == ((1u << 16) | MatchId)) // CBN_SELCHANGE
             {
                 SetAvailableConditions(hwnd);
+                return 1;
+            }
+            if (wp == AppendId)
+            {
+                AppendPreset(hwnd);
                 return 1;
             }
             if (wp != 1)
