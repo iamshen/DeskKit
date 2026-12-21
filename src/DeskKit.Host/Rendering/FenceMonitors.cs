@@ -10,7 +10,7 @@ public readonly record struct FenceMonitor(LayoutDisplay Display, int ScreenX, i
 {
     internal Rectangle ScreenBounds => new(ScreenX, ScreenY, Display.Width, Display.Height);
 
-    internal Rectangle WorkBounds
+    public Rectangle WorkBounds
     {
         get
         {

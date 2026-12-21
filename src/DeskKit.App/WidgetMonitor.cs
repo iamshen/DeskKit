@@ -29,14 +29,14 @@ internal readonly unsafe record struct WidgetMonitor(FenceMonitor Monitor, strin
 
     internal static Rectangle Place(FenceMonitor monitor, LayoutRect logical)
     {
-        var work = monitor.Display.WorkArea;
-        double width = Math.Clamp(logical.Width, 1, work.Width);
-        double height = Math.Clamp(logical.Height, 1, work.Height);
-        var clamped = new LayoutRect(Math.Clamp(logical.X, work.X, work.X + work.Width - width),
-            Math.Clamp(logical.Y, work.Y, work.Y + work.Height - height), width, height);
-        var (x, y) = monitor.ToScreen(clamped);
+        // Clamp after scaling: rounding the origin and extent separately can cross an odd pixel edge.
+        Rectangle work = monitor.WorkBounds;
         double scale = monitor.Display.DpiScale;
-        return new Rectangle(x, y, (int)Math.Round(width * scale), (int)Math.Round(height * scale));
+        int width = (int)Math.Clamp(Math.Round(Math.Max(1, logical.Width) * scale), 1, work.Width);
+        int height = (int)Math.Clamp(Math.Round(Math.Max(1, logical.Height) * scale), 1, work.Height);
+        int x = (int)Math.Clamp(monitor.ScreenX + Math.Round(logical.X * scale), work.Left, work.Right - width);
+        int y = (int)Math.Clamp(monitor.ScreenY + Math.Round(logical.Y * scale), work.Top, work.Bottom - height);
+        return new Rectangle(x, y, width, height);
     }
 
     private static WidgetMonitor Describe(FenceMonitor monitor)
