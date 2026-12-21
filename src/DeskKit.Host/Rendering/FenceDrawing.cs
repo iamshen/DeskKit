@@ -84,9 +84,11 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels,
         bool list, bool collapsed, float scroll, int hover, int selection, bool active,
         FenceTabStrip? tabs, FenceRollup.Side edgeStrip,
-        (FenceBackdrop Frame, int Left, int Top)? backdrop, bool hasHeaderActions, float headerOpacity, int headerFocus)
+        (FenceBackdrop Frame, int Left, int Top)? backdrop, bool hasHeaderActions, float headerOpacity, int headerFocus, bool iconsOnly = false)
     {
         var colors = FenceTokens.Resolve(appearance, active);
+        if (iconsOnly)
+            colors = colors with { Body = default, Title = default, Border = default };
         float width = pixelWidth * 96f / dpi;
         float height = pixelHeight * 96f / dpi;
         target->BeginDraw();
@@ -121,7 +123,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 DrawTabs(strip, colors);
             float contentTop = tabs.HasValue ? FenceTabStrip.Bottom : header;
             if (!collapsed && height > contentTop + FenceTokens.Padding)
-                DrawItems(items, width, height, appearance, iconPixels, list, scroll, hover, selection, colors, tabs.HasValue, active);
+                DrawItems(items, width, height, appearance, iconPixels, list, scroll, hover, selection, colors, tabs.HasValue, active, iconsOnly);
             if (edgeStrip != FenceRollup.Side.None)
                 DrawEdgeStrip(edgeStrip, width, height, appearance);
         }
@@ -191,7 +193,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     }
 
     private void DrawItems(IReadOnlyList<FenceItem> items, float width, float height, FenceAppearance appearance,
-        FenceIconCache iconPixels, bool list, float scroll, int hover, int selection, FenceTokens.Colors colors, bool tabbed, bool active)
+        FenceIconCache iconPixels, bool list, float scroll, int hover, int selection, FenceTokens.Colors colors, bool tabbed, bool active, bool iconsOnly)
     {
         var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed, appearance.TextSize, appearance.GridSpacing);
         var clip = Rect(FenceTokens.Padding, layout.Top, width - FenceTokens.Padding, height - FenceTokens.Padding);
@@ -207,11 +209,12 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 (float x, float y) = layout.Origin(index - first);
                 y -= partial;
                 bool selected = index == selection;
-                if (selected || index == hover)
+                if (selected || index == hover || iconsOnly)
                 {
                     var backdrop = Rounded(x, y, x + layout.Width, y + layout.Height, FenceTokens.HighlightRadius);
                     D2D1_COLOR_F fill = colors.Selection;
-                    if (!selected) fill.a *= .65f;
+                    // Layered windows pass completely transparent pixels through to Explorer.
+                    if (!selected) fill.a = index == hover ? fill.a * .65f : 1f / 255;
                     SetColor(fill);
                     target->FillRoundedRectangle(&backdrop, (ID2D1Brush*)brush);
                 }

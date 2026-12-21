@@ -41,9 +41,9 @@ def wait_for(check):
     raise RuntimeError("Timed out waiting for the native preview")
 
 
-def activate(hwnd):
+def activate(hwnd, row=0):
     dpi = user32.GetDpiForWindow(hwnd)
-    x, y = 32 * dpi // 96, 60 * dpi // 96
+    x, y = 32 * dpi // 96, (60 + 84 * row) * dpi // 96
     user32.SendMessageW(hwnd, 0x0203, 1, y << 16 | x)
 
 
@@ -83,6 +83,16 @@ def exercise(automatic):
             else:
                 time.sleep(0.3)
                 assert not marker.exists()
+            loose = handles["DeskKit.DesktopFence", "格外桌面图标"]
+            excluded_marker = root / "excluded.marker"
+            assert not excluded_marker.exists()
+            activate(loose)
+            wait_for(excluded_marker.exists)
+            excluded_marker.unlink()
+            if not automatic:
+                activate(loose, 1)
+                wait_for(marker.exists)
+                marker.unlink()
             repeated = organize()
             assert initial == repeated
             activate(windows(process.pid)["DeskKit.DesktopFence", "custom"])

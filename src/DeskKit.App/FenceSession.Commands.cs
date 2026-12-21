@@ -196,6 +196,15 @@ internal sealed partial class FenceSession
 
             var target = FenceMonitors.FindForBounds(monitors, physicalBounds);
             LayoutRect bounds = target.ToLogical(physicalBounds);
+            if (target.Display == projectedDisplay)
+            {
+                double origin = target.Display.WorkArea.X;
+                bounds = bounds with
+                {
+                    X = origin + (bounds.X - origin) / projectionScale,
+                    Width = bounds.Width / projectionScale
+                };
+            }
             if (view.Placement.IsCollapsed)
                 bounds = bounds with { Height = view.Placement.Bounds.Height };
 

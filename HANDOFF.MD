@@ -132,3 +132,5 @@
 - 保留原生搜索窗、仅将面板 FTS 数据移至按需 CLI 的装机对照避免秒级首次响应。计入 CLI 与 `conhost.exe` 后打开期间多 27.60–28.14 MB，按打开前读数对齐后，四窗总驻留一升一降。见[搜索数据进程试验](openspec/changes/archive/2026-12-04-evaluate-search-data-worker/delivery.md)。
 - 面板 trigram 延迟到首个长词有短词打开收益，但 12,005 条待办实际装机短转长由约 6 ms 升至 343–384 ms，关窗私有驻留也增加。保留打开即在后台构建。复查须用物理 Alt+X 测短、长和转换，见[按需三元索引实测](openspec/changes/archive/2026-12-05-evaluate-lazy-panel-trigram/delivery.md)。
 - 核对 Direct2D 调用的 HRESULT 时先查看本仓库实际生成的 CsWin32 包装。以临时目录为 CompilerGeneratedFilesOutputPath，用 dotnet build src/DeskKit.Host -c Release -t:Rebuild -p:EmitCompilerGeneratedFiles=true 生成源码；ID2D1RenderTarget.CreateBitmap 的 void 包装会调用 ThrowOnFailure()，失败时后续缓存写入不会执行。
+
+- Windows Sandbox 关机后映射输出有时仍保留原长度，内容却全是 NUL。来宾在关机前等主机确认，主机读取退出码与末行 PASS、排除 NUL 并将内容写入映射外独立副本后再放行。见[格外图标实测](openspec/changes/archive/2026-12-05-keep-unfiled-desktop-items/native-session.txt)。

@@ -46,6 +46,8 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     private int hover = -1, selection = -1;
     private bool entered, disposed, shown;
 
+    private readonly bool iconsOnly;
+
     public void SetVisible(bool visible)
     {
         shown = visible;
@@ -87,8 +89,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
         string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels?>>> loadIcons,
         bool list = false, bool collapsed = false, bool initiallyVisible = true, string? previewWallpaper = null,
-        Action<long, int, int>? framePresented = null, bool headerActions = false)
+        Action<long, int, int>? framePresented = null, bool headerActions = false, bool iconsOnly = false)
     {
+        this.iconsOnly = iconsOnly;
         this.title = title;
         this.items = items;
         this.appearance = appearance;
@@ -289,6 +292,14 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
             throw new Win32Exception();
         int pixelWidth = Math.Max(1, (int)Math.Round(requestedWidth * dpi / 96));
         int pixelHeight = Math.Max(1, (int)Math.Round(requestedHeight * dpi / 96));
+        if (iconsOnly)
+        {
+            var grid = new FenceCells((float)requestedWidth, (float)requestedHeight, appearance.IconSize,
+                false, false, appearance.TextSize, appearance.GridSpacing);
+            int rows = (items.Count + grid.Columns - 1) / grid.Columns;
+            float needed = grid.Top + rows * grid.RowStride + FenceTokens.Padding;
+            pixelHeight = rows == 0 ? 1 : Math.Min(pixelHeight, (int)Math.Ceiling(needed * dpi / 96));
+        }
         EnsureBitmap(pixelWidth, pixelHeight);
     }
 
@@ -353,7 +364,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         int headerFocus = HeaderFocusIndex();
         drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed,
             scroll, hover, selection, entered || collapsed || rollup.IsClipped || headerFocus >= 0, TabStrip(), rollup.EdgeStrip,
-            RenderBackdrop(), settingsButton != 0, headerOpacity, headerFocus);
+            iconsOnly ? null : RenderBackdrop(), settingsButton != 0, headerOpacity, headerFocus, iconsOnly);
     }
 
     private (FenceBackdrop Frame, int Left, int Top)? RenderBackdrop()

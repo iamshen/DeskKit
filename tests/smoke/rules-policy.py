@@ -104,6 +104,9 @@ def main():
             assert not marker.exists()
             assert windows(process.pid)["DeskKit.DesktopFence", "fixture"] == fence
             assert source.read_bytes() == contents and layout.read_bytes() == baseline
+            activate(windows(process.pid)["DeskKit.DesktopFence", "格外桌面图标"])
+            wait_for(marker.exists)
+            marker.unlink()
 
             dialog = open_settings(process, tray)
             set_exclusions(dialog, "")
@@ -116,7 +119,15 @@ def main():
             dialog = open_settings(process, tray)
             assert send(child(dialog, AUTOMATIC), 0xf0, 0, 0) == 1
             assert read_exclusions(dialog) == "sample*\r\ndiscard*"
-            close(process, dialog, 2)
+            set_exclusions(dialog, "")
+            close(process, dialog, 1)
+            time.sleep(.35)
+            activate(windows(process.pid)["DeskKit.DesktopFence", "格外桌面图标"])
+            time.sleep(.25)
+            assert not marker.exists()
+            activate(windows(process.pid)["DeskKit.DesktopFence", "fixture"])
+            wait_for(marker.exists)
+            marker.unlink()
 
         run(profile, desktop, reopen)
         layout.unlink()

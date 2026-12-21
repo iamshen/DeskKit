@@ -7,6 +7,50 @@ namespace DeskKit.App;
 
 internal sealed partial class FenceSession
 {
+    private FencePlacement? unfiled;
+    private LayoutDisplay? projectedDisplay;
+    private double projectionScale;
+
+    private const double IconColumnWidth = 128;
+    private HashSet<string>? categoryIds;
+
+    private IReadOnlyList<ResolvedFence> AddUnfiledIcons(LayoutDisplay display, IReadOnlyList<ResolvedFence> placements)
+    {
+        var work = display.WorkArea;
+        double width = Math.Min(IconColumnWidth, work.Width / 2);
+        double right = work.X + work.Width;
+        var occupied = placements.Where(p => p.Display == display).Select(p => p.Fence.Bounds).OrderBy(area => area.X);
+        double next = work.X;
+        double? free = null;
+        foreach (var area in occupied)
+        {
+            if (area.X - next >= width)
+                free = area.X - width;
+            next = Math.Max(next, area.X + area.Width);
+        }
+        if (right - next >= width)
+            free = right - width;
+
+        if (free is null)
+        {
+            // An older layout may use every column. Only adjust the runtime projection.
+            projectedDisplay = display;
+            projectionScale = (work.Width - width) / work.Width;
+            placements = placements.Select(item =>
+            {
+                if (item.Display != display)
+                    return item;
+                var bounds = item.Fence.Bounds;
+                var reduced = bounds with { X = work.X + (bounds.X - work.X) * projectionScale, Width = bounds.Width * projectionScale };
+                return item with { Fence = item.Fence with { Bounds = reduced } };
+            }).ToArray();
+        }
+
+        var column = work with { X = free ?? right - width, Width = width };
+        unfiled = new("unfiled", "格外桌面图标", column, false, true, true, null, "icon_grid", []);
+        return [.. placements, new(display, unfiled)];
+    }
+
     private DesktopClassifier classifier = DesktopClassifier.Default;
     private HashSet<string> organizedPaths = new(StringComparer.OrdinalIgnoreCase);
 
@@ -24,13 +68,13 @@ internal sealed partial class FenceSession
 
     public void ApplyRules(DesktopClassifier updated)
     {
-        if (!views.Any(view => LayoutStore.CategoryOf(view.Placement.ActiveTab) is not null))
+        if (unfiled is null)
             return;
         StopWatching();
         classifier = updated;
         foreach (View view in views)
         {
-            if (LayoutStore.CategoryOf(view.Placement.ActiveTab) is not null)
+            if (ReferenceEquals(view.Placement, unfiled) || LayoutStore.CategoryOf(view.Placement.ActiveTab) is not null)
                 view.Window.QueueItems(ReadViewItems(view.Sources, view.Placement));
         }
         StartWatching();
@@ -39,6 +83,11 @@ internal sealed partial class FenceSession
     private FenceItem[] ReadViewItems(DirectorySource[] roots, FencePlacement placement)
     {
         string? category = LayoutStore.CategoryOf(placement.ActiveTab);
+        if (ReferenceEquals(placement, unfiled))
+            return ReadItems(roots, include: entry =>
+                (!classifier.AutoOrganizeNewFiles && !organizedPaths.Contains(entry.FullPath)) ||
+                classifier.Classify(entry.Name, entry.IsDirectory).TargetFenceId is not { } target ||
+                !categoryIds!.Contains(target));
         if (category is null)
             return ReadItems(roots, placement: placement);
         return ReadItems(roots, placement: placement, include: entry =>
@@ -68,9 +117,10 @@ internal sealed partial class FenceSession
         EditLayout(next => next.RecordOrganization(() =>
         {
             var work = display.WorkArea;
-            int columns = Math.Clamp((int)(work.Width / 260), 1, categories.Count);
+            double availableWidth = Math.Max(work.Width - IconColumnWidth, work.Width / 2);
+            int columns = Math.Clamp((int)(availableWidth / 260), 1, categories.Count);
             int rows = (categories.Count + columns - 1) / columns;
-            double width = Math.Min(320, work.Width / columns);
+            double width = Math.Min(320, availableWidth / columns);
             double height = Math.Min(450, work.Height / rows);
             int index = 0;
             foreach (var (id, title) in categories)

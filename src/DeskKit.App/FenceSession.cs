@@ -113,10 +113,17 @@ internal sealed partial class FenceSession : IDisposable
                 false, true, false, null, "icon_grid", []))];
         }
 
-        if (placements.Any(fence => LayoutStore.CategoryOf(fence.Fence.ActiveTab) is not null))
+        unfiled = null;
+        projectedDisplay = null;
+        categoryIds = null;
+        if (placements.Any(fence => fence.Fence.Tabs.Any(tab => LayoutStore.CategoryOf(tab) is not null)))
         {
             classifier = LoadClassifier();
             organizedPaths = layout.ReadOrganizedPaths();
+            var primary = monitors.FirstOrDefault(monitor => monitor.Display.IsPrimary, monitors[0]).Display;
+            categoryIds = placements.SelectMany(fence => fence.Fence.Tabs)
+                .Select(LayoutStore.CategoryOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            placements = AddUnfiledIcons(primary, placements);
         }
         LayoutTheme globalTheme = layout.Theme;
         foreach (ResolvedFence fence in placements)
@@ -143,18 +150,14 @@ internal sealed partial class FenceSession : IDisposable
 
             var (x, y) = screen.ToScreen(placement.Bounds);
             string title = GetTitle(placement.Title, mappedRoot, currentDirectory);
+            bool loose = ReferenceEquals(placement, unfiled);
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
                 ReadViewItems(roots, placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
                 placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible, previewWallpaper: previewWallpaper,
-                framePresented: traceFrames ? TraceFrame : null, headerActions: true);
+                framePresented: traceFrames ? TraceFrame : null, headerActions: !loose, iconsOnly: loose);
             var view = new View(window, fence, roots, mappedRoot);
             views.Add(view);
             window.IsLocked = placement.IsLocked;
-            window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, CollapseDelay(placement), layout.EdgeDistance);
-            window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse,
-                restoreCollapseFocus: window.CollapseActionFocused);
-            window.BoundsCommitted = bounds => SaveBounds(view, bounds);
-            WireTabs(view);
             window.FileDragRequested += path => RunCommand(window.Hwnd, () =>
             {
                 if (preview && traceFrames) Console.WriteLine("ole file drag started");
@@ -166,6 +169,12 @@ internal sealed partial class FenceSession : IDisposable
             window.ItemInvoked += path => OpenItem(view, path);
             window.ItemMenuRequested += (path, screenX, screenY) => RunCommand(window.Hwnd,
                 () => FileContextMenu.Show(window.Hwnd, path, screenX, screenY));
+            if (loose) continue;
+            window.ConfigureRollup(placement.AutoCollapse, placement.EdgeAutoHide, CollapseDelay(placement), layout.EdgeDistance);
+            window.CollapseRequested += () => HandleRollupCommand(view, FenceMenuCommand.ToggleCollapse,
+                restoreCollapseFocus: window.CollapseActionFocused);
+            window.BoundsCommitted = bounds => SaveBounds(view, bounds);
+            WireTabs(view);
             window.BackRequested += () => Back(view);
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,
                 view.CanGoBack, view.MappedRoot is not null, placement with { CollapseDelayMs = CollapseDelay(placement) }, Appearance(layout.Theme, placement).IconSize);

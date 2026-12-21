@@ -39,7 +39,7 @@ public sealed unsafe partial class DesktopFenceWindow
 
     public bool ContainsTitle(ScreenPoint screen)
     {
-        if (Hwnd == 0 || dpi == 0 || !TabsIsWindowVisible(Hwnd))
+        if (iconsOnly || Hwnd == 0 || dpi == 0 || !TabsIsWindowVisible(Hwnd))
             return false;
         Point client = new() { X = screen.X, Y = screen.Y };
         return ScreenToClient(Hwnd, ref client) && client.X >= 0 && client.Y >= 0 &&
