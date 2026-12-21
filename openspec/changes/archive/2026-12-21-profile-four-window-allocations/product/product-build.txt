@@ -1,0 +1,12 @@
+  正在确定要还原的项目…
+  已还原 E:\Repos\DeskKit-four-alloc\src\DeskKit.Core\DeskKit.Core.csproj (用时 9 毫秒)。
+  5 个项目(共 6 个)是最新的，无法还原。
+  DeskKit.Core -> E:\Repos\DeskKit-four-alloc\src\DeskKit.Core\bin\Release\net11.0\DeskKit.Core.dll
+  DeskKit.Shell -> E:\Repos\DeskKit-four-alloc\src\DeskKit.Shell\bin\Release\net11.0-windows\DeskKit.Shell.dll
+  DeskKit.Search -> E:\Repos\DeskKit-four-alloc\src\DeskKit.Search\bin\Release\net11.0-windows\DeskKit.Search.dll
+  DeskKit.Widgets -> E:\Repos\DeskKit-four-alloc\src\DeskKit.Widgets\bin\Release\net11.0-windows\DeskKit.Widgets.dll
+  DeskKit.Host -> E:\Repos\DeskKit-four-alloc\src\DeskKit.Host\bin\Release\net11.0-windows\DeskKit.Host.dll
+  DeskKit.App -> E:\Repos\DeskKit-four-alloc\src\DeskKit.App\bin\Release\net11.0-windows\win-x64\DeskKit.dll
+  Generating native code
+  DeskKit.App -> C:\Users\GDMT\AppData\Local\Temp\DeskKit-alloc-probe\product\
+  IconWatchdog.c

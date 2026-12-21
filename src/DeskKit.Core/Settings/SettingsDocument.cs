@@ -10,7 +10,7 @@ public static class SettingsDocument
         string path = Path.Combine(dataDirectory, "settings.json");
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 1);
             return JsonNode.Parse(stream) as JsonObject ?? throw new InvalidDataException("设置文件的根节点必须为对象。");
         }
         catch (FileNotFoundException) { return new(); }

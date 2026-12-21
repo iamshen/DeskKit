@@ -1,0 +1,366 @@
+diff --git a/src/DeskKit.App/CalendarPanel.Upcoming.cs b/src/DeskKit.App/CalendarPanel.Upcoming.cs
+index dbddab6..3ac425d 100644
+--- a/src/DeskKit.App/CalendarPanel.Upcoming.cs
++++ b/src/DeskKit.App/CalendarPanel.Upcoming.cs
+@@ -38,6 +38,7 @@ internal sealed unsafe partial class CalendarPanel
+ 
+     private void RefreshUpcoming()
+     {
++        using var allocation = new AllocationProbe("upcoming+", "upcoming-");
+         if (upcomingRows is not null)
+         {
+             refreshAfterUpcoming = true;
+diff --git a/src/DeskKit.App/FenceIconCommand.cs b/src/DeskKit.App/FenceIconCommand.cs
+index d25e3dd..4e93519 100644
+--- a/src/DeskKit.App/FenceIconCommand.cs
++++ b/src/DeskKit.App/FenceIconCommand.cs
+@@ -60,6 +60,7 @@ internal static class FenceIconCommand
+ 
+     private static Process GetWorker()
+     {
++        using var allocation = new AllocationProbe("getWorker+", "getWorker-");
+         if (worker is { HasExited: false })
+             return worker;
+         if (worker is { } exited)
+@@ -74,7 +75,9 @@ internal static class FenceIconCommand
+         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "DeskKit.dll"));
+         start.ArgumentList.Add(Switch);
++        AllocationProbe.Mark("startWorker");
+         Process child = Process.Start(start) ?? throw new IOException("无法启动文件图标读取器。");
++        AllocationProbe.Mark("workerStarted");
+         worker = child;
+         try
+         {
+@@ -111,6 +114,7 @@ internal static class FenceIconCommand
+             Stream output = child.StandardOutput.BaseStream;
+             return await Task.Run(() =>
+             {
++                using var allocation = new AllocationProbe("exchange+", "exchange-");
+                 using var writer = new BinaryWriter(input, System.Text.Encoding.UTF8, leaveOpen: true);
+                 writer.Write(paths.Length);
+                 foreach (string path in paths)
+@@ -158,6 +162,7 @@ internal static class FenceIconCommand
+ 
+     private static Dictionary<string, FenceIconPixels?> ReadResponse(Stream source, string[] paths)
+     {
++        using var allocation = new AllocationProbe(paths.Length == 1 ? "oneIcon+" : "manyIcons+", "iconsRead-");
+         var result = new Dictionary<string, FenceIconPixels?>(StringComparer.OrdinalIgnoreCase);
+         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
+         foreach (string path in paths)
+diff --git a/src/DeskKit.App/FenceSession.cs b/src/DeskKit.App/FenceSession.cs
+index 81cfea4..460fc36 100644
+--- a/src/DeskKit.App/FenceSession.cs
++++ b/src/DeskKit.App/FenceSession.cs
+@@ -308,7 +308,7 @@ internal sealed partial class FenceSession : IDisposable
+ 
+     internal static FenceItem[] ReadItems(DirectorySource[] sources, bool tolerateUnavailable = true, FencePlacement? placement = null, Func<DirectoryEntry, bool>? include = null)
+     {
+-        var items = new List<DirectoryEntry>();
++        using var allocation = new AllocationProbe("directory+", "directory-"); var items = new List<DirectoryEntry>();
+         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+         foreach (DirectorySource source in sources)
+         {
+diff --git a/src/DeskKit.App/Program.cs b/src/DeskKit.App/Program.cs
+index 07ad194..36d9d77 100644
+--- a/src/DeskKit.App/Program.cs
++++ b/src/DeskKit.App/Program.cs
+@@ -23,7 +23,11 @@ internal static class Program
+         if (args is [RecentShellCommand.Switch])
+             return RecentShellCommand.RunWorker();
+ 
+-        return DesktopUiThread.Run(() => Run(args));
++        if (args.Length != 0) return DesktopUiThread.Run(() => Run(args));
++        AllocationProbe.Mark("entry");
++        int exit = DesktopUiThread.Run(() => Run(args));
++        AllocationProbe.Save();
++        return exit;
+     }
+ 
+     private static int Run(string[] args)
+@@ -72,7 +76,7 @@ internal static class Program
+                 using var live = new WidgetLiveSync(directory, tray, notes, todos, calendar, search);
+                 tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { }, tray, configureSync: live.Configure);
+                 tray.ConfigureSearch(search.Show, shortcutName: null);
+-                notes.Restore(tray.Handle);
++                AllocationProbe.Mark("restore"); notes.Restore(tray.Handle);
+                 live.Start();
+                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+             }
+@@ -103,7 +107,7 @@ internal static class Program
+                 tray.NewNote = notes.Create;
+                 tray.OpenNoteBin = notes.ShowBin;
+                 tray.OpenSettings = owner => SettingsCenter.Show(owner, directory, _ => { });
+-                notes.Restore(tray.Handle);
++                AllocationProbe.Mark("restore"); notes.Restore(tray.Handle);
+                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+             }
+             if (args.Length != 0 && args[0] == "--preview-todos")
+@@ -153,7 +157,8 @@ internal static class Program
+                 startupAction = action;
+             }
+ 
+-            using var instance = SingleInstance.TryAcquire();
++            AllocationProbe.Mark("instance");
++        using var instance = SingleInstance.TryAcquire();
+             var pipe = new HostPipe();
+             if (instance is null)
+             {
+@@ -168,13 +173,15 @@ internal static class Program
+             if (startupAction == DesktopMenuAction.Exit)
+                 return 0;
+ 
+-            var paths = PathResolver.Initialize();
++            AllocationProbe.Mark("paths");
++        var paths = PathResolver.Initialize();
+             if (!measureMountedHost) IconRecovery.RepairPending(paths.CacheDirectory);
+             ApplyWidgetImport(paths.DataDirectory);
+ 
+             while (true)
+             {
+-                string[] conflicts = DesktopConflictSettings.IsEnabled(paths.DataDirectory) ? ConflictDetector.Detect() : [];
++                AllocationProbe.Mark("conflicts");
++        string[] conflicts = DesktopConflictSettings.IsEnabled(paths.DataDirectory) ? ConflictDetector.Detect() : [];
+                 if (conflicts.Length != 0)
+                 {
+                     StartupDialog.ShowConflicts(conflicts);
+@@ -187,7 +194,8 @@ internal static class Program
+                 Task? listener = null;
+                 try
+                 {
+-                    int result = DesktopManager.Run(hwnd =>
++                    AllocationProbe.Mark("desktop");
++        int result = DesktopManager.Run(hwnd =>
+                     {
+                         if (startupAction is { } action)
+                             menu.Post(action);
+@@ -255,14 +263,16 @@ internal sealed class MountedDesktop : IDisposable
+     {
+         string dataDirectory = paths.DataDirectory;
+         string cacheDirectory = paths.CacheDirectory;
++        AllocationProbe.Mark("fence");
+         fences = new FenceSession(hwnd, dataDirectory, measure ? [] : null, traceFrames: measure);
+-        todos = new TodoPanelSession(dataDirectory, desktopHosted: true);
++        AllocationProbe.Mark("widgets"); todos = new TodoPanelSession(dataDirectory, desktopHosted: true);
+         calendar = new CalendarPanel(dataDirectory, desktopHosted: true);
+         notes = new NoteSession(dataDirectory, desktopHosted: true);
+         search = new QuickSearchSession(dataDirectory, cacheDirectory, todos, notes);
+         try
+         {
+-            tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
++            AllocationProbe.Mark("tray");
++        tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
+             widgetSync = new WidgetLiveSync(dataDirectory, tray, notes, todos, calendar, search);
+             try
+             {
+@@ -276,7 +286,8 @@ internal sealed class MountedDesktop : IDisposable
+                     search, applyTodoDisplay: todos.ApplyDisplay, applyRules: fences.ApplyRules,
+                     applyAppearance: fences.ApplyAppearance, layoutRestored: tray.RestartDesktop, portableMode: paths.IsPortable,
+                     applyDesktopDoubleClick: measure ? null : ApplyDesktopDoubleClick);
+-                tray.EnableCalendarReminders(dataDirectory);
++                AllocationProbe.Mark("reminders");
++        tray.EnableCalendarReminders(dataDirectory);
+                 tray.EnableTodoReminders(dataDirectory);
+                 tray.ConfigureSearch(search.Show, fences.SearchHotkey);
+                 tray.NewNote = notes.Create;
+@@ -307,9 +318,11 @@ internal sealed class MountedDesktop : IDisposable
+                     DesktopManager.RefreshDesktopInput();
+                 }
+                 fences.WindowsChanged += UpdateIconOwnership;
+-                UpdateIconOwnership();
+-                notes.Restore(tray.Handle);
+-                widgetSync.Start();
++                AllocationProbe.Mark("icons");
++        UpdateIconOwnership();
++                AllocationProbe.Mark("restore"); notes.Restore(tray.Handle);
++                AllocationProbe.Mark("sync");
++        widgetSync.Start(); AllocationProbe.Mark("mounted");
+             }
+             catch
+             {
+diff --git a/src/DeskKit.App/QuickSearchWindow.FileSources.cs b/src/DeskKit.App/QuickSearchWindow.FileSources.cs
+index acd8e7e..f35af60 100644
+--- a/src/DeskKit.App/QuickSearchWindow.FileSources.cs
++++ b/src/DeskKit.App/QuickSearchWindow.FileSources.cs
+@@ -62,7 +62,8 @@ internal sealed partial class QuickSearchWindow
+         scanning = Task.Factory.StartNew(() =>
+         {
+             Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+-            return new LocalFileIndex(cacheDirectory, FileSearchRoots.Read(dataDirectory), token);
++            using var allocation = new AllocationProbe("fileIndex+", "fileIndex-");
++        return new LocalFileIndex(cacheDirectory, FileSearchRoots.Read(dataDirectory), token);
+         }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+     }
+ 
+diff --git a/src/DeskKit.App/QuickSearchWindow.PanelIndex.cs b/src/DeskKit.App/QuickSearchWindow.PanelIndex.cs
+index 764d2b9..739c35d 100644
+--- a/src/DeskKit.App/QuickSearchWindow.PanelIndex.cs
++++ b/src/DeskKit.App/QuickSearchWindow.PanelIndex.cs
+@@ -12,15 +12,18 @@ internal sealed partial class QuickSearchWindow
+         string recent = preview ? Path.Combine(dataDirectory, "Recent") :
+             WindowsKnownFolder.Get(Environment.SpecialFolder.Recent, Environment.SpecialFolderOption.DoNotVerify);
+         RecentDocument[] fromWindows = await RecentShellCommand.ReadAsync(recent, token).ConfigureAwait(false);
++        using var allocation = new AllocationProbe("panelIndex+", "panelIndex-");
+         return new QuickSearchIndex(PanelDocuments(dataDirectory, cacheDirectory, preview, fromWindows, token), token);
+     }
+ 
+     private static IEnumerable<SearchDocument> PanelDocuments(string dataDirectory, string cacheDirectory, bool preview,
+         RecentDocument[] fromWindows, CancellationToken token)
+     {
++        AllocationProbe.Mark("widgetsRead");
+         foreach (var document in WidgetSearchSource.Read(dataDirectory, token))
+             yield return new(document.IsNote ? SearchCategory.Notes : SearchCategory.Todos, document.Id, document.Title, document.Content);
+ 
++        AllocationProbe.Mark("applications");
+         string[] programs = preview ? [Path.Combine(dataDirectory, "Programs"), Path.Combine(dataDirectory, "CommonPrograms")] :
+         [
+             WindowsKnownFolder.Get(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.DoNotVerify),
+@@ -28,6 +31,7 @@ internal sealed partial class QuickSearchWindow
+         ];
+         foreach (var document in ApplicationShortcuts.Read(programs, token))
+             yield return document;
++        AllocationProbe.Mark("recent");
+         foreach (var document in RecentDocumentHistory.Search(cacheDirectory, fromWindows))
+             yield return document;
+     }
+diff --git a/src/DeskKit.App/SettingsCenter.cs b/src/DeskKit.App/SettingsCenter.cs
+index b427322..c70c750 100644
+--- a/src/DeskKit.App/SettingsCenter.cs
++++ b/src/DeskKit.App/SettingsCenter.cs
+@@ -44,8 +44,10 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
+                 preferEverything = tray?.HasSearch == true && FileSearchRoots.PreferEverything(document, previewSearch),
+                 syncFolder = WidgetSyncFolder.FromDocument(document), todoDisplay = TodoDisplay.FromDocument(document),
+                 reminderSound = WidgetReminderSound.FromDocument(document), noteDefaults = NoteDefaults.FromDocument(document) };
+-            using var template = center.BuildInitialDialog();
+-            var state = GCHandle.Alloc(center);
++            AllocationProbe.Mark("template");
++        using var template = center.BuildInitialDialog();
++            AllocationProbe.Mark("dialog");
++        var state = GCHandle.Alloc(center);
+             try
+             {
+                 fixed (byte* buffer = template.Bytes())
+diff --git a/src/DeskKit.App/TrayIcon.cs b/src/DeskKit.App/TrayIcon.cs
+index c372718..99ffd89 100644
+--- a/src/DeskKit.App/TrayIcon.cs
++++ b/src/DeskKit.App/TrayIcon.cs
+@@ -112,6 +112,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
+         var self = current;
+         if (self != null && hwnd == self.window)
+         {
++            if (message == 0x85CC) { AllocationProbe.Mark("fourIdle"); return 1; }
+             if (message == PresentReminder)
+                 return self.PresentPendingReminder() ? 1 : 0;
+             if (message == 0x113 && wParam == WidgetReminderTimer)
+@@ -200,22 +201,22 @@ internal sealed unsafe partial class TrayIcon : IDisposable
+         switch (command)
+         {
+             case SettingsCommand:
+-                OpenSettings?.Invoke(window);
++                AllocationProbe.Mark("settings+"); OpenSettings?.Invoke(window); AllocationProbe.Mark("settings-");
+                 break;
+             case CalendarCommand:
+-                OpenCalendar?.Invoke(window);
++                AllocationProbe.Mark("calendar+"); OpenCalendar?.Invoke(window); AllocationProbe.Mark("calendar-");
+                 break;
+             case 13:
+                 OpenNoteBin?.Invoke(window);
+                 break;
+             case NoteCommand:
+-                NewNote?.Invoke(window);
++                AllocationProbe.Mark("note+"); NewNote?.Invoke(window); AllocationProbe.Mark("note-");
+                 break;
+             case SearchCommand:
+-                openSearch?.Invoke(window);
++                AllocationProbe.Mark("search+"); openSearch?.Invoke(window); AllocationProbe.Mark("search-");
+                 break;
+             case TodoCommand:
+-                OpenTodos?.Invoke(window);
++                AllocationProbe.Mark("todo+"); OpenTodos?.Invoke(window); AllocationProbe.Mark("todo-");
+                 break;
+             case DesktopMenuCommand when desktopMenu is not null:
+                 ToggleDesktopMenu();
+diff --git a/src/DeskKit.Core/AllocationProbe.cs b/src/DeskKit.Core/AllocationProbe.cs
+new file mode 100644
+index 0000000..33e35bd
+--- /dev/null
++++ b/src/DeskKit.Core/AllocationProbe.cs
+@@ -0,0 +1,22 @@
++public readonly struct AllocationProbe : IDisposable
++{
++    private static readonly (string name, int thread, long local, long total, int gen0, int gen1, int gen2)[] rows = new (string,int,long,long,int,int,int)[512];
++    private static int count;
++    private readonly string end;
++    public AllocationProbe(string start, string finish) { Mark(start); end = finish; }
++    public void Dispose() => Mark(end);
++    public static void Mark(string name)
++    {
++        int i = Interlocked.Increment(ref count) - 1;
++        if (i < rows.Length)
++            rows[i] = (name, Environment.CurrentManagedThreadId, GC.GetAllocatedBytesForCurrentThread(),
++                GC.GetTotalAllocatedBytes(true), GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
++    }
++    public static void Save()
++    {
++        using var file = File.CreateText(Path.Combine(@"C:\results", Environment.GetEnvironmentVariable("ALLOC_RUN") + ".csv"));
++        file.WriteLine("name,thread,local,total,gen0,gen1,gen2");
++        foreach (var row in rows.Take(count))
++            file.WriteLine($"{row.name},{row.thread},{row.local},{row.total},{row.gen0},{row.gen1},{row.gen2}");
++    }
++}
+diff --git a/src/DeskKit.Core/Settings/SettingsDocument.cs b/src/DeskKit.Core/Settings/SettingsDocument.cs
+index 3e95fdb..c3cb3d0 100644
+--- a/src/DeskKit.Core/Settings/SettingsDocument.cs
++++ b/src/DeskKit.Core/Settings/SettingsDocument.cs
+@@ -7,10 +7,11 @@ public static class SettingsDocument
+ {
+     public static JsonObject Read(string dataDirectory)
+     {
++        using var allocation = new AllocationProbe("settingsRead+", "settingsRead-");
+         string path = Path.Combine(dataDirectory, "settings.json");
+         try
+         {
+-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
++            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 1);
+             return JsonNode.Parse(stream) as JsonObject ?? throw new InvalidDataException("设置文件的根节点必须为对象。");
+         }
+         catch (FileNotFoundException) { return new(); }
+diff --git a/src/DeskKit.Widgets/WidgetDatabase.cs b/src/DeskKit.Widgets/WidgetDatabase.cs
+index cc7c791..63e48e5 100644
+--- a/src/DeskKit.Widgets/WidgetDatabase.cs
++++ b/src/DeskKit.Widgets/WidgetDatabase.cs
+@@ -8,6 +8,7 @@ internal static class WidgetDatabase
+ 
+     internal static SqliteConnection OpenReadOnly(string path)
+     {
++        using var allocation = new AllocationProbe("sqlRead+", "sqlRead-");
+         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+         {
+             DataSource = path,
+@@ -16,7 +17,7 @@ internal static class WidgetDatabase
+         }.ToString());
+         try
+         {
+-            connection.Open();
++            connection.Open(); AllocationProbe.Mark("readConnected");
+             return connection;
+         }
+         catch
+@@ -36,6 +37,7 @@ internal static class WidgetDatabase
+ 
+     internal static SqliteConnection Open(string dataDirectory, string ddl)
+     {
++        using var allocation = new AllocationProbe("sqlWrite+", "sqlWrite-");
+         Directory.CreateDirectory(dataDirectory);
+         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+         {
+@@ -45,7 +47,8 @@ internal static class WidgetDatabase
+         try
+         {
+             connection.Open();
+-            using var schema = connection.CreateCommand();
++            AllocationProbe.Mark("writeConnected");
++        using var schema = connection.CreateCommand();
+             schema.CommandText = ddl;
+             schema.ExecuteNonQuery();
+             return connection;
