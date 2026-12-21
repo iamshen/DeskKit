@@ -120,6 +120,19 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         renderer = null;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HeapOptimizeInfo
+    {
+        internal uint Version;
+        internal uint Flags;
+    }
+
+    [DllImport("kernel32", ExactSpelling = true)]
+    private static extern nint GetProcessHeap();
+
+    [DllImport("kernel32", ExactSpelling = true)]
+    private static extern int HeapSetInformation(nint heap, int kind, HeapOptimizeInfo* info, nuint size);
+
     private void ScheduleDayRefresh()
     {
         KillTimer(window, DayTimer);
@@ -276,8 +289,13 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                     panel.FillPendingLists();
                     return 1;
                 case 0x113 when wParam == WidgetDrawingIdle.Timer:
-                    if (panel.drawingIdle.ShouldRelease(hwnd))
+                    if (panel.drawingIdle.ShouldRelease(hwnd) && panel.renderer is not null)
+                    {
                         panel.ReleaseDrawing();
+                        const int HeapOptimizeResources = 3;
+                        var info = new HeapOptimizeInfo { Version = 1 };
+                        _ = HeapSetInformation(GetProcessHeap(), HeapOptimizeResources, &info, (nuint)sizeof(HeapOptimizeInfo));
+                    }
                     return 1;
                 case 0x001E when !panel.hosted: // The normal host forwards the system broadcast via its tray.
                 case 0x113 when wParam == DayTimer:
