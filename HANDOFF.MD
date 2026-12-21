@@ -12,6 +12,8 @@
 
 ## 可复用经验
 
+- WPS 12.1.0.26373 x64 参考调研需单独授权联网。在干净来宾用 ksolaunch.exe /kdesktop /StartFrom=desktop_shortcut 下载 office6\wpsdesktop.exe，核验金山签名后直接运行并点击开始整理。仅见进程不代表已启用。关机前在映射外校验截图，finally 使用 shutdown.exe /s /t 0，最小来宾和装机轮均 lost=False、退出码 0、双进程归零。此前强制关机出现过 0x80072746，因果未确认。
+
 - 最小映射格实测退出后，临时 EXE 可能短暂拒绝删除。仅对本轮 TemporaryDirectory 的 PermissionError 每 100 ms 重试，3 秒后仍失败则上报。用 [清理测试](openspec/changes/archive/2026-12-21-trace-warm-folder-latency/check-cleanup.py) 加便携 EXE 路径验证临时占用与持续失败。
 
 - 缺省安装实测首次可用前有 7 个文件缺失异常，失败读取到捕获合计约 0.25–0.28 ms。Win32 预检的同源 MSI 反序与已有配置对照没有稳定收益。并发换配置夹具用同卷父目录暂存后原子替换，停止写线程再枚举文件，避免夹具本身的 WinError 2。见[启动缺省文件实测](openspec/changes/archive/2026-12-04-measure-missing-startup-files/delivery.md)。
