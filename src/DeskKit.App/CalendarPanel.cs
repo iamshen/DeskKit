@@ -133,9 +133,21 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     {
         if (date.Year is < 2 or > 9998) return;
         UpdateDateGrid(date, DateTime.Today, refreshGrid);
-        var events = new CalendarStore(directory).List(new DateTimeOffset(date).ToUnixTimeSeconds(),
-            new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds());
-        UpdateList(DayListId, 5, $"{date:M月d日}日程", events.Count,
+        string dayTitle = $"{date:M月d日}日程";
+        IReadOnlyList<CalendarEvent> events;
+        try
+        {
+            events = new CalendarStore(directory).List(new DateTimeOffset(date).ToUnixTimeSeconds(),
+                new DateTimeOffset(date.AddDays(1)).ToUnixTimeSeconds());
+        }
+        catch
+        {
+            CancelDailyRows();
+            SendMessageW(GetDlgItem(window, DayListId), ResetRows, 0, 0);
+            SetWindowTextW(GetDlgItem(window, 5), dayTitle);
+            throw;
+        }
+        UpdateList(DayListId, 5, dayTitle, events.Count,
             events.Select(static item => new CalendarRow(RowKind.Day, item.StartAt, item.EndAt, item.Title)));
         if (upcomingExpanded)
             RefreshUpcoming();

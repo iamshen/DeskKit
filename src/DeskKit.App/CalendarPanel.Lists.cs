@@ -127,7 +127,10 @@ internal sealed unsafe partial class CalendarPanel
             {
                 var value = FormatRow(update.Source.Current, buffer);
                 fixed (char* text = value)
-                    SendMessageW(update.Window, AddRow, 0, (nint)text);
+                {
+                    if (SendMessageW(update.Window, AddRow, 0, (nint)text) < 0)
+                        throw new InvalidOperationException("无法显示完整的月历列表。");
+                }
                 if (limited && ++written % 32 == 0 && Stopwatch.GetElapsedTime(started).TotalMilliseconds >= 6)
                     return false;
             }
@@ -145,8 +148,8 @@ internal sealed unsafe partial class CalendarPanel
 
     private void FillPendingLists()
     {
-        Advance(ref dailyRows);
-        Advance(ref upcomingRows);
+        Advance(ref dailyRows, upcoming: false);
+        Advance(ref upcomingRows, upcoming: true);
         if (dailyRows is null && upcomingRows is null)
             KillTimer(window, ListRefreshTimer);
         if (upcomingRows is null && refreshAfterUpcoming)
@@ -156,10 +159,26 @@ internal sealed unsafe partial class CalendarPanel
         }
     }
 
-    private static void Advance(ref ListLoad? pending)
+    private void Advance(ref ListLoad? pending, bool upcoming)
     {
-        if (pending is not { } update || !FillRows(update, limited: true))
+        if (pending is not { } update)
             return;
+        try
+        {
+            if (!FillRows(update, limited: true))
+                return;
+        }
+        catch
+        {
+            pending = null;
+            update.Dispose();
+            if (upcoming)
+                refreshAfterUpcoming = false;
+            SendMessageW(update.Window, ResetRows, 0, 0);
+            SetWindowTextW(update.Label, update.Title);
+            throw;
+        }
+
         pending = null;
         update.Dispose();
         SetWindowTextW(update.Label, update.Title);
@@ -169,9 +188,14 @@ internal sealed unsafe partial class CalendarPanel
     {
         if (window != 0)
             KillTimer(window, ListRefreshTimer);
+        CancelDailyRows();
+        CancelUpcomingRows();
+    }
+
+    private void CancelDailyRows()
+    {
         dailyRows?.Dispose();
         dailyRows = null;
-        CancelUpcomingRows();
     }
 
     private void CancelUpcomingRows()
