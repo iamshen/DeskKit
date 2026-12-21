@@ -1,0 +1,14 @@
+2026/12/21  14:53           861,984 sqlite!1.pgc
+2026/12/21  14:53           876,176 sqlite!2.pgc
+正在合并 o2\sqlite!1.pgc
+o2\sqlite!1.pgc: 已使用总预留空间的  4.1%(861984/20856832)。因溢出原因，放弃了  0.0% 的计数。
+正在合并 o2\sqlite!2.pgc
+o2\sqlite!2.pgc: 已使用总预留空间的  4.2%(876176/20856832)。因溢出原因，放弃了  0.0% 的计数。
+182 of 3949 (  4.61%) profiled functions will be compiled for speed, and the rest of the functions will be compiled for size
+1532 of 9781 inline instances were from dead/cold paths
+3949 of 3949 functions (100.0%) were optimized using profile data
+4096572 of 4096572 instructions (100.0%) were optimized using profile data
+            4160 DLL characteristics
+    KERNEL32.dll
+                 43E Guard CF function count
+            10017500 Guard Flags
