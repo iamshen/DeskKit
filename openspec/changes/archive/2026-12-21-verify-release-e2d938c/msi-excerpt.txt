@@ -1,0 +1,10 @@
+Property(S): ProductCode = {C948DD5A-CF0E-44A0-A80D-C0505D7B9B20}
+Property(S): ProductVersion = 1.0.15
+MSI (s) (D0:F8) [14:35:12:063]: MainEngineThread is returning 0
+MSI (c) (AC:C0) [14:35:12:063]: MainEngineThread is returning 0
+Property(N): ProductCode = {B179C7A4-44AA-40C9-8BA3-8B9532E70941}
+Property(N): ProductVersion = 1.0.14
+Property(S): ProductCode = {C948DD5A-CF0E-44A0-A80D-C0505D7B9B20}
+Property(S): ProductVersion = 1.0.15
+MSI (s) (C0:04) [14:37:56:030]: MainEngineThread is returning 0
+MSI (c) (AC:A0) [14:37:56:030]: MainEngineThread is returning 0

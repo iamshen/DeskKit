@@ -58,3 +58,4 @@
   - [同源原生 SQLite 对照](../archive/2026-12-05-evaluate-native-sqlite-size/delivery.md)用 1.0.13 相同 App、CLI、守护比较 NuGet 和资源一致的 CFG /O1，两对 SQLite 均少 307,200 B，候选四窗 25,645,056 和 26,087,424 B。保留 NuGet 依赖及 4.19 开放。
   - [工作站 GC 并发对照](../archive/2026-12-05-evaluate-workstation-gc-concurrency/delivery.md)用同一实装包开关后台 GC，普通四窗一降一升，关闭并发后的两组大库静置均增长。保留首次候选冷启动 657.29 ms 失败，维持默认模式与 4.19 开放。
   - [1.0.14 实装与升级](../archive/2026-12-21-verify-release-86127af/delivery.md) 六轮四窗 25,235,456～25,837,568 B，冷启动 250.53～348.08 ms，最慢像素 135.8772 ms。恢复与格外图标通过，4.19 仍开放。
+  - [1.0.15 实装与升级](../archive/2026-12-21-verify-release-e2d938c/delivery.md) 六轮四窗 25,227,264～25,632,768 B，冷启动 276.03～443.90 ms，最慢像素 195.1261 ms，图片重开与恢复通过。4.19 仍开放。

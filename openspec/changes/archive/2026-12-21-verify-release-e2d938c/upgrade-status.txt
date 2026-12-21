@@ -1,0 +1,1 @@
+PASS actual 1.0.14 to 1.0.15 upgrade, persisted data, same shortcut and native windows
