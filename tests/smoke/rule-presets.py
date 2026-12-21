@@ -4,6 +4,7 @@ from importlib import import_module
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from portable_fixture import prepare_empty_layout
@@ -13,7 +14,8 @@ from ctypes import wintypes as w
 editor = import_module("rules-editor")
 policy = editor.policy
 enabled = api("IsWindowEnabled", w.BOOL, w.HWND)
-cli = Path(__file__).resolve().parents[2] / "src/DeskKit.Cli/bin/Release/net11.0-windows/win-x64/publish/deskkit-cli.exe"
+cli = (policy.exe.with_name("deskkit-cli.exe") if len(sys.argv) > 1 else
+       Path(__file__).resolve().parents[2] / "src/DeskKit.Cli/bin/Release/net11.0-windows/win-x64/publish/deskkit-cli.exe")
 
 
 def exercise(process, tray):

@@ -1,0 +1,1 @@
+PASS actual 1.0.18 to 1.0.19 upgrade, persisted data, same shortcut and native windows

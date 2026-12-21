@@ -21,7 +21,15 @@ cli = root / "DeskKit.Cli" / publish / "deskkit-cli.exe"
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--mounted", action="store_true", help="Use the normal entry point with an empty portable layout.")
+parser.add_argument("--package", type=Path, help="Extracted portable ZIP containing both executables and SQLite.")
 args = parser.parse_args()
+if args.package:
+    package = args.package.resolve()
+    for name in ("DeskKit.exe", "deskkit-cli.exe", "DeskKit.Guard.exe", "e_sqlite3.dll", "portable.flag"):
+        if not (package / name).is_file():
+            parser.error(f"Incomplete portable package: missing {name}")
+    app = package / "DeskKit.exe"
+    cli = package / "deskkit-cli.exe"
 
 
 def await_result(predicate, label):
