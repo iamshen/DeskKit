@@ -5,13 +5,17 @@ namespace DeskKit.Host.Rendering;
 
 public sealed unsafe partial class DesktopFenceWindow
 {
-    private const int CollapseButtonId = 310, SettingsButtonId = 311;
+    private const int CollapseButtonId = 310, SettingsButtonId = 311, LockButtonId = 312, ViewButtonId = 313, SearchButtonId = 314, CategoryButtonId = 320;
     private const uint HeaderFocusChanged = 0x8044;
     private const nuint HeaderFadeTimer = 0xF192;
     private const int HeaderFadeMilliseconds = 120;
-    private nint collapseButton, settingsButton, headerMouseWindow;
+    private nint collapseButton, settingsButton, lockButton, viewButton, searchButton, headerMouseWindow;
+    private nint[] headerButtons = [], categoryButtons = [];
+    private readonly bool mappedSearch;
     private int headerLayoutWidth;
     private uint headerLayoutDpi;
+    private float categoryLayoutTop = -1;
+    private bool categoryVisible;
     private bool headerActionsVisible;
     private long headerFadeStarted;
     private float headerOpacity, headerFadeStart, headerFadeTarget;
@@ -20,6 +24,16 @@ public sealed unsafe partial class DesktopFenceWindow
     {
         collapseButton = CreateHeaderButton(CollapseButtonId, collapsed ? "展开格子" : "收起格子");
         settingsButton = CreateHeaderButton(SettingsButtonId, "格子设置");
+        lockButton = CreateHeaderButton(LockButtonId, "锁定格子");
+        viewButton = CreateHeaderButton(ViewButtonId, list ? "切换到图标视图" : "切换到列表视图");
+        if (mappedSearch) searchButton = CreateHeaderButton(SearchButtonId, "格内搜索");
+        headerButtons = mappedSearch ? [collapseButton, searchButton, lockButton, viewButton, settingsButton] :
+            [collapseButton, lockButton, viewButton, settingsButton];
+        if (CategoryCount != 0)
+        {
+            categoryButtons = CategoryNames.Select((name, i) => CreateHeaderButton(CategoryButtonId + i, name)).ToArray();
+            UpdateCategoryNames();
+        }
     }
 
     public bool CollapseActionFocused => collapseButton != 0 && GetFocus() == collapseButton;
@@ -47,20 +61,43 @@ public sealed unsafe partial class DesktopFenceWindow
         if (settingsButton == 0)
             return;
 
-        var layout = new FenceHeaderActions(width * 96f / dpi);
-        if (headerLayoutWidth != width || headerLayoutDpi != dpi)
+        var layout = new FenceHeaderActions(width * 96f / dpi, headerButtons.Length);
+        bool resize = headerLayoutWidth != width || headerLayoutDpi != dpi;
+        if (resize)
         {
-            PositionHeaderButton(collapseButton, layout.Left(0), layout.ButtonWidth);
-            PositionHeaderButton(settingsButton, layout.Left(1), layout.ButtonWidth);
+            for (int index = 0; index < headerButtons.Length; index++)
+                PositionHeaderButton(headerButtons[index], layout.Left(index), layout.ButtonWidth);
             (headerLayoutWidth, headerLayoutDpi) = (width, dpi);
         }
 
         bool visible = shown && layout.ButtonWidth >= 12 && rollup.EdgeStrip == FenceRollup.Side.None;
-        if (visible == headerActionsVisible)
-            return;
-        headerActionsVisible = visible;
-        ShowWindow(collapseButton, visible ? 4 : 0);
-        ShowWindow(settingsButton, visible ? 4 : 0);
+        if (visible != headerActionsVisible)
+        {
+            headerActionsVisible = visible;
+            foreach (nint button in headerButtons) ShowWindow(button, visible ? 4 : 0);
+        }
+        if (categoryButtons.Length != 0)
+        {
+            float portion = width * 96f / dpi / categoryButtons.Length;
+            float top = CategoryTop;
+            if (resize || top != categoryLayoutTop)
+            {
+                for (int index = 0; index < categoryButtons.Length; index++)
+                {
+                    int left = HeaderPixels(index * portion), right = HeaderPixels((index + 1) * portion);
+                    SetWindowPos(categoryButtons[index], 0, left, HeaderPixels(top), right - left,
+                        HeaderPixels(top + CategoryHeight) - HeaderPixels(top), 0x14);
+                }
+                categoryLayoutTop = top;
+            }
+            bool showCategories = shown && portion >= 12 && rollup.EdgeStrip == FenceRollup.Side.None &&
+                height > HeaderPixels(top + CategoryHeight);
+            if (showCategories != categoryVisible)
+            {
+                categoryVisible = showCategories;
+                foreach (nint button in categoryButtons) ShowWindow(button, showCategories ? 4 : 0);
+            }
+        }
     }
 
     private void PositionHeaderButton(nint control, float left, float buttonWidth)
@@ -97,7 +134,7 @@ public sealed unsafe partial class DesktopFenceWindow
         if (!headerActionsVisible)
             return -1;
         nint focus = GetFocus();
-        return focus == collapseButton ? 0 : focus == settingsButton ? 1 : -1;
+        return Array.IndexOf(headerButtons, focus);
     }
 
     private void TrackHeaderMouse(nint control)
@@ -124,6 +161,12 @@ public sealed unsafe partial class DesktopFenceWindow
 
     private bool InvokeHeaderButton(nint control)
     {
+        int categoryIndex = categoryVisible ? Array.IndexOf(categoryButtons, control) : -1;
+        if (categoryIndex >= 0)
+        {
+            RestoreFilter(categoryIndex, filterText, SelectedPath);
+            return true;
+        }
         if (!headerActionsVisible)
             return false;
         if (control == collapseButton)
@@ -131,14 +174,43 @@ public sealed unsafe partial class DesktopFenceWindow
             CollapseRequested?.Invoke();
             return true;
         }
-        if (control != settingsButton)
-            return false;
+        if (control == lockButton) { LockRequested?.Invoke(); return true; }
+        if (control == viewButton) { ViewRequested?.Invoke(); return true; }
+        if (control == searchButton && searchButton != 0) { SearchRequested?.Invoke(); return true; }
+        if (control != settingsButton) return false;
 
-        var layout = new FenceHeaderActions(width * 96f / dpi);
-        Point anchor = new() { X = HeaderPixels(layout.Left(1)), Y = HeaderPixels(FenceTokens.Header) };
+        var layout = new FenceHeaderActions(width * 96f / dpi, headerButtons.Length);
+        Point anchor = new() { X = HeaderPixels(layout.Left(headerButtons.Length - 1)), Y = HeaderPixels(FenceTokens.Header) };
         if (ClientToScreen(Hwnd, ref anchor))
             HeaderMenuRequested?.Invoke(anchor.X, anchor.Y);
         return true;
+    }
+
+    public int FocusedHeaderAction => HeaderFocusIndex();
+
+    public void FocusHeaderAction(int index)
+    {
+        if (headerActionsVisible && index >= 0 && index < headerButtons.Length) SetFocus(headerButtons[index]);
+    }
+
+    private int CategoryFocusIndex() => Array.IndexOf(categoryButtons, GetFocus());
+
+    private static bool IsHeaderControlId(nuint id) => id is >= CollapseButtonId and <= SearchButtonId ||
+        id is >= CategoryButtonId and < CategoryButtonId + 5;
+
+    private void UpdateCategoryNames()
+    {
+        for (int i = 0; i < categoryButtons.Length; i++)
+            SetWindowTextW(categoryButtons[i], CategoryNames[i] + (i == category ? "（已选中）" : ""));
+        if (searchButton != 0)
+            SetWindowTextW(searchButton, filterText.Length == 0 ? "格内搜索" : $"格内搜索（{filterText}）");
+    }
+
+    private void MoveControlFocus(nint current, bool reverse)
+    {
+        nint[] controls = [Hwnd, .. (headerActionsVisible ? headerButtons : []), .. (categoryVisible ? categoryButtons : [])];
+        int index = Array.IndexOf(controls, current);
+        SetFocus(controls[(index + (reverse ? controls.Length - 1 : 1)) % controls.Length]);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -171,9 +243,7 @@ public sealed unsafe partial class DesktopFenceWindow
                 window.HandleTabMessage(message, key, parameter);
                 return 0;
             case 0x0100 when key == 0x09: // Tab / Shift+Tab
-                bool back = GetKeyState(0x10) < 0;
-                bool fromCollapse = control == window.collapseButton;
-                SetFocus(fromCollapse == back ? window.Hwnd : fromCollapse ? window.settingsButton : window.collapseButton);
+                window.MoveControlFocus(control, GetKeyState(0x10) < 0);
                 return 0;
             case 0x0100 when key == 0x0D: // Return; the stock button itself handles Space
                 window.InvokeHeaderButton(control);

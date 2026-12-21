@@ -23,7 +23,7 @@ menu_count = api("GetMenuItemCount", c.c_int, w.HMENU)
 menu_string = api("GetMenuStringW", c.c_int, w.HMENU, w.UINT, w.LPWSTR, c.c_int, w.UINT)
 
 CAPTION = "DeskKit title action smoke"
-COLLAPSE, SETTINGS = 310, 311
+COLLAPSE, SETTINGS, LOCK, VIEW, SEARCH = 310, 311, 312, 313, 314
 pixels = import_module("fence-material").pixels
 
 
@@ -153,11 +153,15 @@ def exercise(exe, home, mounted):
         tray = owned(process, "DeskKit.Tray")
         assert post(tray, 0x111, 2, 0) and process.wait(timeout=8) == 0
 
+    if os.environ.get("USERNAME") == "WDAGUtilityAccount":
+        # The guest cursor can start inside this fixture. Establish a real non-hover state.
+        assert c.windll.user32.SetCursorPos(5, 5)
     process = subprocess.Popen(launch)
     try:
         fence = wait(lambda: current_fence(process), "fence/actions did not render")
         collapse, settings = child(fence, COLLAPSE), child(fence, SETTINGS)
-        assert accessible_buttons(collapse, settings) == ["收起格子", "格子设置"]
+        assert accessible_buttons(collapse, child(fence, SEARCH), child(fence, LOCK), child(fence, VIEW), settings) == [
+            "收起格子", "格内搜索", "锁定格子", "切换到列表视图", "格子设置"]
         scale = get_dpi(fence) / 96
         height = height_of(fence)
         assert bounds(fence).right - bounds(settings).right == round(10 * scale)
@@ -179,8 +183,11 @@ def exercise(exe, home, mounted):
             foreground(fence)
             assert post(fence, 0x100, 9, 0)
             wait(lambda: focus_of(fence) == collapse, "Tab did not reach Collapse")
-            assert post(collapse, 0x100, 9, 0)
-            wait(lambda: focus_of(fence) == settings, "Tab did not reach Settings")
+            handle = collapse
+            for button in (child(fence, SEARCH), child(fence, LOCK), child(fence, VIEW), settings):
+                assert post(handle, 0x100, 9, 0)
+                wait(lambda: focus_of(fence) == button, "Tab did not reach the next named title action")
+                handle = button
             assert post(settings, 0x100, 13, 0)
         popup = owned(process, "#32768")
         labels = wait(lambda: menu_labels(popup), "Settings did not use the native title menu")

@@ -30,7 +30,7 @@ internal sealed unsafe partial class FenceDrawing
                 }
             }
             Text(DesktopFenceWindow.TabName(strip.Tabs[index]), tabText, left + FenceTokens.Padding, FenceTabStrip.Top,
-                strip.SlotWidth - 2 * FenceTokens.Padding, FenceTabStrip.Bottom - FenceTabStrip.Top, colors.Text, false);
+                strip.SlotWidth - 2 * FenceTokens.Padding, FenceTabStrip.Bottom - FenceTabStrip.Top, colors.Text, true);
         }
     }
 }

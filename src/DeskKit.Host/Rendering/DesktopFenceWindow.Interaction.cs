@@ -6,7 +6,18 @@ public sealed unsafe partial class DesktopFenceWindow
 {
     private readonly FenceDrag drag = new();
 
-    public bool IsLocked { get; set; }
+    private bool locked;
+    public bool IsLocked
+    {
+        get => locked;
+        set
+        {
+            if (locked == value) return;
+            locked = value;
+            if (lockButton != 0) SetWindowTextW(lockButton, locked ? "解锁格子（已锁定）" : "锁定格子");
+            Redraw();
+        }
+    }
     public Func<Rectangle, bool>? BoundsCommitted { get; set; }
     public Func<System.Drawing.Point, bool>? TryDropTitle { get; set; }
 

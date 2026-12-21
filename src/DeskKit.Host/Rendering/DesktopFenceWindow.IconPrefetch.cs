@@ -25,7 +25,7 @@ public sealed unsafe partial class DesktopFenceWindow
     private void PrefetchVisibleIcon()
     {
         var hint = Interlocked.Exchange(ref pendingIconHint, null);
-        if (hint is null || !CanAcceptFileDrop || loadIconAhead is null ||
+        if (hint is null || !Matches(hint.Item) || !CanAcceptFileDrop || loadIconAhead is null ||
             !StringComparer.OrdinalIgnoreCase.Equals(iconHintDirectory, Path.GetDirectoryName(hint.Item.FullPath)))
             return;
 

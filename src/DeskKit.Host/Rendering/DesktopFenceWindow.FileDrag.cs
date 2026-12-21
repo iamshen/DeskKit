@@ -70,6 +70,12 @@ public sealed unsafe partial class DesktopFenceWindow
             return;
         order.RemoveAt(source);
         order.Insert(target, path);
+        if (items.Count != allItems.Count)
+        {
+            var visiblePaths = order.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            int next = 0;
+            order = allItems.Select(item => visiblePaths.Contains(item.FullPath) ? order[next++] : item.FullPath).ToList();
+        }
         ManualOrderCommitted?.Invoke(order);
     }
 

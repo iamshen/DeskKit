@@ -100,7 +100,9 @@ internal sealed partial class FenceSession : IDisposable
         }
     }
 
-    private void BuildViews(Dictionary<(string Display, string Fence, string Tab), DirectorySource>? previous = null)
+    private sealed record ViewState(DirectorySource? Source, int Category, string Search, string? Selection, int HeaderFocus);
+
+    private void BuildViews(Dictionary<(string Display, string Fence, string Tab), ViewState>? previous = null)
     {
         FenceMonitor[] monitors = FenceMonitors.Read();
         if (monitors.Length == 0)
@@ -137,11 +139,13 @@ internal sealed partial class FenceSession : IDisposable
                 ? [new(DirectorySourceKind.Mapped, mappedRoot)]
                 : tab is { IsMappedFolder: true } ? [] : desktop;
             string? currentDirectory = null;
-            if (mappedRoot is not null && tab is not null && previous is not null)
+            ViewState? prior = previous?.GetValueOrDefault((fence.Display.DeviceId, placement.Id, tab?.Id ?? "")) ??
+                previous?.FirstOrDefault(item => item.Key.Fence == placement.Id && item.Key.Tab == (tab?.Id ?? "")).Value;
+            if (prior is null && placement.Id == InitialDesktopId && tab is { IsMappedFolder: false })
+                prior = previous?.GetValueOrDefault((fence.Display.DeviceId, InitialDesktopId, ""));
+            if (mappedRoot is not null && prior?.Source is { } current)
             {
-                var current = previous.GetValueOrDefault((fence.Display.DeviceId, placement.Id, tab.Id)) ??
-                    previous.FirstOrDefault(item => item.Key.Fence == placement.Id && item.Key.Tab == tab.Id).Value;
-                if (current is not null && IsBelow(mappedRoot, current.Path) && Directory.Exists(current.Path))
+                if (IsBelow(mappedRoot, current.Path) && Directory.Exists(current.Path))
                 {
                     roots = [current];
                     currentDirectory = current.Path;
@@ -154,7 +158,8 @@ internal sealed partial class FenceSession : IDisposable
             var window = new DesktopFenceWindow(host, x, y, placement.Bounds.Width, placement.Bounds.Height, title,
                 ReadViewItems(roots, placement), Appearance(globalTheme, placement), FenceIconCommand.LoadAsync,
                 placement.ViewMode == "list", placement.IsCollapsed, initiallyVisible: visible, previewWallpaper: previewWallpaper,
-                framePresented: traceFrames ? TraceFrame : null, headerActions: !loose, iconsOnly: loose);
+                framePresented: traceFrames ? TraceFrame : null, headerActions: !loose, iconsOnly: loose,
+                categoryFilters: !loose && mappedRoot is null && LayoutStore.CategoryOf(tab) is null, mappedSearch: mappedRoot is not null);
             var view = new View(window, fence, roots, mappedRoot);
             views.Add(view);
             window.IsLocked = placement.IsLocked;
@@ -175,6 +180,16 @@ internal sealed partial class FenceSession : IDisposable
                 restoreCollapseFocus: window.CollapseActionFocused);
             window.BoundsCommitted = bounds => SaveBounds(view, bounds);
             WireTabs(view);
+            if (prior is not null)
+            {
+                window.RestoreFilter(prior.Category, prior.Search, prior.Selection);
+                window.FocusHeaderAction(prior.HeaderFocus);
+            }
+            window.LockRequested += () => HandleFenceMenuCommand(view, (uint)FenceMenuCommand.LockPosition);
+            window.ViewRequested += () => HandleFenceMenuCommand(view,
+                (uint)(view.Placement.ViewMode == "list" ? FenceViewOption.Grid : FenceViewOption.List));
+            if (mappedRoot is not null)
+                window.SearchRequested += () => HandleFenceMenuCommand(view, (uint)FenceMenuCommand.Search);
             window.BackRequested += () => Back(view);
             window.HeaderMenuRequested += (screenX, screenY) => FenceMenu.Show(window.Hwnd, screenX, screenY,
                 view.CanGoBack, view.MappedRoot is not null, placement with { CollapseDelayMs = CollapseDelay(placement) }, Appearance(layout.Theme, placement).IconSize);
@@ -217,13 +232,14 @@ internal sealed partial class FenceSession : IDisposable
     private void ReloadViews(LayoutStore next, View? resetDirectory = null)
     {
         StopWatching();
-        var previous = new Dictionary<(string Display, string Fence, string Tab), DirectorySource>();
+        var previous = new Dictionary<(string Display, string Fence, string Tab), ViewState>();
         foreach (View view in views)
         {
-            if (view != resetDirectory && view.CanGoBack && view.Placement.ActiveTab is { } tab)
-                previous[(view.Display.DeviceId, view.Placement.Id, tab.Id)] = view.Sources[0];
-            view.Dispose();
+            if (view != resetDirectory)
+                previous[(view.Display.DeviceId, view.Placement.Id, view.Placement.ActiveTab?.Id ?? "")] =
+                    new(view.CanGoBack ? view.Sources[0] : null, view.Window.CategoryFilter, view.Window.SearchFilter, view.Window.SelectedPath, view.Window.FocusedHeaderAction);
         }
+        foreach (View view in views) view.Dispose();
 
         views.Clear();
         layout = next;

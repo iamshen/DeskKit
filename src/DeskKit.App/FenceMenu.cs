@@ -21,7 +21,8 @@ internal enum FenceMenuCommand : uint
     OpenMappedRoot,
     Rename,
     Dissolve,
-    NewTab
+    NewTab,
+    Search
 }
 
 internal static partial class FenceMenu
@@ -62,6 +63,7 @@ internal static partial class FenceMenu
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Back, "返回上一级");
             if (mapped)
             {
+                AppendMenu(menu, 0, (nuint)FenceMenuCommand.Search, "格内搜索…");
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.OpenMappedRoot, "打开原文件夹");
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Retarget, "更改映射路径…");
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Unmap, "取消映射");

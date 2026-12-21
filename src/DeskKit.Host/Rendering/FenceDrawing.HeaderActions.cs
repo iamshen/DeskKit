@@ -3,19 +3,19 @@ using Windows.Win32.Graphics.Direct2D.Common;
 
 namespace DeskKit.Host.Rendering;
 
-internal readonly record struct FenceHeaderActions(float Width)
+internal readonly record struct FenceHeaderActions(float Width, int Count)
 {
     internal const float Size = 24;
     internal const float Top = (FenceTokens.Header - Size) / 2;
-    internal float ButtonWidth => Math.Clamp((Width - 2 * FenceTokens.HeaderPadding) / 2, 0, Size);
-    internal float Left(int index) => Width - FenceTokens.HeaderPadding - (2 - index) * ButtonWidth;
+    internal float ButtonWidth => Math.Clamp((Width - 2 * FenceTokens.HeaderPadding) / Math.Max(1, Count), 0, Size);
+    internal float Left(int index) => Width - FenceTokens.HeaderPadding - (Count - index) * ButtonWidth;
 }
 
 internal sealed unsafe partial class FenceDrawing
 {
-    private void DrawHeaderActions(FenceHeaderActions layout, bool collapsed, float opacity, int focused, FenceTokens.Colors colors)
+    private void DrawHeaderActions(FenceHeaderActions layout, bool collapsed, float opacity, int focused, FenceTokens.Colors colors, bool locked)
     {
-        for (int index = 0; index < 2; index++)
+        for (int index = 0; index < layout.Count; index++)
         {
             if (opacity == 0 && focused != index)
                 continue;
@@ -37,12 +37,32 @@ internal sealed unsafe partial class FenceDrawing
                 HeaderLine(x - 4, y + 2 * direction, x, y - 2 * direction);
                 HeaderLine(x, y - 2 * direction, x + 4, y + 2 * direction);
             }
+            else if (layout.Count == 5 && index == 1)
+            {
+                // Magnifying glass
+                D2D1_ELLIPSE circle = new() { point = new D2D_POINT_2F { x = x - 2, y = y - 2 }, radiusX = 3, radiusY = 3 };
+                target->DrawEllipse(&circle, (ID2D1Brush*)brush, 1.2f, null);
+                HeaderLine(x, y, x + 5, y + 5);
+            }
+            else if (index == layout.Count - 3)
+            {
+                var body = Rect(x - 4, y - 1, x + 4, y + 5);
+                target->DrawRectangle(&body, (ID2D1Brush*)brush, 1.3f, null);
+                HeaderLine(x - 3, y - 1, x - 3, y - 5);
+                HeaderLine(x - 3, y - 5, x + 3, y - 5);
+                HeaderLine(x + 3, y - 5, x + 3, y - (locked ? 1 : 3));
+            }
+            else if (index == layout.Count - 2)
+            {
+                for (int line = -1; line <= 1; line++)
+                {
+                    HeaderLine(x - 5, y + line * 4, x - 3, y + line * 4);
+                    HeaderLine(x - 1, y + line * 4, x + 5, y + line * 4);
+                }
+            }
             else
             {
-                HeaderLine(x - 5, y - 3, x + 5, y - 3);
-                HeaderLine(x - 5, y + 3, x + 5, y + 3);
-                HeaderLine(x - 2, y - 5, x - 2, y - 1);
-                HeaderLine(x + 2, y + 1, x + 2, y + 5);
+                for (int line = -1; line <= 1; line++) HeaderLine(x - 5, y + line * 4, x + 5, y + line * 4);
             }
         }
     }

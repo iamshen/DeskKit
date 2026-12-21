@@ -9,6 +9,7 @@ from calendar_window import api, child, send
 
 rules = import_module("rules-policy")
 enabled = api("IsWindowEnabled", w.BOOL, w.HWND)
+visible = api("IsWindowVisible", w.BOOL, w.HWND)
 with tempfile.TemporaryDirectory() as tmp:
     profile = Path(tmp)
     files = profile / "原目录"
@@ -30,11 +31,14 @@ with tempfile.TemporaryDirectory() as tmp:
             assert rules.post(hwnd, 0x111, 13, 0)
             key = ("#32770", "重命名格子")
             dialog = rules.wait_for(lambda: rules.windows(proc.pid).get(key))
-            field = child(dialog, 310)
+            field = rules.wait_for(lambda: child(dialog, 310) if visible(dialog) else None)
             for value, available in [("   ", False), ("  项目收件箱  ", True)]:
                 text = c.create_unicode_buffer(value)
-                send(field, 0xC, 0, c.addressof(text))
-                assert bool(enabled(child(dialog, 1))) == available
+                assert send(field, 0xC, 0, c.addressof(text))
+                buf = c.create_unicode_buffer(128)
+                send(field, 0xD, 128, c.addressof(buf))
+                assert buf.value == value, (buf.value, value)
+                rules.wait_for(lambda: bool(enabled(child(dialog, 1))) == available)
             assert rules.post(dialog, 0x111, button, 0)
             rules.wait_for(lambda: key not in rules.windows(proc.pid))
             if button == 2:

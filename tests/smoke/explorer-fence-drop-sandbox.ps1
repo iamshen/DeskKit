@@ -122,8 +122,7 @@ public static class ExplorerDrop {
             }
         }
         finally {
-            mouse_event(4, 0, 0, 0, UIntPtr.Zero);
-            keybd_event(modifier, 0, 2, UIntPtr.Zero);
+            mouse_event(4, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(350); keybd_event(modifier, 0, 2, UIntPtr.Zero);
         }
     }
 }
@@ -260,6 +259,14 @@ public static class ExplorerDrop {
     if ((Hash $layout) -ne $layoutHash -or @(Get-ChildItem -LiteralPath $target -File).Count -ne 0 -or
         @(Get-ChildItem -LiteralPath $childDir -File).Count -ne 3) { throw 'Unexpected file or layout mutation after drops' }
     Record "drag Escape before release: unchanged source SHA-256 $($hashes[$cancel]); no new target"
+    $outbound = Join-Path $source 'Outbound'
+    New-Item -ItemType Directory -Path $outbound | Out-Null
+    $destination = File-Point 'Outbound'
+    [ExplorerDrop]::Drag($folderPoint,$destination,0x11,$false)
+    $sent = Wait-For { Get-ChildItem -LiteralPath $outbound -File | Select-Object -First 1 } 'No file copied from mapped fence to Explorer'
+    $origin = Join-Path $childDir $sent.Name
+    if ((Hash $origin) -ne (Hash $sent.FullName)) { throw 'Outbound copy content mismatch' }
+    Record "PASS mapped subdirectory to Explorer: $($sent.Name) SHA-256 $(Hash $origin)"
     $tray = [ExplorerDrop]::Find('DeskKit.Tray',$hostProcess.Id,$false)
     if ($tray -eq [IntPtr]::Zero -or ![ExplorerDrop]::PostMessage($tray,0x111,[IntPtr]2,[IntPtr]::Zero)) {
         throw 'Could not request exit on the hidden native tray window'

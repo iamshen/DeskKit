@@ -89,11 +89,13 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     public DesktopFenceWindow(nint host, int screenX, int screenY, double logicalWidth, double logicalHeight,
         string title, IReadOnlyList<FenceItem> items, FenceAppearance appearance, Func<string[], Task<IReadOnlyDictionary<string, FenceIconPixels?>>> loadIcons,
         bool list = false, bool collapsed = false, bool initiallyVisible = true, string? previewWallpaper = null,
-        Action<long, int, int>? framePresented = null, bool headerActions = false, bool iconsOnly = false)
+        Action<long, int, int>? framePresented = null, bool headerActions = false, bool iconsOnly = false, bool categoryFilters = false, bool mappedSearch = false)
     {
         this.iconsOnly = iconsOnly;
         this.title = title;
-        this.items = items;
+        this.items = allItems = items;
+        this.categoryFilters = categoryFilters;
+        this.mappedSearch = mappedSearch;
         this.appearance = appearance;
         this.list = list;
         this.collapsed = collapsed;
@@ -166,25 +168,10 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
 
     private void ApplySnapshot(IReadOnlyList<FenceItem> snapshot)
     {
-        string? selectedPath = selection >= 0 ? items[selection].FullPath : null;
+        string? selectedPath = SelectedPath;
         icons.InvalidateRecent();
-        items = snapshot;
-        var (first, last) = VisibleItemRange(Cells());
-        icons.AcceptPrefetch(items, first, last);
-        selection = -1;
-        if (selectedPath is not null)
-        {
-            for (int index = 0; index < items.Count; index++)
-            {
-                if (StringComparer.OrdinalIgnoreCase.Equals(items[index].FullPath, selectedPath))
-                {
-                    selection = index;
-                    break;
-                }
-            }
-        }
-        hover = -1;
-        Redraw();
+        allItems = snapshot;
+        ApplyFilter(selectedPath, resetScroll: false, acceptPrefetch: true);
     }
 
     public void QueueItems(IReadOnlyList<FenceItem> snapshot)
@@ -213,7 +200,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         icons.DiscardPrefetch();
         title = nextTitle;
         icons.InvalidateRecent();
-        items = snapshot;
+        items = allItems = snapshot;
+        filterText = "";
+        UpdateCategoryNames();
         scroll = scrollStart = scrollTarget = 0;
         KillTimer(Hwnd, ScrollTimer);
         selection = -1;
@@ -366,9 +355,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (icons.Complete(waitForIcons))
             PostMessageW(Hwnd, RetryIcons, 0, 0);
         int headerFocus = HeaderFocusIndex();
-        drawing.Draw(width, height, dpi, title, items, appearance, icons, list, collapsed,
+        drawing.Draw(width, height, dpi, filterText.Length == 0 ? title : $"{title} · {filterText}", items, appearance, icons, list, collapsed,
             scroll, hover, selection, entered || collapsed || rollup.IsClipped || headerFocus >= 0, TabStrip(), rollup.EdgeStrip,
-            iconsOnly ? null : RenderBackdrop(), settingsButton != 0, headerOpacity, headerFocus, iconsOnly);
+            iconsOnly ? null : RenderBackdrop(), settingsButton != 0, headerOpacity, headerFocus, iconsOnly, headerButtons.Length, IsLocked, CategoryCount != 0 ? category : -1, CategoryFocusIndex());
     }
 
     private (FenceBackdrop Frame, int Left, int Top)? RenderBackdrop()
@@ -430,7 +419,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         (width, height) = (pixelWidth, pixelHeight);
     }
 
-    private FenceCells Cells() => new(width * 96f / dpi, height * 96f / dpi, appearance.IconSize, list, TabStrip().HasValue, appearance.TextSize, appearance.GridSpacing);
+    private FenceCells Cells() => new(width * 96f / dpi, height * 96f / dpi, appearance.IconSize, list, TabStrip().HasValue, appearance.TextSize, appearance.GridSpacing, CategoryCount != 0);
 
     private void ScrollWheel(short delta)
     {
@@ -625,8 +614,11 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 if (index >= 0)
                     window.ItemInvoked?.Invoke(window.items[index].FullPath);
                 return 0;
-            case 0x0100 when wParam == 0x09 && window.headerActionsVisible: // WM_KEYDOWN / Tab
-                SetFocus(GetKeyState(0x10) < 0 ? window.settingsButton : window.collapseButton);
+            case 0x0100 when wParam == 0x09 && (window.headerActionsVisible || window.categoryVisible): // WM_KEYDOWN / Tab
+                window.MoveControlFocus(window.Hwnd, GetKeyState(0x10) < 0);
+                return 0;
+            case 0x0100 when wParam == 0x46 && GetKeyState(0x11) < 0 && window.SearchRequested is not null:
+                window.SearchRequested.Invoke();
                 return 0;
             case 0x0100 when wParam == 0x08: // WM_KEYDOWN / VK_BACK
             case 0x0104 when wParam == 0x25: // WM_SYSKEYDOWN / VK_LEFT
@@ -640,9 +632,9 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 if (window.ShowContextMenu(lParam))
                     return 0;
                 break;
-            case 0x002B when wParam is CollapseButtonId or SettingsButtonId: // WM_DRAWITEM
+            case 0x002B when IsHeaderControlId(wParam): // WM_DRAWITEM
                 return 1; // Visuals are drawn on the fence surface.
-            case 0x0111 when lParam != 0 && wParam is CollapseButtonId or SettingsButtonId:
+            case 0x0111 when lParam != 0 && IsHeaderControlId(wParam):
                 if (window.InvokeHeaderButton(lParam))
                     return 0;
                 break;

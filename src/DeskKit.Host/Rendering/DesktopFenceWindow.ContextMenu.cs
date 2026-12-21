@@ -27,7 +27,7 @@ public sealed unsafe partial class DesktopFenceWindow
             if (!ScreenToClient(Hwnd, ref client))
                 return false;
             index = Hit(client);
-            header = client.X >= 0 && client.X < width && client.Y >= 0 && client.Y * 96f / dpi < FenceTokens.Header;
+            header = client.X >= 0 && client.X < width && client.Y >= 0 && client.Y < height;
         }
 
         if (index >= 0 && ItemMenuRequested is { } showItemMenu)

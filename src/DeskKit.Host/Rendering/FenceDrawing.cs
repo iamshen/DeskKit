@@ -84,7 +84,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         IReadOnlyList<FenceItem> items, FenceAppearance appearance, FenceIconCache iconPixels,
         bool list, bool collapsed, float scroll, int hover, int selection, bool active,
         FenceTabStrip? tabs, FenceRollup.Side edgeStrip,
-        (FenceBackdrop Frame, int Left, int Top)? backdrop, bool hasHeaderActions, float headerOpacity, int headerFocus, bool iconsOnly = false)
+        (FenceBackdrop Frame, int Left, int Top)? backdrop, bool hasHeaderActions, float headerOpacity, int headerFocus, bool iconsOnly = false, int headerCount = 0, bool locked = false, int category = -1, int categoryFocus = -1)
     {
         var colors = FenceTokens.Resolve(appearance, active);
         if (iconsOnly)
@@ -111,19 +111,24 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 target->DrawRoundedRectangle(&outline, (ID2D1Brush*)brush, FenceTokens.Border, null);
             }
 
-            var actions = new FenceHeaderActions(width);
+            var actions = new FenceHeaderActions(width, headerCount);
             bool drawActions = hasHeaderActions && actions.ButtonWidth >= 12 && edgeStrip == FenceRollup.Side.None;
             float titleRight = drawActions ? actions.Left(0) : width - FenceTokens.HeaderPadding;
             if (!iconsOnly && titleRight > FenceTokens.HeaderPadding)
                 Text(title, titleText, FenceTokens.HeaderPadding, 0, titleRight - FenceTokens.HeaderPadding, header, colors.Text, true);
             if (drawActions)
-                DrawHeaderActions(actions, collapsed, headerOpacity, headerFocus, colors);
+                DrawHeaderActions(actions, collapsed, headerOpacity, headerFocus, colors, locked);
 
             if (tabs is FenceTabStrip strip)
                 DrawTabs(strip, colors);
             float contentTop = tabs.HasValue ? FenceTabStrip.Bottom : header;
+            if (category >= 0 && contentTop + DesktopFenceWindow.CategoryHeight <= height)
+            {
+                DrawCategories(width, contentTop, category, categoryFocus, colors);
+                contentTop += DesktopFenceWindow.CategoryHeight;
+            }
             if (!collapsed && height > contentTop + FenceTokens.Padding)
-                DrawItems(items, width, height, appearance, iconPixels, list, scroll, hover, selection, colors, tabs.HasValue, active, iconsOnly);
+                DrawItems(items, width, height, appearance, iconPixels, list, scroll, hover, selection, colors, tabs.HasValue, active, iconsOnly, category >= 0);
             if (edgeStrip != FenceRollup.Side.None)
                 DrawEdgeStrip(edgeStrip, width, height, appearance);
         }
@@ -135,6 +140,32 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 ReleaseTarget();
                 throw;
             }
+        }
+    }
+
+    private void DrawCategories(float width, float top, int selected, int focused, FenceTokens.Colors colors)
+    {
+        float part = width / DesktopFenceWindow.CategoryNames.Length;
+        for (int index = 0; index < DesktopFenceWindow.CategoryNames.Length; index++)
+        {
+            float left = part * index, right = part * (index + 1);
+            float bottom = top + DesktopFenceWindow.CategoryHeight;
+            if (index == selected)
+            {
+                var fill = Rect(left, top, right, bottom);
+                SetColor(colors.Selection);
+                target->FillRectangle(&fill, (ID2D1Brush*)brush);
+                var underline = Rect(left + 4, bottom - 2, right - 4, bottom);
+                SetColor(colors.Text);
+                target->FillRectangle(&underline, (ID2D1Brush*)brush);
+            }
+            if (index == focused)
+            {
+                var focus = Rect(left + 1, top + 1, right - 1, bottom - 1);
+                SetColor(colors.Text);
+                target->DrawRectangle(&focus, (ID2D1Brush*)brush, FenceTokens.Border, null);
+            }
+            Text(DesktopFenceWindow.CategoryNames[index], tabText, left + 2, top, part - 4, DesktopFenceWindow.CategoryHeight, colors.Text, true);
         }
     }
 
@@ -193,9 +224,9 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     }
 
     private void DrawItems(IReadOnlyList<FenceItem> items, float width, float height, FenceAppearance appearance,
-        FenceIconCache iconPixels, bool list, float scroll, int hover, int selection, FenceTokens.Colors colors, bool tabbed, bool active, bool iconsOnly)
+        FenceIconCache iconPixels, bool list, float scroll, int hover, int selection, FenceTokens.Colors colors, bool tabbed, bool active, bool iconsOnly, bool categories)
     {
-        var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed, appearance.TextSize, appearance.GridSpacing);
+        var layout = new FenceCells(width, height, appearance.IconSize, list, tabbed, appearance.TextSize, appearance.GridSpacing, categories);
         var clip = Rect(FenceTokens.Padding, layout.Top, width - FenceTokens.Padding, height - FenceTokens.Padding);
         target->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
         try
@@ -235,7 +266,19 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 if (list)
                 {
                     float labelX = x + icon + FenceTokens.Padding;
-                    Text(item.Name, listText, labelX, y, x + layout.Width - labelX, layout.Height, colors.Text, true);
+                    float labelWidth = x + layout.Width - labelX;
+                    if (labelWidth >= 150)
+                    {
+                        const int timestampWidth = 70;
+                        DateTime changed = item.LastWriteTimeUtc.ToLocalTime();
+                        bool startsGroup = index == first || changed.Date != items[index - 1].LastWriteTimeUtc.ToLocalTime().Date;
+                        float metadataX = x + layout.Width - timestampWidth;
+                        if (startsGroup)
+                            Text(changed.ToString("yyyy-MM-dd"), listText, metadataX, y, timestampWidth, layout.Height / 2, colors.Text, true);
+                        Text(changed.ToString("HH:mm"), listText, metadataX, y + layout.Height / 2, timestampWidth, layout.Height / 2, colors.Text, true);
+                        labelWidth -= timestampWidth;
+                    }
+                    Text(item.Name, listText, labelX, y, labelWidth, layout.Height, colors.Text, true);
                 }
                 else
                 {

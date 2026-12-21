@@ -105,6 +105,12 @@ internal sealed partial class FenceSession
                 if (FenceOpacityDialog.Show(view.Window.Hwnd, effective, out double? value))
                     EditLayout(next => next.SetFenceOpacity(EnsureStoredFence(next, view), value));
             });
+        else if ((FenceMenuCommand)command == FenceMenuCommand.Search && view.MappedRoot is not null)
+            RunCommand(view.Window.Hwnd, () =>
+            {
+                if (FenceRenameDialog.Show(view.Window.Hwnd, view.Window.SearchFilter, search: true) is { } query)
+                    view.Window.SetSearchFilter(query);
+            });
         else if ((FenceMenuCommand)command == FenceMenuCommand.Back)
             Back(view);
         else if ((FenceMenuCommand)command == FenceMenuCommand.Dissolve)

@@ -7,16 +7,17 @@ internal sealed unsafe class FenceRenameDialog
 {
     private const ushort Field = 310;
     private string? title;
+    private bool allowEmpty;
 
-    internal static string? Show(nint owner, string original)
+    internal static string? Show(nint owner, string original, bool search = false)
     {
         const uint child = 0x50000000, tab = 0x10000;
-        using var template = new NativeDialogTemplate("重命名格子", 185, 65, 4);
-        template.Item(8, 6, 169, 12, 311, 0x82, "格子名称", child);
+        using var template = new NativeDialogTemplate(search ? "格内搜索" : "重命名格子", 185, 65, 4);
+        template.Item(8, 6, 169, 12, 311, 0x82, search ? "文件名（留空显示全部）" : "格子名称", child);
         template.Item(8, 20, 169, 16, Field, 0x81, original, child | tab | 0x80, 0x200);
-        template.Item(82, 43, 44, 16, 1, 0x80, "保存", child | tab | 1);
+        template.Item(82, 43, 44, 16, 1, 0x80, search ? "搜索" : "保存", child | tab | 1);
         template.Item(133, 43, 44, 16, 2, 0x80, "取消", child | tab);
-        var dialog = new FenceRenameDialog();
+        var dialog = new FenceRenameDialog { allowEmpty = search };
         var state = GCHandle.Alloc(dialog);
         try
         {
@@ -39,14 +40,17 @@ internal sealed unsafe class FenceRenameDialog
         }
         if (message == 0x10 || (message == 0x111 && wp == 2)) return EndDialog(hwnd, 0);
         if (message != 0x111 || !(wp == 1 || wp == ((0x300u << 16) | Field))) return 0;
+        nint state = GetWindowLongPtrW(hwnd, offset);
+        if (state == 0) return 0; // Initial EDIT notifications can precede WM_INITDIALOG.
         nint field = GetDlgItem(hwnd, Field);
         char[] buffer = new char[GetWindowTextLengthW(field) + 1];
         string value;
         fixed (char* text = buffer) value = new string(text, 0, GetWindowTextW(field, text, buffer.Length)).Trim();
-        EnableWindow(GetDlgItem(hwnd, 1), value.Length != 0);
-        if (wp == 1 && value.Length != 0)
+        var dialog = (FenceRenameDialog)GCHandle.FromIntPtr(state).Target!;
+        bool valid = dialog.allowEmpty || value.Length != 0;
+        EnableWindow(GetDlgItem(hwnd, 1), valid);
+        if (wp == 1 && valid)
         {
-            var dialog = (FenceRenameDialog)GCHandle.FromIntPtr(GetWindowLongPtrW(hwnd, offset)).Target!;
             dialog.title = value;
             return EndDialog(hwnd, 1);
         }
