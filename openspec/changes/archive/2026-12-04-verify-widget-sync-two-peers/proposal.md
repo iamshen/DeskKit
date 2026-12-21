@@ -13,4 +13,4 @@ M4 4.15 已验证运行中导入。本案补齐实际文件同步程序、双端
 - widget-sync-watch
 
 ## Impact
-只使用临时便携数据和合成文档。关联 [M4 父案](../../2026-12-04-deliver-widget-suite/tasks.md)。
+只使用临时便携数据和合成文档。关联 [M4 父案](../2026-12-04-deliver-widget-suite/tasks.md)。
