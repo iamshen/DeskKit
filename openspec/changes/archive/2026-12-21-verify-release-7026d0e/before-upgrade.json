@@ -1,0 +1,88 @@
+{
+  "registration": {
+    "product": "{57FA240B-52FA-4457-BBFE-0F549117A934}",
+    "version": "1.0.20"
+  },
+  "executable_sha256": "e78fa8714815aa0c3949d2602b731d7bd324aab948bd8072f3d852e9020b9f27",
+  "shortcut": "桌匣.lnk",
+  "attachment_sha256": "74257e2dbacd8c4e424d7466ddf90f6f181a34baa29af8838a04933767a6ed48",
+  "reopen": {
+    "dialogs": [],
+    "timed_out": false,
+    "note": {
+      "picture_visible": true,
+      "note_rect": [
+        80,
+        80,
+        400,
+        320
+      ],
+      "picture_rect": [
+        180,
+        232,
+        300,
+        300
+      ],
+      "picture_control_rect": [
+        96,
+        228,
+        384,
+        304
+      ],
+      "fixture_color_pixels": [
+        1360,
+        1360
+      ],
+      "center_hits_note": true
+    },
+    "exit_before_cleanup": 0,
+    "milestones_ms": {
+      "fence": 34.78,
+      "tray": 135.84,
+      "note": 277.27,
+      "usable": 312.89
+    },
+    "icons_restored": {
+      "preference_hidden": false,
+      "list_visible": true
+    }
+  },
+  "files": {
+    "deskkit.db": "49222cf87eebb08c2ba00ffdc1d99bafd760157fb687b7efe34e19d2f86373bb",
+    "images\\56e78057e7d548a295912bf0eeb72c5d.png": "74257e2dbacd8c4e424d7466ddf90f6f181a34baa29af8838a04933767a6ed48",
+    "layout.json": "022e227e1f5fc3559b1463ae550775b006cace723ef879d09c97f9d15ab42b69",
+    "settings.json": "29dd0ad09969076490e6221e575099c93eb251d59800a03b84a622013bbb77f5",
+    "upgrade-user-data.txt": "e04edb0c1024a484e70bbf0d74ebafe88e715bd0ab5995e5729989cbad99d89b"
+  },
+  "records": {
+    "notes": [
+      [
+        "96110d6f84bb403b9c011002ae4e024a",
+        "测量启动便签",
+        "恢复与搜索测量"
+      ]
+    ],
+    "todos": [
+      [
+        "24ddc40f5afa4746875210d32cfdd0b6",
+        "旧版清单",
+        "旧版已完成待办",
+        1
+      ],
+      [
+        "b7479bcc6a8c47098eb7e1196b7e9cda",
+        "default",
+        "测量列表待办",
+        0
+      ]
+    ],
+    "events": [
+      [
+        "55c7476c4c40436c91788d5abea6e29b",
+        "测量月历日程",
+        1797926738,
+        1797930338
+      ]
+    ]
+  }
+}

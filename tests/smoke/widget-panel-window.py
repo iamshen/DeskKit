@@ -14,13 +14,15 @@ from portable_fixture import prepare_empty_layout
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--calendar", action="store_true")
-calendar = parser.parse_args().calendar
+parser.add_argument("--package", type=Path, help="Extracted portable package directory")
+args = parser.parse_args()
+calendar = args.calendar
 component = "月历" if calendar else "待办"
 panel_title = "桌面月历" if calendar else "待办"
 section = "calendar_window" if calendar else "todo_window"
 other_section = "todo_window" if calendar else "calendar_window"
 
-source = root / "DeskKit.App" / publish
+source = args.package.resolve() if args.package else root / "DeskKit.App" / publish
 get_ancestor = api("GetAncestor", w.HWND, w.HWND, w.UINT)
 get_style = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)
 get_menu = api("GetSystemMenu", w.HMENU, w.HWND, w.BOOL)

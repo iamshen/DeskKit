@@ -2,13 +2,13 @@
 
 ## 2026-12-21 接续入口
 
-- 仓库 E:\Repos\DeskKit，1.0.20 发布源码基线 65af04c，交接和验收文档另有提交。先核对 git status -sb、git log -5 --oneline、git worktree list、openspec list。旧工作树数量多，部分旧引用损坏，不批量清理。使用 git -c gc.auto=0 commit 和 git -c gc.auto=0 merge --ff-only。交接时本轮命令均已结束，DeskKit 与沙盒进程为空。不要从旧工作树继续发布。
+- 仓库 E:\Repos\DeskKit，1.0.21 发布源码基线 7026d0e，交接和验收文档另有提交。先核对 git status -sb、git log -5 --oneline、git worktree list、openspec list。旧工作树数量多，部分旧引用损坏，不批量清理。使用 git -c gc.auto=0 commit 和 git -c gc.auto=0 merge --ff-only。交接时本轮命令均已结束，DeskKit 与沙盒进程为空。不要从旧工作树继续发布。
 - 先读 AGENTS.md、openspec/README.md、docs/specs/DeskKit-PRD-v1.md §8 和当前任务相关正式规格。用户已授权主控按仓库模型分工自主验收、本地提交和快进，逐案无需询问。保留真实桌面文件、剪贴板和设置。遵守 f14074d 沙盒规则，只能主控串行用 scripts/run-sandbox.ps1，确认启动器和客户端都退出，禁止直接开 .wsb。24H2+、混合 DPI 双屏、手动锁屏和热插拔按实际覆盖记录，不要求用户准备设备。
 - M1～M3 父案已归档。M2 旧案中的 20 MB 已调整为优化目标，单映射格静置五秒的宿主加守护门槛为 23,000,000 B。M3 的 [Explorer 拖入](openspec/changes/archive/2026-12-04-verify-explorer-drop-into-fence/delivery.md)和 [Shell 父案](openspec/changes/archive/2026-12-04-deliver-shell-integration/tasks.md)有实测。M4 [父案](openspec/changes/2026-12-04-deliver-widget-suite/tasks.md) 30/31，4.19 已通过，4.6 副屏固定、跨 DPI 和重启仍未实测。M5 [1.0.18 搜索六组回归](openspec/changes/archive/2026-12-21-verify-mounted-everything/delivery.md)已验证无参宿主 Everything 和禁用后的 FTS5。预览缓存为 data/cache，便携宿主为根目录 cache。缺席与超时使用隔离预览。
-- 最新 [1.0.20 发布证据](openspec/changes/archive/2026-12-21-verify-release-65af04c/delivery.md)。SDK 11.0.100，主工作树 publish/DeskKit-65af04c-win-x64.msi 和同前缀 -portable.zip。按 README 正式打包训练 SQLite。运行 python -B openspec/changes/archive/2026-12-21-verify-release-65af04c/verify.py publish 及同路径 verify-host.py publish 核验。22621 六轮四窗 23,879,680～24,821,760 B，冷启动 250.56～435.80 ms，最慢像素 165.6823 ms，恢复 59.87～103.33 ms。1.0.19 升级后 24,973,312 B，余量 26,688 B。22631 单格最高 21,254,144 B、198.0305 ms。勿用平均值覆盖临界样本。
-- **下一步** [分数缩放越界修复](openspec/changes/archive/2026-12-21-clamp-widget-physical-bounds/delivery.md) 待纳入正式包。窗口位置和尺寸分别取整可多出 1 px，按最终物理工作区限制，dotnet run --project tests/smoke/widget-placement -c Release 可复验 150 组模拟几何。
+- 最新 [1.0.21 发布证据](openspec/changes/archive/2026-12-21-verify-release-7026d0e/delivery.md)。SDK 11.0.100，主工作树 publish/DeskKit-7026d0e-win-x64.msi 和同前缀 -portable.zip。先运行 python -B openspec/changes/archive/2026-12-21-verify-release-7026d0e/verify.py publish 及同目录 verify-host.py publish。22621 六轮安装态四窗最高 24,338,432 B、362.44 ms，最慢像素 167.3151 ms。1.0.20 原位升级后 24,391,680 B，余量 608,320 B。22631 单格最高 21,241,856 B、189.9294 ms。
+- [分数缩放越界修复](openspec/changes/archive/2026-12-21-clamp-widget-physical-bounds/delivery.md) 已在 1.0.21 验收。窗口位置和尺寸分别取整可多出 1 px，按最终物理工作区限制，dotnet run --project tests/smoke/widget-placement -c Release 可复验 150 组模拟几何。
 - [1.0.19 交付清单](openspec/changes/archive/2026-12-21-audit-release-1-0-19/delivery.md) 已关联五阶段历史证据、同包单格与实装记录。[PRD §7 离屏图标 LRU](openspec/changes/archive/2026-12-21-bound-fence-icon-lru/delivery.md) 已实现，每格 16 项及 64 KiB 上限，已通过 1.0.20 正式包回滚测试。回滚比较先恢复相同悬停状态，读取超时仅在临时副本运行 inject-first-request.py 后测。[规则格式预置](openspec/changes/archive/2026-12-21-add-archive-media-rule-presets/delivery.md) 已进入 1.0.19。[M2 提前拆批修复](openspec/changes/archive/2026-12-21-respect-directory-merge-window/delivery.md) 已进入正式包。1.0.17 [原始 CLI](openspec/changes/archive/2026-12-21-check-directory-batch-boundary/delivery.md) 40 组有一组提前拆批。Timer 回调须用单调时钟补等剩余时间，不能仅依赖名义 100 ms。修后 40/40 合并，三轮宿主最高 21,319,680 B、134.4098 ms。历史暖目录 [206.0849 ms 超限及复测](openspec/changes/archive/2026-12-21-trace-warm-folder-latency/delivery.md) 与提前拆批的关联未证实。保留原像素上界，不扣 PrintWindow。
-- 最后按 PRD 逐项对照正常入口、原始证据及本地 main。若产品变化则重建 win-x64 Native AOT 双发布和正式包，复测 ≤25,000,000 B、冷启动 <500 ms、退出恢复和升级。不要把环境缺口勾成通过，也不要重复已通过且基线不变的沙盒测试。
+- **下一步** 从主工作树最新 main 核对 7026d0e 以后的产品差异，按 PRD 逐项对照正常入口、原始证据及本地 main。若产品变化则重建 win-x64 Native AOT 双发布和正式包，复测 ≤25,000,000 B、冷启动 <500 ms、退出恢复和升级。不要把环境缺口勾成通过，也不要重复已通过且基线不变的沙盒测试。
 
 ## 可复用经验
 
@@ -150,3 +150,7 @@
 - Windows Sandbox 关机后映射输出有时仍保留原长度，内容却全是 NUL。来宾在关机前等主机确认，主机读取退出码与末行 PASS、排除 NUL 并将内容写入映射外独立副本后再放行。见[格外图标实测](openspec/changes/archive/2026-12-05-keep-unfiled-desktop-items/native-session.txt)。
 
 - 复测图标进程托管分配必须匹配控制台状态。继承控制台时双管道默认启动约 22 KB，脱离控制台约 47 KB。对纯二进制 BaseStream 显式指定无 BOM UTF-8，脱离控制台也约 22 KB。用中文路径、补充平面字符及真实工作进程异常退出核对协议。[实测](openspec/changes/archive/2026-12-21-measure-icon-worker-launch/delivery.md)
+
+## 新对话提示词
+
+继续 E:\Repos\DeskKit。先读 HANDOFF.MD、AGENTS.md、openspec/README.md、PRD §7～8 和活动父案，核对本地 main、工作树和在途任务。以最新 main 为准，从 1.0.21 发布证据复核 M1～M5 正常入口与交付指标。先复验现有包，按证据补齐实际缺口。M4 4.6 未实测部分保留为环境边界，不阻塞其他工作。不要为重复验收启动沙盒。遵守单沙盒规则，保护真实桌面、剪贴板和设置。已授权主控按仓库分工自主委派、逐案验证、本地提交和快进 main，无需逐案确认。产品变动后重建 win-x64 Native AOT 包，复测文件到像素延迟、宿主加守护静置 ≤25 MB、冷启动 <500 ms、正常退出与强杀恢复和升级。若仅剩环境边界，汇报提交、证据、交付物和未覆盖项。
