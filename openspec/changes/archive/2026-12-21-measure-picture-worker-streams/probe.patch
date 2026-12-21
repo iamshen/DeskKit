@@ -1,0 +1,51 @@
+diff --git a/src/DeskKit.App/NotePictureWorker.cs b/src/DeskKit.App/NotePictureWorker.cs
+index 2da5971..ca602bf 100644
+--- a/src/DeskKit.App/NotePictureWorker.cs
++++ b/src/DeskKit.App/NotePictureWorker.cs
+@@ -10,0 +11,29 @@ internal static class NotePictureWorker
++    private static string mode = "";
++    private static long allocated;
++    private static int pid;
++    private static Stream? inputPipe, outputPipe;
++    internal static int Probe(string kind, string sample, string report)
++    {
++        mode = kind;
++        for (int i=0; i<16; ++i)
++        {
++            using var cts = new CancellationTokenSource();
++            string path = i is >=8 and <11 ? sample + ".invalid" : sample;
++            string status;
++            try
++            {
++                var task = ReadAsync(path, 120, 80, cts.Token);
++                if (i is >=11 and <14) cts.Cancel();
++                var image = task.GetAwaiter().GetResult();
++                status = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image.Bgra));
++            }
++            catch (IOException) { status = "io"; }
++            catch (OperationCanceledException) { status = "cancel"; }
++            if (inputPipe?.CanWrite != false || outputPipe?.CanRead != false)
++                throw new InvalidOperationException("Pipe left open.");
++            File.AppendAllText(report, $"{mode},{i},{allocated},{pid},{status}"+Environment.NewLine);
++            while (!File.Exists(report + ".ack" + i)) Thread.Sleep(5);
++        }
++        return 0;
++    }
++
+@@ -39,0 +69,3 @@ internal static class NotePictureWorker
++        long initial = GC.GetAllocatedBytesForCurrentThread();
++        if (mode is "in" or "both") start.StandardInputEncoding = new System.Text.UTF8Encoding(false);
++        if (mode is "out" or "both") start.StandardOutputEncoding = System.Text.Encoding.UTF8;
+@@ -40,0 +73,4 @@ internal static class NotePictureWorker
++        allocated = GC.GetAllocatedBytesForCurrentThread() - initial;
++        pid = child.Id;
++        inputPipe = child.StandardInput.BaseStream;
++        outputPipe = child.StandardOutput.BaseStream;
+diff --git a/src/DeskKit.App/Program.cs b/src/DeskKit.App/Program.cs
+index 07ad194..a190941 100644
+--- a/src/DeskKit.App/Program.cs
++++ b/src/DeskKit.App/Program.cs
+@@ -16,0 +17,3 @@ internal static class Program
++        if (args is ["--probe", var mode, var sample, var report])
++            return NotePictureWorker.Probe(mode, sample, report);
++

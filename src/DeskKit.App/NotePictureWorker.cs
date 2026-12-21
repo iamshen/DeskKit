@@ -28,7 +28,9 @@ internal static class NotePictureWorker
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = true,
-            RedirectStandardOutput = true
+            RedirectStandardOutput = true,
+            // The reply uses BaseStream. Avoid resolving the console code page for the unused text reader.
+            StandardOutputEncoding = System.Text.Encoding.UTF8
         };
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "DeskKit.dll"));
