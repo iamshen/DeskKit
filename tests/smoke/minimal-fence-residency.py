@@ -42,8 +42,9 @@ def fill(files):
 
 @contextmanager
 def portable_fixture(app):
-    with tempfile.TemporaryDirectory(prefix="DeskKit-minimal-mounted-") as root:
-        home = Path(root)
+    temporary = tempfile.TemporaryDirectory(prefix="DeskKit-minimal-mounted-")
+    try:
+        home = Path(temporary.name)
         for source in (app, app.with_name("DeskKit.Guard.exe"), *app.parent.glob("*.dll")):
             shutil.copyfile(source, home / source.name)
         (home / "portable.flag").touch()
@@ -51,9 +52,20 @@ def portable_fixture(app):
         files.mkdir()
         fill(files)
         yield home / app.name, home / "data", home / "cache", files
+    finally:
+        # An icon worker can still be releasing the executable after the host and guard exit.
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                temporary.cleanup()
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.1)
 
 
-def measure(app, cli, data, cache, real, terminate, files=None):
+def measure(app, cli, data, cache, real, terminate, files=None, observe=False):
     visible = dict(preference_hidden=False, list_visible=True)
     hidden = dict(preference_hidden=True, list_visible=False)
     original = probe.desktop_icon_preference()
@@ -103,7 +115,7 @@ def measure(app, cli, data, cache, real, terminate, files=None):
                 originals = {path.name: path.read_bytes() for path in files.iterdir()}
                 assert len(originals) == 12
                 refresh = installed.refresh_pixels(view, files, (label, icon),
-                                                   mounted_item_count=None if real else len(originals))
+                                                   mounted_item_count=None if real else len(originals), observe=observe)
                 assert originals == {path.name: path.read_bytes() for path in files.iterdir()}
 
             stopping = probe.ticks()
@@ -146,8 +158,11 @@ def main():
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--default-only", action="store_true")
     parser.add_argument("--measure-refresh", action="store_true")
+    parser.add_argument("--observe-pixels", action="store_true", help="Include pixel readback timings during refresh")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.observe_pixels and not args.measure_refresh:
+        parser.error("--observe-pixels requires --measure-refresh")
     if args.rounds < 2:
         parser.error("Use at least two rounds to cover both exit paths")
     real = args.scope == "installed"
@@ -183,14 +198,14 @@ def main():
                     if real:
                         seed(data, files, scan)
                         record = measure(app, cli, data, cache, real, trial % 2 == 0,
-                                         files if args.measure_refresh else None)
+                                         files if args.measure_refresh else None, observe=args.observe_pixels)
                         data.rename(workspace / f"data-{trial}-{scan}")
                         cache.rename(workspace / f"cache-{trial}-{scan}")
                     else:
                         with portable_fixture(app) as (copy, data, cache, files):
                             seed(data, files, scan)
                             record = measure(copy, cli, data, cache, real, trial % 2 == 0,
-                                             files if args.measure_refresh else None)
+                                             files if args.measure_refresh else None, observe=args.observe_pixels)
                     record.update(trial=trial, conflict_scan=scan, scope=args.scope,
                                   windows_build=sys.getwindowsversion().build, payload=payload)
                     if scan and args.measure_refresh:

@@ -1,5 +1,7 @@
 # 工程交接
 
+- 最小映射格实测退出后，临时 EXE 可能短暂拒绝删除。仅对本轮 TemporaryDirectory 的 PermissionError 每 100 ms 重试，3 秒后仍失败则上报。用 [清理测试](openspec/changes/archive/2026-12-21-trace-warm-folder-latency/check-cleanup.py) 加便携 EXE 路径验证临时占用与持续失败。
+
 - 缺省安装实测首次可用前有 7 个文件缺失异常，失败读取到捕获合计约 0.25–0.28 ms。Win32 预检的同源 MSI 反序与已有配置对照没有稳定收益。并发换配置夹具用同卷父目录暂存后原子替换，停止写线程再枚举文件，避免夹具本身的 WinError 2。见[启动缺省文件实测](openspec/changes/archive/2026-12-04-measure-missing-startup-files/delivery.md)。
 
 - 提醒扫描只读，回执表在真正投递后按需写入。稳定回滚库可缓存首次可能提醒的下界，须同时核对文件标识和事务代数。达到下界、WAL 或未知版本时恢复原扫描。不可持久打开 SQLite。安装复验用 `run-installed-reminder-polling-sandbox.ps1 -VerifyTimers` 读五秒周期计数并覆盖同尺寸同 mtime 换库。
