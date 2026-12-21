@@ -1,0 +1,8 @@
+{"mode": "early-exit", "iteration": 1, "initial": [524, 536, 540], "pipes": [480, 524, 536, 540], "lines": ["FAIL IOException"]}
+{"mode": "early-exit", "iteration": 2, "initial": [524, 536, 540], "pipes": [480, 524, 536, 540], "lines": ["FAIL IOException"]}
+{"mode": "early-exit", "iteration": 3, "initial": [524, 536, 540], "pipes": [480, 524, 536, 540], "lines": ["FAIL IOException"]}
+{"mode": "early-exit", "iteration": 4, "initial": [524, 536, 540], "pipes": [480, 524, 536, 540], "lines": ["FAIL IOException"]}
+{"mode": "cancel", "iteration": 1, "initial": [496, 524, 528], "pipes": [456, 496, 524, 528], "lines": ["EXPECTED CANCEL"]}
+{"mode": "cancel", "iteration": 2, "initial": [496, 524, 528], "pipes": [456, 496, 524, 528], "lines": ["EXPECTED CANCEL"]}
+{"mode": "cancel", "iteration": 3, "initial": [496, 524, 528], "pipes": [456, 496, 524, 528], "lines": ["EXPECTED CANCEL"]}
+{"mode": "cancel", "iteration": 4, "initial": [496, 524, 528], "pipes": [456, 496, 524, 528], "lines": ["EXPECTED CANCEL"]}

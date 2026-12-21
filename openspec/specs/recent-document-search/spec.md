@@ -29,3 +29,12 @@ DeskKit SHALL 在每次 Recent 读取请求结束时释放宿主的重定向输�
 #### Scenario: 重复查询和结束读取
 - **WHEN** 搜索窗口多次打开关闭，前一读取完成、失败、超时或取消
 - **THEN** 前一读取器的管道不随轮次在宿主保留，系统 Recent 与本地历史仍按原规则合并。
+
+### Requirement: 系统最近文档输出编码
+
+读取器 SHALL 保持 UTF-8 JSON 协议和原始路径。
+
+#### Scenario: 无控制台程序读取 Unicode 路径
+
+- **WHEN** 读取系统 Recent 中含非 ASCII 字符的快捷方式目标
+- **THEN** 搜索返回完整目标，重复读取不遗留额外管道
