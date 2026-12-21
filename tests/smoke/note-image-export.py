@@ -62,7 +62,12 @@ with tempfile.TemporaryDirectory() as tmp:
             def inspect(hwnd, unused):
                 kind = c.create_unicode_buffer(128)
                 get_class(hwnd, kind, len(kind))
-                if kind.value == "Edit":
+                if kind.value != "Edit" or not c.windll.user32.IsWindowVisible(w.HWND(hwnd)):
+                    return True
+                # File dialogs also contain an address or search edit. Wait for the suggested filename.
+                current = c.create_unicode_buffer(512)
+                send(hwnd, 0xD, len(current), c.addressof(current))
+                if current.value.startswith("便签" if markdown else "便签图片"):
                     edits.append(hwnd)
                 return True
             until = time.monotonic() + 3
@@ -71,7 +76,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 time.sleep(.03)
             assert edits
             edit = edits[0]
-            send(edit, 0xc, 0, c.addressof(name))
+            send(dialog, 0x28, edit, 1)  # WM_NEXTDLGCTL
+            send(edit, 0xB1, 0, -1)
+            send(edit, 0xC2, 1, c.addressof(name))  # notify the shell of an actual edit
+            time.sleep(.3)
+            actual = c.create_unicode_buffer(len(name))
+            send(edit, 0xD, len(actual), c.addressof(actual))
+            assert actual.value == str(destination)
             assert post(child(dialog, 2 if cancel else 1), 0xf5, 0, 0)
             limit = time.monotonic() + 4
             while is_window(dialog) and time.monotonic() < limit:
@@ -80,15 +91,18 @@ with tempfile.TemporaryDirectory() as tmp:
             if cancel:
                 assert not destination.exists()
             else:
+                limit = time.monotonic() + 5
                 while not destination.exists() and time.monotonic() < limit:
                     time.sleep(.03)
                 if markdown:
+                    assert destination.exists(), list(folder.rglob("*." + destination.suffix[1:]))
                     result = destination.read_bytes().decode("utf8")
                     prefix = body + "\n\n![便签图片 1](<"
                     assert result.startswith(prefix) and result.endswith(">)"), repr(result)
                     linked = destination.parent / unquote(result[len(prefix):-2])
                     assert linked.read_bytes() == source.read_bytes()
                 else:
+                    assert destination.exists(), list(folder.rglob("*.png"))
                     assert destination.read_bytes() == source.read_bytes()
         send(tray, 0x111, 2, 0)
         assert proc.wait(timeout=5) == 0

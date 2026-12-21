@@ -61,6 +61,8 @@ internal static class Program
                 using var calendar = new CalendarPanel(directory);
                 using var notes = new NoteSession(directory);
                 using var search = new QuickSearchSession(directory, directory, todos, notes, preview: true);
+                calendar.NewNote = notes.Create;
+                calendar.Search = search.Show;
                 using var tray = new TrayIcon(0, restart: null)
                 {
                     OpenTodos = todos.Show,
@@ -90,6 +92,12 @@ internal static class Program
                 using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show, ThemeChanged = calendar.ThemeChanged };
                 tray.OpenSettings = owner => SettingsCenter.Show(owner, calendarDirectory, calendar.ApplyDisplay, tray);
                 tray.EnableCalendarReminders(calendarDirectory);
+                return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
+            }
+            if (args is ["--preview-calendar-desktop", var calendarDesktopDirectory])
+            {
+                using var calendar = new CalendarPanel(Path.GetFullPath(calendarDesktopDirectory), desktopAppearance: true);
+                using var tray = new TrayIcon(0, restart: null) { OpenCalendar = calendar.Show, ThemeChanged = calendar.ThemeChanged };
                 return Host.Rendering.DesktopFenceWindow.RunPreviewLoop();
             }
             if (args.Length != 0 && args[0] == "--preview-notes")
@@ -261,6 +269,10 @@ internal sealed class MountedDesktop : IDisposable
         notes = new NoteSession(dataDirectory, desktopHosted: true);
         search = new QuickSearchSession(dataDirectory, cacheDirectory, todos, notes);
         fences.WidgetWindows = () => [calendar.WidgetWindow, todos.WidgetWindow, .. notes.WidgetWindows];
+        calendar.OccupiedWindows = () => [todos.WidgetWindow, .. notes.WidgetWindows, .. fences.FenceWindows];
+        calendar.OrganizeDesktop = fences.Organize;
+        calendar.NewNote = notes.Create;
+        calendar.Search = search.Show;
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);

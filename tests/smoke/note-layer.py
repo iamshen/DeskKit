@@ -112,6 +112,9 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-note-layer-") as temporary:
                                                        if visible(n)]) == 2 else None,
                     "Missing two restored notes",
                 )
+                # ShowWindow makes the HWND discoverable before restoration finishes.
+                wait(lambda: sum(bool(long_ptr(n, -20) & 8) for n in windows) == 1,
+                     "Expected exactly one restored topmost note")
                 first, second = sorted(windows, key=lambda n: not bool(long_ptr(n, -20) & 8))
                 assert_layer(first, shell, True)
                 assert_layer(second, shell, False)

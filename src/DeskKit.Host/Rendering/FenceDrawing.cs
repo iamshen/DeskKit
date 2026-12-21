@@ -182,14 +182,13 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         target->FillRectangle(&bounds, (ID2D1Brush*)brush);
     }
 
-    internal void Prepare(nint dc, int width, int height, uint dpi, bool preferHardware = true)
+    internal void Prepare(nint dc, int width, int height, uint dpi)
     {
         if (target == null)
         {
             D2D1_RENDER_TARGET_PROPERTIES props = new()
             {
-                type = preferHardware ? D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_HARDWARE :
-                    D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+                type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_HARDWARE,
                 pixelFormat = PixelFormat(),
                 dpiX = dpi,
                 dpiY = dpi
@@ -198,9 +197,9 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             try
             {
                 factory->CreateDCRenderTarget(&props, &drawingTarget);
-                HardwareTarget = preferHardware;
+                HardwareTarget = true;
             }
-            catch (COMException) when (preferHardware)
+            catch (COMException)
             {
                 props.type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_DEFAULT;
                 factory->CreateDCRenderTarget(&props, &drawingTarget);

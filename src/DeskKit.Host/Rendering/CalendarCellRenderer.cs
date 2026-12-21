@@ -27,7 +27,7 @@ internal sealed unsafe partial class FenceDrawing
     internal void DrawCalendarCell(nint dc, int width, int height, uint dpi, string day, string lunar,
         bool today, bool selected, bool adjacent, string holiday, in FenceTokens.Colors colors)
     {
-        Prepare(dc, width, height, dpi, preferHardware: false);
+        Prepare(dc, width, height, dpi);
         RECT bounds = new() { right = width, bottom = height };
         target->BindDC(new HDC(dc), &bounds);
         var background = colors.Body;

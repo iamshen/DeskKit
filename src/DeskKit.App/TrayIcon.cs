@@ -16,6 +16,25 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private const uint MenuSeparator = 0x0800;
     private const uint TodoCommand = 7, NoteCommand = 9, CalendarCommand = 10;
     private static TrayIcon? current;
+    private const nuint ReclaimTimer = 0xCE11;
+    private bool reclaimPending;
+
+    internal static void CancelIdleReclaim()
+    {
+        if (current is { window: not 0 } tray)
+        {
+            tray.reclaimPending = false;
+            KillTimer(tray.window, ReclaimTimer);
+        }
+    }
+
+    internal static void ScheduleIdleReclaim()
+    {
+        // Reuse the timer so a burst of layout changes gets a single collection.
+        if (current is { window: not 0 } tray)
+            tray.reclaimPending = SetTimer(tray.window, ReclaimTimer, 2300, 0) != 0;
+    }
+
     private readonly nint module = GetModuleHandleW(null);
     private readonly nint host;
     private readonly Action? restart;
@@ -114,6 +133,16 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         {
             if (message == PresentReminder)
                 return self.PresentPendingReminder() ? 1 : 0;
+            if (message == 0x113 && wParam == ReclaimTimer)
+            {
+                KillTimer(hwnd, ReclaimTimer);
+                if (self.reclaimPending)
+                {
+                    self.reclaimPending = false;
+                    IdleMemory.ReleaseTransientResources();
+                }
+                return 0;
+            }
             if (message == 0x113 && wParam == WidgetReminderTimer)
             {
                 self.CheckWidgetReminders();

@@ -28,6 +28,7 @@ internal sealed class QuickSearchSession(string dataDirectory, string cacheDirec
         {
             window ??= new QuickSearchWindow(owner, dataDirectory, cacheDirectory, preview, everythingInstance, Open, () => window = null);
             if (selectedCategory is { } category) window.SelectCategory(category);
+            TrayIcon.CancelIdleReclaim();
             window.Show();
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
@@ -176,6 +177,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                 DeleteObject(resource);
         self.Free();
         closed();
+        TrayIcon.ScheduleIdleReclaim();
     }
 
     private void CancelWidgetBuild()

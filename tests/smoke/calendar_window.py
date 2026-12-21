@@ -104,7 +104,7 @@ def assert_widget_icon_order(widget, desktop):
     assert icon_list, "Missing native icon list"
     style = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)(icon_list, -16)
     assert style, "Could not read icon list style"
-    direction = 3 if style & 0x10000000 else 2  # GW_HWNDPREV when visible, GW_HWNDNEXT when hidden.
+    direction = 2  # Interactive components stay immediately above DefView, independent of icon visibility.
     get_window = api("GetWindow", w.HWND, w.HWND, w.UINT)
     sibling = get_window(widget, direction)
     while sibling and sibling != view:

@@ -34,7 +34,7 @@ internal sealed unsafe partial class FenceDrawing
         if (width <= 0 || height <= 0)
             return;
         if (listText == null) listText = CreateFormat(westernFamily, 12, 400, false, false);
-        Prepare(dc, width, height, dpi, preferHardware: false);
+        Prepare(dc, width, height, dpi);
         RECT bounds = new() { left = left, top = top, right = right, bottom = bottom };
         target->BindDC(new HDC(dc), &bounds);
         float logicalWidth = width * 96f / dpi, logicalHeight = height * 96f / dpi;

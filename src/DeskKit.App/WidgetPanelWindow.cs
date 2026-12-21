@@ -17,6 +17,8 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
     private const uint Child = 0x40000000, Popup = 0x80000000;
     private bool embedded, selectingMonitor;
     private Placement placement;
+    private Rectangle? resizeAnchor;
+    public bool HasSavedCoordinates => placement.X.HasValue && placement.Y.HasValue;
 
     public void Initialize()
     {
@@ -206,6 +208,7 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
 
     private void SavePosition()
     {
+        resizeAnchor = null;
         var monitors = WidgetMonitor.Read();
         if (monitors.Length == 0)
             return;
@@ -254,6 +257,67 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
         return Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
     }
 
+    public bool TryResize(int height, IEnumerable<nint> occupied, bool avoidOverlap)
+    {
+        Rectangle current = GetBounds();
+        var monitors = FenceMonitors.Read();
+        if (monitors.Length == 0) return false;
+        Rectangle work = FenceMonitors.FindForBounds(monitors, current).WorkBounds;
+        if (height > work.Height || current.Width > work.Width) return false;
+        int x = Math.Clamp(current.Left, work.Left, work.Right - current.Width);
+        int y = Math.Clamp(current.Top, work.Top, work.Bottom - height);
+        Rectangle desired = new(x, y, current.Width, height);
+        var obstacles = new List<Rectangle>();
+        foreach (nint peer in occupied)
+        {
+            if (peer != 0 && peer != window && IsWindowVisible(peer) && GetWindowRect(peer, out Rect bounds))
+            {
+                Rectangle obstacle = Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
+                if (obstacle.IntersectsWith(work)) obstacles.Add(obstacle);
+            }
+        }
+        // Expanding may temporarily shift a manually positioned calendar.
+        // Restore its anchor when it fits again, without persisting automatic moves.
+        if (resizeAnchor is Rectangle anchor && height <= anchor.Height)
+        {
+            Rectangle restored = new(anchor.Location, new Size(current.Width, height));
+            if (work.Contains(restored) && !obstacles.Any(restored.IntersectsWith))
+            {
+                Move(restored);
+                resizeAnchor = null;
+                return true;
+            }
+        }
+        if (!avoidOverlap)
+        {
+            Move(desired);
+            return true;
+        }
+        if (!obstacles.Any(desired.IntersectsWith))
+        {
+            if (height > current.Height && desired.Location != current.Location)
+                resizeAnchor ??= current;
+            Move(desired);
+            return true;
+        }
+        var xs = obstacles.SelectMany(b => new[] { b.Left - current.Width, b.Right }).Append(x).Append(work.Left).Append(work.Right - current.Width);
+        var ys = obstacles.SelectMany(b => new[] { b.Top - height, b.Bottom }).Append(y).Append(work.Top).Append(work.Bottom - height);
+        var candidate = (from left in xs.Distinct()
+                         from top in ys.Distinct()
+                         let bounds = new Rectangle(left, top, current.Width, height)
+                         where work.Contains(bounds) && !obstacles.Any(bounds.IntersectsWith)
+                         orderby Math.Abs((long)left - current.X) + Math.Abs((long)top - current.Y)
+                         select (Rectangle?)bounds).FirstOrDefault();
+        if (candidate is not Rectangle position) return false;
+        if (height > current.Height && position.Location != current.Location)
+            resizeAnchor ??= current;
+        Move(position);
+        return true;
+    }
+
+    [DllImport("user32")]
+    private static extern bool IsWindowVisible(nint window);
+
     private void Move(Rectangle bounds)
     {
         if (bounds == GetBounds())
@@ -272,6 +336,13 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
         uint chosen = TrackPopupMenuEx(GetSystemMenu(window, false), 0x0102, x, y, window, 0);
         if (chosen != 0)
             SendMessageW(window, 0x112, chosen, 0);
+    }
+
+    public void ShowMenu(nint button)
+    {
+        if (!GetWindowRect(button, out Rect bounds)) throw new Win32Exception();
+        uint chosen = TrackPopupMenuEx(GetSystemMenu(window, false), 0x0102, bounds.Left, bounds.Bottom, window, 0);
+        if (chosen != 0) SendMessageW(window, 0x112, chosen, 0);
     }
 
     public void Dispose()

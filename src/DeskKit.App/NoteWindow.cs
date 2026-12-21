@@ -14,6 +14,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
 {
     private const string WindowClass = "DeskKit.Note";
     private const int BodyId = 302, ImageId = 303, PreviousId = 304, NextId = 305, SaveImageId = 306, ColorPresetId = 307;
+    private const int NoteActionsId = 309;
+    private const int HeaderNewNoteId = 310, HeaderPinId = 311;
+    private const uint NewNoteCommand = 0x1160, AllNotesCommand = 0x1170;
     private const uint VisibleChild = 0x50000000;
     private const uint Paste = 0x0302;
     private const int SaveTimer = 1;
@@ -21,6 +24,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private DesktopNote note;
     private readonly string directory;
     private readonly Func<NoteImage?>? previewImage;
+    private readonly Action<nint> createNote, showAllNotes;
     private readonly Action closed;
     private NoteHeader? header;
     private WidgetDrawingIdle drawingIdle;
@@ -28,7 +32,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private readonly nint module = GetModuleHandleW(null);
     private static int windowCount;
     private GCHandle self;
-    private nint window, label, editor, image, previous, next, saveImage, colorPreset, background, stripe, font;
+    private nint window, label, editor, image, previous, next, saveImage, colorPreset, noteActions, headerNewNote, headerPin, background, stripe, font;
+    private nint HeaderFocus => desktopHosted ? noteActions : colorPreset;
     private uint fontDpi;
     private nint bodyFont, fontSizeMenu;
     private NoteColors colors;
@@ -44,13 +49,15 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private readonly record struct PictureSource(string Path, long Length, DateTime LastWrite, int Width, int Height, uint Dpi);
 
     public NoteWindow(DesktopNote note, Rectangle bounds, string directory, NoteStore store,
-        Func<NoteImage?>? previewImage, bool desktopHosted, Action closed)
+        Func<NoteImage?>? previewImage, bool desktopHosted, Action<nint> createNote, Action<nint> showAllNotes, Action closed)
     {
         this.directory = directory;
         this.desktopHosted = desktopHosted;
         this.note = note;
         this.store = store;
         this.previewImage = previewImage;
+        this.createNote = createNote;
+        this.showAllNotes = showAllNotes;
         this.closed = closed;
         images = [.. note.Images];
         imageIndex = Math.Max(0, images.Count - 1);
@@ -75,7 +82,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 throw new Win32Exception();
 
             nint menu = GetSystemMenu(window, false);
-            if (!AppendMenuW(menu, 0, 0x1100, "移入便签回收站") ||
+            if (!AppendMenuW(menu, 0, NewNoteCommand, "新建便签") ||
+                !AppendMenuW(menu, 0, AllNotesCommand, "全部便签…") ||
+                !AppendMenuW(menu, 0, 0x1100, "移入便签回收站") ||
                 !AppendMenuW(menu, 0, OpacityCommand, "便签不透明度…"))
                 throw new Win32Exception();
             if (!AppendMenuW(GetSystemMenu(window, false), 0, 0x3100, "导出 Markdown…"))
@@ -97,14 +106,26 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             next = Child("BUTTON", "下一张", 0x40010000, NextId);
             saveImage = Child("BUTTON", "另存原图", 0x40010000, SaveImageId);
             colorPreset = Child("BUTTON", "", VisibleChild | 0x10000, ColorPresetId);
-            foreach (nint control in new[] { editor, image, previous, next, saveImage, colorPreset })
+            noteActions = Child("BUTTON", "便签菜单", VisibleChild | 0x10000 | (desktopHosted ? 0xBu : 0), NoteActionsId);
+            if (desktopHosted)
+            {
+                headerNewNote = Child("BUTTON", "新建便签", VisibleChild | 0x10000 | 0xB, HeaderNewNoteId);
+                headerPin = Child("BUTTON", note.Topmost ? "取消便签置顶" : "便签置顶", VisibleChild | 0x10000 | 0xB, HeaderPinId);
+                foreach (nint control in new[] { headerNewNote, headerPin })
+                    if (!SetWindowSubclass(control, &ControlProc, 1, (nuint)GCHandle.ToIntPtr(self))) throw new Win32Exception();
+                ShowWindow(colorPreset, 0);
+                SetWindowStyle(GetWindowLongPtrW(window, StyleIndex) & ~0x00C40000);
+                if (!SetWindowPos(window, 0, 0, 0, 0, 0, 0x37)) throw new Win32Exception();
+            }
+            foreach (nint control in new[] { editor, image, previous, next, saveImage, colorPreset, noteActions })
             {
                 if (!SetWindowSubclass(control, &ControlProc, 1, (nuint)GCHandle.ToIntPtr(self)))
                     throw new Win32Exception();
             }
-            ApplyOpacity(note.Opacity);
             if (desktopHosted && !note.Topmost)
                 ApplyLayer(false);
+            else
+                ApplyOpacity(note.Opacity);
             fileDrop = ShellFileDrop.TryRegister(window, path => NoteStore.IsImageExtension(Path.GetExtension(path)), ImportImages);
             ApplyPalette();
             Layout();
@@ -138,13 +159,14 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         if (activate)
             rollup.Reset(window);
         ShowWindow(window, activate ? 5 : 8);
+        if (desktopHosted) RedrawWindow(window, 0, 0, 0x185); // invalidate, erase and synchronously paint the new redirection surface and children
         if (note.Topmost && !SetWindowPos(window, -1, 0, 0, 0, 0, 0x13))
             throw new Win32Exception();
         ResumeEdgeHide(activate);
         if (activate)
         {
             SetForegroundWindow(window);
-            SetFocus(note.Collapsed ? colorPreset : enlarged ? image : ActiveBody);
+            SetFocus(note.Collapsed ? HeaderFocus : enlarged ? image : ActiveBody);
             if (note.Opacity == 0)
                 ChangeOpacity();
         }
@@ -207,6 +229,12 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         InvalidateRect(window, 0, true);
         InvalidateRect(label, 0, true);
         InvalidateRect(editor, 0, true);
+        if (desktopHosted)
+        {
+            InvalidateRect(headerNewNote, 0, true);
+            InvalidateRect(headerPin, 0, true);
+            InvalidateRect(noteActions, 0, true);
+        }
         if (previewBody != 0) InvalidateRect(previewBody, 0, true);
         InvalidateRect(image, 0, true);
     }
@@ -228,6 +256,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             SendMessageW(saveImage, 0x30, (nuint)font, 1);
             SendMessageW(next, 0x30, (nuint)font, 1);
             SendMessageW(colorPreset, 0x30, (nuint)font, 1);
+            SendMessageW(noteActions, 0x30, (nuint)font, 1);
             if (previousFont != 0) DeleteObject(previousFont);
             fontDpi = dpi;
         }
@@ -238,9 +267,22 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         int editorHeight = images.Count == 0 ? height : Math.Max(1, height - imageHeight - padding);
         bool navigation = images.Count > 1;
         int buttons = navigation || enlarged ? Dip(28) : 0;
-        int colorWidth = Math.Min(width, Dip(128));
-        MoveWindow(label, Dip(10), Dip(6), Math.Max(1, width - colorWidth - padding), Dip(20), true);
-        MoveWindow(colorPreset, bounds.Right - padding - colorWidth, Dip(3), colorWidth, Dip(26), true);
+        if (desktopHosted)
+        {
+            int action = Dip(28);
+            MoveWindow(label, 0, 0, 1, 1, true); // native label remains available to the edit's accessibility proxy
+            MoveWindow(headerNewNote, Dip(4), Dip(2), action, action, true);
+            MoveWindow(headerPin, Math.Max(0, bounds.Right - 2 * action - Dip(4)), Dip(2), action, action, true);
+            MoveWindow(noteActions, Math.Max(0, bounds.Right - action - Dip(4)), Dip(2), action, action, true);
+        }
+        else
+        {
+            int colorWidth = Math.Min(Math.Max(1, width / 2), Dip(128));
+            int actionsWidth = Math.Min(Math.Max(1, width / 3), Dip(72));
+            MoveWindow(label, Dip(10), Dip(6), Math.Max(1, width - colorWidth - actionsWidth - 2 * padding), Dip(20), true);
+            MoveWindow(colorPreset, bounds.Right - 2 * padding - actionsWidth - colorWidth, Dip(3), colorWidth, Dip(26), true);
+            MoveWindow(noteActions, bounds.Right - padding - actionsWidth, Dip(3), actionsWidth, Dip(26), true);
+        }
         if (note.Collapsed)
         {
             RollUpToHeader();
@@ -340,25 +382,22 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     {
         switch (id)
         {
+            case HeaderNewNoteId: createNote(window); break;
+            case HeaderPinId: Try(window, ChangeLayer); break;
+            case NoteActionsId:
+                Try(window, ShowNoteActions);
+                break;
             case SaveImageId when enlarged && images.Count > 0:
                 Try(window, () => NoteExport.SaveImage(window, OriginalPath(images[imageIndex])));
                 break;
             case ColorPresetId:
-                Try(window, () =>
-                {
-                    string nextPreset = NoteColorPresets.Next(note.ColorPreset);
-                    if (store.SetColorPreset(note.Id, nextPreset))
-                    {
-                        note = note with { ColorPreset = nextPreset };
-                        ApplyPalette();
-                    }
-                });
+                Try(window, () => SetPalette(NoteColorPresets.Next(note.ColorPreset)));
                 break;
             case ImageId:
                 enlarged = !enlarged;
                 Layout();
                 ReadPicture();
-                SetFocus(note.Collapsed ? colorPreset : enlarged ? image : ActiveBody);
+                SetFocus(note.Collapsed ? HeaderFocus : enlarged ? image : ActiveBody);
                 break;
             case PreviousId when images.Count > 1:
             case NextId when images.Count > 1:
@@ -450,6 +489,15 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 BulletCommand or NumberCommand or ChecklistCommand or ToggleCheckCommand:
                 Try(hwnd, () => note.ApplyFormat((uint)wp & 0xfff0));
                 return 0;
+            case 0x112 when (wp & 0xfff0) == NewNoteCommand:
+                note.createNote(hwnd);
+                return 0;
+            case 0x112 when (wp & 0xfff0) == AllNotesCommand:
+                Try(hwnd, () => { note.Flush(); note.showAllNotes(hwnd); });
+                return 0;
+            case 0x112 when (wp & 0xfff0) is >= FirstPaletteCommand and <= LastPaletteCommand:
+                Try(hwnd, () => note.SetPalette(MenuPalettes[(int)((wp & 0xfff0) - FirstPaletteCommand) / 16]));
+                return 0;
             case 0x112 when (wp & 0xfff0) == PreviewBodyCommand:
                 Try(hwnd, () => note.SetBodyPreview(note.bodyMarkup is null));
                 return 0;
@@ -531,6 +579,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 return 0;
             case 0x0084 when note.rollup.IsClipped: // WM_NCHITTEST
                 return 1; // Let the strip receive hover without becoming a resize handle.
+            case 0x0084 when note.desktopHosted:
+                return note.DesktopHit(lp);
             case 0x232: // WM_EXITSIZEMOVE
                 if (note.editingInTopLevel)
                     GetWindowRect(hwnd, out note.editingBounds);
@@ -580,6 +630,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x2B when wp == ImageId: // WM_DRAWITEM
                 note.DrawImage(in *(DrawItem*)lp);
                 return 1;
+            case 0x2B when note.desktopHosted && wp is HeaderNewNoteId or HeaderPinId or NoteActionsId:
+                note.DrawHeaderAction((int)wp, in *(DrawItem*)lp);
+                return 1;
         }
         return DefWindowProcW(hwnd, message, wp, lp);
     }
@@ -603,21 +656,28 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             Try(note.window, () => note.SetBodyPreview(note.bodyMarkup is null));
             return 0;
         }
-        if (message == 0x100 && wp == 9 && note.note.Collapsed)
-            return 0;
         if (message == 0x100 && wp == 9)
         {
-            Span<nint> order = stackalloc nint[5];
+            Span<nint> order = stackalloc nint[7];
             int count = 0;
-            order[count++] = note.colorPreset;
-            if (!note.enlarged) order[count++] = note.ActiveBody;
-            if (note.images.Count > 0) order[count++] = note.image;
-            if (note.images.Count > 1)
+            if (note.desktopHosted)
             {
-                order[count++] = note.previous;
-                order[count++] = note.next;
+                order[count++] = note.headerNewNote;
+                order[count++] = note.headerPin;
             }
-            if (note.enlarged && note.images.Count > 0) order[count++] = note.saveImage;
+            else order[count++] = note.colorPreset;
+            order[count++] = note.noteActions;
+            if (!note.note.Collapsed)
+            {
+                if (!note.enlarged) order[count++] = note.ActiveBody;
+                if (note.images.Count > 0) order[count++] = note.image;
+                if (note.images.Count > 1)
+                {
+                    order[count++] = note.previous;
+                    order[count++] = note.next;
+                }
+                if (note.enlarged && note.images.Count > 0) order[count++] = note.saveImage;
+            }
             int current = order[..count].IndexOf(hwnd);
             SetFocus(order[(current + count + (GetKeyState(0x10) < 0 ? -1 : 1)) % count]);
             return 0;

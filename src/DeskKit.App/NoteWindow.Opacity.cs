@@ -18,6 +18,27 @@ internal sealed unsafe partial class NoteWindow
             throw new Win32Exception();
     }
 
+    private void RefreshLayeredSurface()
+    {
+        // Switching between popup and desktop child can replace the DWM redirection
+        // surface. Recreate the layered state on the new parent before the first paint.
+        const nint ExLayered = 0x80000;
+        nint style = GetWindowLongPtrW(window, -20);
+        SetExtendedStyle(style & ~ExLayered);
+        SetExtendedStyle(style | ExLayered);
+        ApplyOpacity(note.Opacity);
+    }
+
+    private void SetExtendedStyle(nint style)
+    {
+        Marshal.SetLastPInvokeError(0);
+        if (SetWindowLongPtrW(window, -20, style) == 0 && Marshal.GetLastPInvokeError() != 0)
+            throw new Win32Exception();
+    }
+
+    [DllImport("user32")]
+    private static extern bool RedrawWindow(nint window, nint rect, nint region, uint flags);
+
     private void ChangeOpacity()
     {
         using var modal = new WidgetLiveSync.ModalEdit();

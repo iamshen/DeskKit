@@ -54,6 +54,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private static readonly string[] StandardFilters = ["全部", "今日", "已完成"];
     private readonly TodoStore store;
     private readonly Action closed;
+    private readonly bool modern;
     private TodoRowRenderer? renderer;
     private WidgetDrawingIdle drawingIdle;
     private WidgetPanelWindow? placement;
@@ -72,10 +73,11 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         this.store = store;
         this.display = display;
         this.closed = closed;
+        modern = desktopHosted;
         self = GCHandle.Alloc(this);
         try
         {
-            fixed (byte* template = BuildDialogTemplate())
+            fixed (byte* template = BuildDialogTemplate(desktop: modern))
                 window = CreateDialogIndirectParamW(GetModuleHandleW(null), template, 0, &DialogProc, GCHandle.ToIntPtr(self));
             if (window == 0)
                 throw new Win32Exception();
@@ -97,6 +99,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             Reload();
             placement = new(window, directory, "todo_window", "待办", desktopHosted);
             placement.Initialize();
+            if (modern) InitializeDesktop();
         }
         catch
         {
@@ -129,6 +132,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     {
         renderer?.InvalidatePalette();
         InvalidateRect(list, 0, true);
+        if (modern) RefreshDesktopPalette();
     }
 
     public void ReloadFromStore()
@@ -160,6 +164,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         if (hwnd != 0)
             DestroyWindow(hwnd);
         ReleaseDrawing();
+        if (desktopBrush != 0) DeleteObject(desktopBrush);
+        desktopBrush = 0;
         self.Free();
         closed();
     }
@@ -168,11 +174,13 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     {
         renderer?.Dispose();
         renderer = null;
+        desktopHeader?.Dispose();
+        desktopHeader = null;
     }
 
     private enum DialogMode { Panel, NewList, MoveList, Details }
 
-    private static byte[] BuildDialogTemplate(DialogMode mode = DialogMode.Panel)
+    private static byte[] BuildDialogTemplate(DialogMode mode = DialogMode.Panel, bool desktop = false)
     {
         const uint visibleChild = 0x50000000, tabStop = 0x10000;
         using var stream = new MemoryStream();
@@ -202,7 +210,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 
         writer.Write(mode == DialogMode.Panel ? 0x80CC0840u : 0x80C80840u);
         writer.Write(0x80u); // WS_EX_TOOLWINDOW
-        writer.Write((ushort)(mode switch { DialogMode.Panel => 10, DialogMode.Details => 12, _ => 4 }));
+        writer.Write((ushort)(mode switch { DialogMode.Panel => desktop ? 13 : 10, DialogMode.Details => 12, _ => 4 }));
         writer.Write(0); // x/y
         writer.Write((short)216);
         writer.Write((short)(mode switch { DialogMode.Panel => 224, DialogMode.Details => 196, _ => 70 }));
@@ -246,6 +254,12 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         Item(102, 68, 38, 15, EditId, 0x80, "编辑…", visibleChild | tabStop);
         Item(144, 68, 62, 15, MoveId, 0x80, "移到清单…", visibleChild | tabStop);
         Item(6, 199, 200, 15, FoldCompletedId, 0x80, "展开已完成", 0x40000000 | tabStop);
+        if (desktop)
+        {
+            Item(6, 6, 90, 16, DesktopTitleId, 0x82, "待办", visibleChild);
+            Item(168, 5, 18, 16, DesktopMenuId, 0x80, "待办菜单", visibleChild | tabStop | 0xB);
+            Item(188, 5, 18, 16, DesktopCloseId, 0x80, "关闭待办", visibleChild | tabStop | 0xB);
+        }
         return stream.ToArray();
     }
 
@@ -255,17 +269,24 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         int Dip(int value) => (int)((value * dpi + 48) / 96);
         GetClientRect(window, out var rect);
         int width = Math.Max(1, rect.Right - Dip(24));
+        int top = modern ? 32 : 0;
         int buttonWidth = Dip(100), buttonX = Math.Max(Dip(12), rect.Right - Dip(12) - buttonWidth);
-        MoveWindow(GetDlgItem(window, FilterLabelId), Dip(12), Dip(10), width, Dip(18), true);
-        MoveWindow(filter, Dip(12), Dip(30), Math.Max(1, width - buttonWidth - Dip(8)), Dip(180), true);
-        MoveWindow(GetDlgItem(window, NewListId), buttonX, Dip(30), buttonWidth, Dip(24), true);
-        MoveWindow(GetDlgItem(window, InputLabelId), Dip(12), Dip(64), width, Dip(18), true);
-        MoveWindow(input, Dip(12), Dip(84), width, Dip(24), true);
-        MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(122), Math.Max(1, width - buttonWidth - Dip(70)), Dip(18), true);
-        MoveWindow(edit, Math.Max(Dip(12), buttonX - Dip(76)), Dip(116), Dip(68), Dip(24), true);
-        MoveWindow(move, buttonX, Dip(116), buttonWidth, Dip(24), true);
-        MoveWindow(list, Dip(12), Dip(146), width, Math.Max(1, rect.Bottom - Dip(showCompletedGroup ? 190 : 158)), true);
-        MoveWindow(completedGroup, Dip(12), Math.Max(Dip(146), rect.Bottom - Dip(36)), width, Dip(24), true);
+        if (modern)
+        {
+            MoveWindow(GetDlgItem(window, DesktopTitleId), Dip(12), Dip(8), Math.Max(1, width - Dip(64)), Dip(20), true);
+            MoveWindow(GetDlgItem(window, DesktopMenuId), rect.Right - Dip(62), Dip(2), Dip(28), Dip(28), true);
+            MoveWindow(GetDlgItem(window, DesktopCloseId), rect.Right - Dip(32), Dip(2), Dip(28), Dip(28), true);
+        }
+        MoveWindow(GetDlgItem(window, FilterLabelId), Dip(12), Dip(top + 10), width, Dip(18), true);
+        MoveWindow(filter, Dip(12), Dip(top + 30), Math.Max(1, width - buttonWidth - Dip(8)), Dip(180), true);
+        MoveWindow(GetDlgItem(window, NewListId), buttonX, Dip(top + 30), buttonWidth, Dip(24), true);
+        MoveWindow(GetDlgItem(window, InputLabelId), Dip(12), Dip(top + 64), width, Dip(18), true);
+        MoveWindow(input, Dip(12), Dip(top + 84), width, Dip(24), true);
+        MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(top + 122), Math.Max(1, width - buttonWidth - Dip(70)), Dip(18), true);
+        MoveWindow(edit, Math.Max(Dip(12), buttonX - Dip(76)), Dip(top + 116), Dip(68), Dip(24), true);
+        MoveWindow(move, buttonX, Dip(top + 116), buttonWidth, Dip(24), true);
+        MoveWindow(list, Dip(12), Dip(top + 146), width, Math.Max(1, rect.Bottom - Dip(top + (showCompletedGroup ? 190 : 158))), true);
+        MoveWindow(completedGroup, Dip(12), Math.Max(Dip(top + 146), rect.Bottom - Dip(36)), width, Dip(24), true);
         SendMessageW(list, LbSetItemHeight, 0, Dip(32));
     }
 
@@ -443,6 +464,11 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             return 1;
         switch (message)
         {
+            case 0x0084 when panel.modern:
+                SetWindowLongPtrW(hwnd, 0, panel.DesktopHit(lParam)); // DWLP_MSGRESULT: modeless dialog hit-test result
+                return 1;
+            case 0x0133 or 0x0134 or 0x0136 or 0x0138 when panel.modern:
+                return panel.ColorDesktopControl((nint)wParam);
             case WmClose:
                 panel.Dispose();
                 return 1;
@@ -454,8 +480,15 @@ internal sealed unsafe partial class TodoPanel : IDisposable
                     panel.ReleaseDrawing();
                 return 1;
             case WmDrawItem:
+                if (panel.modern && wParam is DesktopMenuId or DesktopCloseId)
+                {
+                    panel.DrawDesktopAction((int)wParam, in *(DrawItem*)lParam);
+                    return 1;
+                }
                 return panel.Draw(in *(DrawItem*)lParam) ? 1 : 0;
             case 0x111:
+                if (panel.modern && wParam == DesktopMenuId) { panel.placement?.ShowMenu(GetDlgItem(hwnd, DesktopMenuId)); return 1; }
+                if (panel.modern && wParam == DesktopCloseId) { panel.Dispose(); return 1; }
                 panel.HandleCommand((int)wParam & 0xffff, (int)(wParam >> 16));
                 return 1;
         }

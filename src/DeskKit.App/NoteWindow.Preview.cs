@@ -49,7 +49,7 @@ internal sealed unsafe partial class NoteWindow
         }
         CheckMenuItem(GetSystemMenu(window, false), PreviewBodyCommand, enabled ? 8u : 0u);
         Layout();
-        SetFocus(note.Collapsed ? colorPreset : ActiveBody);
+        SetFocus(note.Collapsed ? HeaderFocus : ActiveBody);
     }
 
     private void LayoutBody(int x, int y, int width, int height)

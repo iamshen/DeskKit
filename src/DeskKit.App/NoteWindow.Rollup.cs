@@ -43,7 +43,7 @@ internal sealed unsafe partial class NoteWindow
         {
             Layout();
             ReadPicture();
-            SetFocus(collapsed ? colorPreset : enlarged ? image : ActiveBody);
+            SetFocus(collapsed ? HeaderFocus : enlarged ? image : ActiveBody);
         }
         ResumeEdgeHide();
     }

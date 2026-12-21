@@ -29,7 +29,7 @@ internal sealed unsafe partial class FenceDrawing
         bool completed, bool selected, int priority, string deadline, in FenceTokens.Colors colors)
     {
         int width = right - left, height = bottom - top;
-        Prepare(dc, width, height, dpi, preferHardware: false);
+        Prepare(dc, width, height, dpi);
         RECT bounds = new() { left = left, top = top, right = right, bottom = bottom };
         target->BindDC(new HDC(dc), &bounds);
         float logicalHeight = height * 96f / dpi;

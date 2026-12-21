@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../src/DeskKit.Host/DeskKit.Host.csproj" />
+    <ProjectReference Include="../../../src/DeskKit.Shell/DeskKit.Shell.csproj" />
+    <Compile Include="../../../src/DeskKit.App/FenceIconCommand.cs" Link="FenceIconCommand.cs" />
     <Compile Include="../../../src/DeskKit.Host/Rendering/FenceIconCache.cs" Link="FenceIconCache.cs" />
   </ItemGroup>
 </Project>

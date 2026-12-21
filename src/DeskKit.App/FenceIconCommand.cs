@@ -159,9 +159,10 @@ internal static class FenceIconCommand
         }
     }
 
-    private static Dictionary<string, FenceIconPixels?> ReadResponse(Stream source, string[] paths)
+    internal static Dictionary<string, FenceIconPixels?> ReadResponse(Stream source, string[] paths)
     {
         var result = new Dictionary<string, FenceIconPixels?>(StringComparer.OrdinalIgnoreCase);
+        FenceIconPixels? previous = null;
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
         foreach (string path in paths)
         {
@@ -178,7 +179,11 @@ internal static class FenceIconCommand
             byte[] pixels = reader.ReadBytes(size);
             if (pixels.Length != size)
                 throw new EndOfStreamException();
-            result[path] = new(width, height, pixels);
+            // Adjacent files often have identical shell icons. Keep each path's own cache key.
+            if (previous is null || previous.Width != width || previous.Height != height ||
+                !pixels.AsSpan().SequenceEqual(previous.Bgra))
+                previous = new(width, height, pixels);
+            result[path] = previous;
         }
         return result;
     }

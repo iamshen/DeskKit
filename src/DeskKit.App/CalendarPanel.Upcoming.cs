@@ -8,18 +8,13 @@ namespace DeskKit.App;
 internal sealed unsafe partial class CalendarPanel
 {
     private const int UpcomingToggleId = 8, UpcomingLabelId = 9, UpcomingListId = 10;
-    private const short CalendarCollapsedHeight = 291, CalendarExpandedHeight = 366;
+    private const short CalendarCollapsedHeight = 313, CalendarExpandedHeight = 388;
     private bool upcomingExpanded;
 
     private void ToggleUpcoming()
     {
         bool expanded = !upcomingExpanded;
-        var requested = new Rect { Bottom = expanded ? CalendarExpandedHeight : CalendarCollapsedHeight };
-        if (!MapDialogRect(window, ref requested) || !GetWindowRect(window, out var outer) || !GetClientRect(window, out var inner))
-            throw new Win32Exception();
-        int frame = outer.Bottom - outer.Top - inner.Bottom;
-        if (!SetWindowPos(window, 0, 0, 0, outer.Right - outer.Left, requested.Bottom + frame, 0x16))
-            throw new Win32Exception();
+        ResizeView(view, expanded);
 
         upcomingExpanded = expanded;
         ShowWindow(GetDlgItem(window, UpcomingLabelId), expanded ? 8 : 0);
@@ -34,6 +29,8 @@ internal sealed unsafe partial class CalendarPanel
         SetWindowTextW(GetDlgItem(window, UpcomingToggleId), expanded ? "收起近期日程和待办" : "展开近期日程和待办");
         if (expanded)
             RefreshUpcoming();
+        if (modern) LayoutDesktopView();
+        QueueSurface();
     }
 
     private void RefreshUpcoming()
@@ -80,36 +77,43 @@ internal sealed unsafe partial class CalendarPanel
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint FooterKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
     {
+        if (GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel desktop && desktop.HandleDesktopControl(hwnd, message))
+            return 0;
         if (HandleLayerKey(reference, message, key, lParam))
             return 0;
         if (message == 0x102 && key == 9)
             return 0;
         if (message == 0x100 && key == 9 && GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel panel)
         {
-            int date = 100 + (panel.selected - panel.firstCell).Days;
-            bool back = GetKeyState(0x10) < 0;
-            int next = (GetDlgCtrlID(hwnd), back) switch
+            Span<int> order = stackalloc int[15];
+            int count = 0;
+            order[count++] = 1;
+            order[count++] = 2;
+            order[count++] = 3;
+            order[count++] = ViewId;
+            if (panel.VisibleDays > 0) order[count++] = panel.DateFocusId;
+            order[count++] = 7;
+            order[count++] = DayListId;
+            order[count++] = UpcomingToggleId;
+            order[count++] = MilestoneButtonId;
+            if (panel.OrganizeDesktop is not null) order[count++] = OrganizeId;
+            if (panel.NewNote is not null) order[count++] = NewNoteId;
+            if (panel.Search is not null) order[count++] = SearchId;
+            if (panel.upcomingExpanded) order[count++] = UpcomingListId;
+            if (panel.modern)
             {
-                (1, true) => panel.upcomingExpanded ? UpcomingListId : MilestoneButtonId,
-                (1, false) => 2,
-                (2, true) => 1,
-                (2, false) => 3,
-                (3, true) => 2,
-                (3, false) => date,
-                (7, true) => date,
-                (7, false) => 6,
-                (6, true) => 7,
-                (6, false) => UpcomingToggleId,
-                (UpcomingToggleId, true) => 6,
-                (UpcomingToggleId, false) => MilestoneButtonId,
-                (MilestoneButtonId, true) => UpcomingToggleId,
-                (MilestoneButtonId, false) when panel.upcomingExpanded => UpcomingListId,
-                (UpcomingListId, true) => MilestoneButtonId,
-                _ => 1
-            };
-            SetFocus(GetDlgItem(panel.window, next));
+                order[count++] = CalendarMenuId;
+                order[count++] = CalendarCloseId;
+            }
+            int current = order[..count].IndexOf(GetDlgCtrlID(hwnd));
+            int step = GetKeyState(0x10) < 0 ? -1 : 1;
+            SetFocus(GetDlgItem(panel.window, order[(current + count + step) % count]));
             return 0;
         }
-        return DefSubclassProc(hwnd, message, key, lParam);
+        nint result = DefSubclassProc(hwnd, message, key, lParam);
+        if (message is 0x100 or 0x101 or 0x115 or 0x20A or 0x202 &&
+            GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel owner)
+            owner.QueueSurface();
+        return result;
     }
 }

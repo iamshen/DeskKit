@@ -7,13 +7,13 @@ namespace DeskKit.App;
 
 internal static unsafe class NoteRecycleBin
 {
-    internal static int Select(nint owner, IReadOnlyList<DesktopNote> notes)
+    internal static int Select(nint owner, IReadOnlyList<DesktopNote> notes, bool deleted = true)
     {
-        using var template = new NativeDialogTemplate("便签回收站", 225, 134, 4);
+        using var template = new NativeDialogTemplate(deleted ? "便签回收站" : "全部便签", 225, 134, 4);
         const uint child = 0x50000000;
-        template.Item(8, 8, 209, 12, 100, 0x82, notes.Count == 0 ? "回收站为空" : "已删除的便签", child);
+        template.Item(8, 8, 209, 12, 100, 0x82, deleted ? notes.Count == 0 ? "回收站为空" : "已删除的便签" : "本地便签", child);
         template.Item(8, 23, 209, 78, 101, 0x83, "", child | 0x210101, 0x200);
-        template.Item(110, 109, 49, 17, 1, 0x80, "恢复", child | 0x10001 | (notes.Count == 0 ? 0x08000000u : 0));
+        template.Item(110, 109, 49, 17, 1, 0x80, deleted ? "恢复" : "打开", child | 0x10001 | (notes.Count == 0 ? 0x08000000u : 0));
         template.Item(166, 109, 49, 17, 2, 0x80, "关闭", child | 0x10000);
         var state = GCHandle.Alloc(notes);
         try

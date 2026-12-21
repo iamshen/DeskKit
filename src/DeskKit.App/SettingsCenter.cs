@@ -31,6 +31,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         Action<TodoDisplay>? applyTodoDisplay = null, Action<DesktopClassifier>? applyRules = null,
         Action<LayoutStore>? applyAppearance = null, Action? layoutRestored = null, bool? portableMode = null, Action<bool, bool>? applyDesktopDoubleClick = null)
     {
+        TrayIcon.CancelIdleReclaim();
         if (active != 0) { SetForegroundWindow(active); return; }
         try
         {
@@ -52,7 +53,13 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                     if (DialogBoxIndirectParamW(GetModuleHandleW(null), buffer, owner, &Proc, GCHandle.ToIntPtr(state)) == -1)
                         throw new Win32Exception();
             }
-            finally { center.CancelIndexRebuild(); active = 0; state.Free(); }
+            finally
+            {
+                center.CancelIndexRebuild();
+                active = 0;
+                state.Free();
+                TrayIcon.ScheduleIdleReclaim();
+            }
         }
         catch (Exception error) when (IsSettingsError(error))
         {

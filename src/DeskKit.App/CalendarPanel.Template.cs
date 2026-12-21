@@ -2,11 +2,11 @@ namespace DeskKit.App;
 
 internal sealed unsafe partial class CalendarPanel
 {
-    private static byte[] BuildTemplate(bool editor = false)
+    private static byte[] BuildTemplate(bool editor = false, bool desktop = false)
     {
         const uint visibleChild = 0x50000000, tabStop = 0x10000;
         using var template = new NativeDialogTemplate(editor ? "新建日程" : "桌面月历", 252,
-            (short)(editor ? 175 : CalendarCollapsedHeight), (ushort)(editor ? 17 : 60));
+            (short)(editor ? 175 : CalendarCollapsedHeight), (ushort)(editor ? 17 : desktop ? 68 : 65));
         if (editor)
         {
             string[] labels = ["标题", "开始（年-月-日 时:分）", "结束（年-月-日 时:分）", "提前分钟", "提醒方式", "重复", "分类"];
@@ -23,10 +23,12 @@ internal sealed unsafe partial class CalendarPanel
             template.Item(197, 151, 47, 16, 2, 0x80, "取消", visibleChild | tabStop);
             return template.Bytes();
         }
-        template.Item(5, 5, 38, 15, 1, 0x80, "上个月", visibleChild | tabStop);
-        template.Item(49, 7, 98, 14, 4, 0x82, "", visibleChild | 1);
-        template.Item(153, 5, 40, 15, 2, 0x80, "下个月", visibleChild | tabStop);
-        template.Item(200, 5, 45, 15, 3, 0x80, "今天", visibleChild | tabStop);
+        template.Item(5, 5, 35, 15, 1, 0x80, "上个月", visibleChild | tabStop);
+        template.Item(41, 7, 75, 14, 4, 0x82, "", visibleChild | 1);
+        template.Item(117, 5, 35, 15, 2, 0x80, "下个月", visibleChild | tabStop);
+        template.Item(153, 5, 32, 15, 3, 0x80, "今天", visibleChild | tabStop);
+        template.Item(188, 7, 24, 14, 16, 0x82, "视图", visibleChild);
+        template.Item(212, 5, 34, 60, ViewId, 0x85, "", visibleChild | tabStop | 3);
         for (int i = 0; i < 7; i++)
             template.Item((short)(4 + i * 35), 23, 35, 12, (ushort)(20 + i), 0x82, "一二三四五六日"[i].ToString(), visibleChild | 1);
         for (int i = 0; i < 42; i++)
@@ -37,8 +39,17 @@ internal sealed unsafe partial class CalendarPanel
         template.Item(5, 223, 240, 39, 6, 0x83, "", visibleChild | tabStop | 0x200000 | 0x100);
         template.Item(5, 269, 128, 16, UpcomingToggleId, 0x80, "展开近期日程和待办", visibleChild | tabStop);
         template.Item(138, 269, 107, 16, MilestoneButtonId, 0x80, "倒数日或纪念日…", visibleChild | tabStop);
-        template.Item(5, 291, 240, 12, UpcomingLabelId, 0x82, "未来七天的日程与待办", 0x40000000);
-        template.Item(5, 305, 240, 54, UpcomingListId, 0x83, "", 0x40000000 | tabStop | 0x200000 | 0x100);
+        template.Item(5, 291, 76, 16, OrganizeId, 0x80, "整理桌面", visibleChild | tabStop);
+        template.Item(87, 291, 76, 16, NewNoteId, 0x80, "新建便签", visibleChild | tabStop);
+        template.Item(169, 291, 76, 16, SearchId, 0x80, "快捷搜索", visibleChild | tabStop);
+        template.Item(5, 313, 240, 12, UpcomingLabelId, 0x82, "未来七天的日程与待办", 0x40000000);
+        template.Item(5, 327, 240, 54, UpcomingListId, 0x83, "", 0x40000000 | tabStop | 0x200000 | 0x100);
+        if (desktop)
+        {
+            template.Item(5, 5, 100, 30, ClockId, 0x82, "", visibleChild);
+            template.Item(200, 5, 20, 15, CalendarMenuId, 0x80, "月历菜单", visibleChild | tabStop);
+            template.Item(225, 5, 20, 15, CalendarCloseId, 0x80, "关闭月历", visibleChild | tabStop);
+        }
         return template.Bytes();
     }
 }

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using DeskKit.Core.Notes;
 using Microsoft.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Direct2D;
 using Windows.Win32.Graphics.Direct2D.Common;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.Graphics.Imaging;
@@ -116,14 +117,73 @@ public sealed class NoteHeader : IDisposable
             (drawing ??= new(drawText: false)).DrawNoteHeader(dc, width, height, dpi, color);
     }
 
+    public void DrawAction(nint dc, int width, int height, uint dpi, NoteColors colors, int action, bool selected, bool focused)
+    {
+        if (width > 0 && height > 0)
+            (drawing ??= new(drawText: false)).DrawNoteAction(dc, width, height, dpi, colors, action, selected, focused);
+    }
+
     public void Dispose() => drawing?.Dispose();
 }
 
 internal sealed unsafe partial class FenceDrawing
 {
+    internal void DrawNoteAction(nint dc, int width, int height, uint dpi, NoteColors colors, int action, bool selected, bool focused)
+    {
+        Prepare(dc, width, height, dpi);
+        RECT bounds = new() { right = width, bottom = height };
+        target->BindDC(new HDC(dc), &bounds);
+        var background = FenceTokens.Color(colors.Header, 1);
+        float w = width * 96f / dpi, h = height * 96f / dpi, x = w / 2, y = h / 2;
+        target->BeginDraw();
+        try
+        {
+            target->Clear(&background);
+            if (selected)
+            {
+                var highlight = Rounded(2, 2, w - 2, h - 2, 4);
+                SetColor(FenceTokens.Color(colors.Body, 1));
+                target->FillRoundedRectangle(&highlight, (ID2D1Brush*)brush);
+            }
+            SetColor(FenceTokens.Color(colors.Text, 1));
+            if (action == 0)
+            {
+                Line(x - 6, y, x + 6, y);
+                Line(x, y - 6, x, y + 6);
+            }
+            else if (action == 1)
+            {
+                Line(x - 4, y - 5, x + 4, y - 5);
+                Line(x - 3, y - 5, x - 3, y + 1);
+                Line(x + 3, y - 5, x + 3, y + 1);
+                Line(x - 5, y + 1, x + 5, y + 1);
+                Line(x, y + 1, x, y + 7);
+            }
+            else if (action == 3)
+            {
+                Line(x - 4, y - 4, x + 4, y + 4);
+                Line(x + 4, y - 4, x - 4, y + 4);
+            }
+            else
+            {
+                Line(x - 6, y - 4, x + 6, y - 4);
+                Line(x - 6, y, x + 6, y);
+                Line(x - 6, y + 4, x + 6, y + 4);
+            }
+            if (focused)
+            {
+                var focus = Rect(1, 1, w - 1, h - 1);
+                target->DrawRectangle(&focus, (ID2D1Brush*)brush, 1, null);
+            }
+            void Line(float x1, float y1, float x2, float y2) => target->DrawLine(new D2D_POINT_2F { x = x1, y = y1 },
+                new D2D_POINT_2F { x = x2, y = y2 }, (ID2D1Brush*)brush, 1, null);
+        }
+        finally { var result = target->EndDraw(null, null); if (result.Failed) ReleaseTarget(); }
+    }
+
     internal void DrawNoteHeader(nint dc, int width, int height, uint dpi, uint color)
     {
-        Prepare(dc, width, height, dpi, preferHardware: false);
+        Prepare(dc, width, height, dpi);
         RECT bounds = new() { right = width, bottom = height };
         target->BindDC(new HDC(dc), &bounds);
         D2D1_COLOR_F fill = FenceTokens.Color(color, 1);

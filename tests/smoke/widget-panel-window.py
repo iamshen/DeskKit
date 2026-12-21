@@ -68,6 +68,8 @@ def frame(hwnd):
 def open_picker(proc, panel):
     assert post(panel, 0x112, 0x1150, 0)
     dialog = owned(proc, "#32770", f"固定{component}显示器")
+    # WM_INITDIALOG populates the list and then resets its selection.
+    wait(lambda: visible(dialog) and send(child(dialog, 341), 0x188, 0, 0) >= 0)
     return dialog, child(dialog, 341)
 
 def select_primary(listing):
@@ -75,7 +77,8 @@ def select_primary(listing):
         value = c.create_unicode_buffer(256)
         send(listing, 0x189, i, c.addressof(value))
         if value.value.startswith("主显示器"):
-            send(listing, 0x186, i, 0)
+            assert send(listing, 0x186, i, 0) == i
+            assert send(listing, 0x188, 0, 0) == i
             return
     raise AssertionError("No primary display choice")
 
@@ -109,7 +112,8 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-placement-") as temporar
                     selected = text(child(panel, 4))
                     assert post(control, 0xF5, 0, 0)
                     editor = owned(proc, "#32770", "新建日程")
-                    assert post(child(editor, 2), 0xF5, 0, 0)
+                    cancel = wait(lambda: visible(editor) and child(editor, 2))
+                    assert post(cancel, 0xF5, 0, 0)
                     wait(lambda: not is_window(editor))
                 else:
                     topic = c.create_unicode_buffer("层级切换后仍可编辑")

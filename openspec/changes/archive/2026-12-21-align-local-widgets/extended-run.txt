@@ -1,0 +1,80 @@
+calendar-desktop-style --app C:\payload\DeskKit.exe --png C:\results\calendar.png exit 0
+PASS frameless layered calendar, clock, initial week, dimensions=308x384, month=564, agenda and native close
+
+
+note-layer --package C:\payload exit 0
+PASS: real Explorer desktop-layer parent/order, independent topmost, HWND/content/position/opacity and restart.
+
+
+widget-panel-window --package C:\payload exit 0
+PASS: 待办 desktop child, topmost, native actions, monitor choice, disconnect fallback and restart
+
+
+widget-panel-window --package C:\payload --calendar exit 0
+PASS: 月历 desktop child, topmost, native actions, monitor choice, disconnect fallback and restart
+
+
+calendar-views --app C:\payload\DeskKit.exe --cli C:\payload\deskkit-cli.exe exit 0
+2cf1c10932794eaf951ad7c6edc1db4e
+PASS: week/month/agenda shared date and cross-year events, resize, local note/search actions, five named swatches, legacy palette and all-notes picker
+
+
+calendar-holidays  exit 0
+2026-10-01 semantic-color pixels: 60
+2026-10-10 semantic-color pixels: 85
+PASS: 730 dates, 62 holiday dates, 11 adjusted working dates
+
+
+calendar-reminders  exit 0
+a3a6491477414796822455fb501aa542
+9644a38dac7f4c79940650f02f88be93
+PASS: closed-calendar timer, daily occurrence and one-minute lead, real dialog, Shell submission, restart dedup
+
+
+todo-storage  exit 0
+add/list/done/reopen=passed daily/weekly=passed concurrent/duplicate-completion=passed other_table=preserved
+
+
+todo-reminders  exit 0
+PASS: timer with closed panel, Shell accepted due batch, real modal reminder, restart dedup, changed deadline, complete/undated/future excluded
+
+
+widget-reminder-sound  exit 0
+PASS: native sound setting defaults on, applies live, persists; quiet todo/calendar dialogs, Shell receipts, unrelated setting preserved
+
+
+note-image-export  exit 1
+
+Traceback (most recent call last):
+  File "C:\fixture\tests\note-image-export.py", line 100, in <module>
+    assert destination.read_bytes() == source.read_bytes()
+           ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\fixture\python\Lib\pathlib\_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "C:\fixture\python\Lib\pathlib\_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\WDAGUT~1\\AppData\\Local\\Temp\\tmp61mpstkg\\保存的原图.png'
+
+note-recycle  exit 0
+Native note system menu, pending edit, restart, recycle list and restore of same row passed
+
+
+widget-sync-live  exit 0
+PASS: isolated native preview; live arrival, open note/todo/calendar/search refresh, dialog and input drafts, WAL reader, concurrent writer, and recovery
+
+
+note-image-export --markdown exit 1
+
+Traceback (most recent call last):
+  File "C:\fixture\tests\note-image-export.py", line 94, in <module>
+    result = destination.read_bytes().decode("utf8")
+             ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\fixture\python\Lib\pathlib\_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "C:\fixture\python\Lib\pathlib\_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\WDAGUT~1\\AppData\\Local\\Temp\\tmpqdxmmo_p\\保存的原图.md'

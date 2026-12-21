@@ -116,7 +116,6 @@ public static unsafe partial class DesktopManager
                 _icons = layer.Icons;
                 _iconList = layer.IconList;
                 _wallpaper = layer.Wallpaper;
-                _childInputAboveIcons = NativeIconListHidden();
                 if (SetTimer(_observer, 1, 250, 0) == 0)
                     return 3;
                 if (CheckForClose())
@@ -166,14 +165,13 @@ public static unsafe partial class DesktopManager
     private static bool _changingParent, closeRequested, pumpingMessages;
     private static long _invalidLayerSince;
     private static nint _observer, _below, _icons, _iconList, _wallpaper;
-    private static bool _childInputAboveIcons;
 
     private static readonly List<nint> DesktopWindows = [];
 
     public static void AttachDesktopWindow(nint window)
     {
         if (!UpdateDesktopWindowParent(window))
-            throw new InvalidOperationException("无法把窗口附着到桌面图标层下方。");
+            throw new InvalidOperationException("无法把窗口附着到桌面组件层。");
         DesktopWindows.Add(window);
     }
 
@@ -199,31 +197,21 @@ public static unsafe partial class DesktopManager
                 return false;
         }
 
-        bool placed = _childInputAboveIcons ? Above(window, _icons) :
-            Above(_icons, window) && Above(window, mountedWindow);
+        bool placed = Above(window, _icons);
         if (placed)
             return !reparenting || SetWindowPos(window, 0, origin.X, origin.Y, 0, 0, KeepSizeAndActivation | 4);
 
-        // Explorer's empty DefView still receives mouse input. Put only our own
-        // interactive children directly ahead of it while its actual icon list is hidden.
-        nint after = _childInputAboveIcons ? GetWindow(_icons, 3) : _icons; // GW_HWNDPREV, or HWND_TOP.
+        // Even with its native icon list visible, Explorer's full-size DefView
+        // can cover interactive widgets below it. Only our bounded widget HWNDs
+        // sit directly ahead of DefView; the transparent host stays beneath it.
+        nint after = GetWindow(_icons, 3); // GW_HWNDPREV, or HWND_TOP.
         return SetWindowPos(window, after, origin.X, origin.Y, 0, 0, KeepSizeAndActivation | (reparenting ? 0u : 2u));
-    }
-
-    private static bool NativeIconListHidden()
-    {
-        const int Visible = 0x10000000;
-        int style = GetWindowLongW(_iconList, -16); // GWL_STYLE; ancestor visibility can change on Win+D.
-        return style != 0 && (style & Visible) == 0;
     }
 
     public static void RefreshDesktopInput()
     {
-        bool hidden = NativeIconListHidden();
-        if (hidden == _childInputAboveIcons)
-            return;
-        _childInputAboveIcons = hidden;
-        RefreshDesktopWindows(false);
+        foreach (nint window in DesktopWindows)
+            if (!UpdateDesktopWindowParent(window)) PostQuitMessage(3);
     }
 
     private static void RefreshDesktopWindows(bool themeChanged)
@@ -314,7 +302,6 @@ public static unsafe partial class DesktopManager
 
     private static void ResizeToParent()
     {
-        _childInputAboveIcons = NativeIconListHidden();
         nint parent = GetParent(mountedWindow);
         if (parent != 0 && GetClientRect(parent, out Rect rect) && rect.Right > 0 && rect.Bottom > 0)
             SetWindowPos(mountedWindow, _below, 0, 0, rect.Right, rect.Bottom, 0x10);
@@ -392,7 +379,6 @@ public static unsafe partial class DesktopManager
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool UnregisterClassW(string name, nint module);
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint CreateWindowExW(uint ex, string name, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint module, nint param);
     [DllImport("user32")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
-    [DllImport("user32", ExactSpelling = true)] private static extern int GetWindowLongW(nint hwnd, int index);
     [DllImport("user32")] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
     [DllImport("user32", ExactSpelling = true)] private static extern int GetMessageW(out Message message, nint hwnd, uint min, uint max);
     [DllImport("user32")] private static extern bool TranslateMessage(ref Message message);

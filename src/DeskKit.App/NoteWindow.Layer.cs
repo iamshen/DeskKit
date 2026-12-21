@@ -48,6 +48,11 @@ internal sealed unsafe partial class NoteWindow
 
         note = note with { Topmost = topmost };
         UpdateLayerMenu();
+        if (headerPin != 0)
+        {
+            SetWindowTextW(headerPin, topmost ? "取消便签置顶" : "便签置顶");
+            InvalidateRect(headerPin, 0, true);
+        }
         Show(true);
     }
 
@@ -68,11 +73,13 @@ internal sealed unsafe partial class NoteWindow
                 SetWindowStyle((nint)((style & ~PopupStyle) | ChildStyle));
                 DesktopManager.AttachDesktopWindow(window);
                 embedded = true;
+                RefreshLayeredSurface();
             }
             return;
         }
 
-        if ((style & ChildStyle) != 0)
+        bool detached = (style & ChildStyle) != 0;
+        if (detached)
         {
             Marshal.SetLastPInvokeError(0);
             if (SetParent(window, 0) == 0 && Marshal.GetLastPInvokeError() != 0)
@@ -85,6 +92,7 @@ internal sealed unsafe partial class NoteWindow
 
         if (!SetWindowPos(window, topmost ? -1 : -2, bounds.Left, bounds.Top, 0, 0, LayerPositionFlags))
             throw new Win32Exception();
+        if (detached) RefreshLayeredSurface();
     }
 
     private void BeginTopLevelEdit()

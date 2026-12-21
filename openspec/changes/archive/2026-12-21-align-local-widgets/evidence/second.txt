@@ -1,0 +1,33 @@
+calendar-desktop-style --app C:\payload\DeskKit.exe --png C:\results\calendar.png exit 0
+PASS frameless layered calendar, clock, initial week, dimensions=308x384, month=564, agenda and native close
+
+
+note-layer --package C:\payload exit 0
+PASS: real Explorer desktop-layer parent/order, independent topmost, HWND/content/position/opacity and restart.
+
+
+widget-panel-window --package C:\payload exit 0
+PASS: 待办 desktop child, topmost, native actions, monitor choice, disconnect fallback and restart
+
+
+widget-panel-window --package C:\payload --calendar exit 1
+
+Traceback (most recent call last):
+  File "C:\fixture\tests\widget-panel-window.py", line 116, in <module>
+    wait(lambda: not is_window(editor))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\fixture\tests\widget-panel-window.py", line 49, in wait
+    raise AssertionError("Expected native widget state was not observed")
+AssertionError: Expected native widget state was not observed
+
+calendar-views --app C:\payload\DeskKit.exe --cli C:\payload\deskkit-cli.exe exit 0
+3060359ed3ff4c80bea4b4dffcbd5046
+PASS: week/month/agenda shared date and cross-year events, resize, local note/search actions, five named swatches, legacy palette and all-notes picker
+
+
+widget-reminder-sound  exit 0
+PASS: native sound setting defaults on, applies live, persists; quiet todo/calendar dialogs, Shell receipts, unrelated setting preserved
+
+
+note-image-export --markdown exit 0
+Native save dialog: cancel and export passed Markdown with original link

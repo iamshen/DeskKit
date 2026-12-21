@@ -97,7 +97,11 @@ internal sealed partial class FenceSession
 
     public bool CanUndoOrganization() => layout.CanUndoOrganization;
 
-    public void UndoOrganization(nint owner) => RunCommand(owner, () => EditLayout(next => next.UndoOrganization()));
+    public void UndoOrganization(nint owner) => RunCommand(owner, () =>
+    {
+        EditLayout(next => next.UndoOrganization());
+        TrayIcon.ScheduleIdleReclaim();
+    });
 
     public void Organize(nint owner) => RunCommand(owner, () =>
     {
@@ -132,5 +136,6 @@ internal sealed partial class FenceSession
             }
             next.SaveOrganizedPaths(files.Select(file => file.FullPath));
         }));
+        TrayIcon.ScheduleIdleReclaim();
     });
 }

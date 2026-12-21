@@ -60,6 +60,15 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
             Open(owner, deleted[selected].Id);
     });
 
+    public void ShowAll(nint owner) => NoteWindow.Try(owner, () =>
+    {
+        using var modal = new WidgetLiveSync.ModalEdit();
+        var active = store.List();
+        int selected = NoteRecycleBin.Select(owner, active, deleted: false);
+        if (selected >= 0 && selected < active.Count)
+            Open(owner, active[selected].Id);
+    });
+
     public void Open(nint owner, string id) => NoteWindow.Try(owner, () =>
     {
         if (windows.TryGetValue(id, out var window))
@@ -78,7 +87,8 @@ internal sealed class NoteSession(string directory, Func<NoteImage?>? previewIma
             y += (windows.Count % 8) * 28;
         }
         var bounds = WidgetMonitor.Place(monitor, new LayoutRect(x, y, note.Bounds.Width, note.Bounds.Height));
-        var window = new NoteWindow(note, bounds, directory, store, previewImage, desktopHosted, () => windows.Remove(note.Id));
+        var window = new NoteWindow(note, bounds, directory, store, previewImage, desktopHosted,
+            Create, ShowAll, () => windows.Remove(note.Id));
         windows.Add(note.Id, window);
         seen.Add(note.Id);
         if (note.Bounds.Display is null && activate)

@@ -7,9 +7,10 @@ using DeskKit.Widgets;
 
 namespace DeskKit.App;
 
-internal sealed unsafe partial class CalendarPanel(string directory, bool desktopHosted = false) : IDisposable
+internal sealed unsafe partial class CalendarPanel(string directory, bool desktopHosted = false, bool desktopAppearance = false) : IDisposable
 {
     private readonly bool hosted = desktopHosted;
+    private readonly bool modern = desktopHosted || desktopAppearance;
     private const nuint DayTimer = 0xD401;
     private WidgetPanelWindow? placement;
     private GCHandle self;
@@ -47,21 +48,24 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
             self = GCHandle.Alloc(this);
             try
             {
-                fixed (byte* template = BuildTemplate())
+                fixed (byte* template = BuildTemplate(desktop: modern))
                     window = CreateDialogIndirectParamW(GetModuleHandleW(null), template, 0, &DialogProc, GCHandle.ToIntPtr(self));
                 if (window == 0) throw new Win32Exception();
                 for (int i = 100; i < 142; i++)
                     if (!SetWindowSubclass(GetDlgItem(window, i), &DateKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
-                foreach (int id in new[] { 1, 2, 3, 6, 7, UpcomingToggleId, UpcomingListId, MilestoneButtonId })
+                foreach (int id in new[] { 1, 2, 3, ViewId, 6, 7, UpcomingToggleId, UpcomingListId, MilestoneButtonId, OrganizeId, NewNoteId, SearchId })
                     if (!SetWindowSubclass(GetDlgItem(window, id), &FooterKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
                 display = CalendarDisplay.Read(directory);
                 milestone = CalendarMilestone.Read(directory);
+                InitializeViews();
                 SelectDate(DateTime.Today);
                 ScheduleDayRefresh();
                 placement = new(window, directory, "calendar_window", "月历", hosted);
                 placement.Initialize();
+                if (modern) InitializeDesktopSurface();
+                PlaceInitially();
             }
             catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
             {
@@ -74,7 +78,8 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         ShowWindow(window, 5);
         placement?.AfterShow();
         SetForegroundWindow(window);
-        SetFocus(GetDlgItem(window, 100 + (selected - firstCell).Days));
+        SetFocus(GetDlgItem(window, DateFocusId));
+        QueueSurface();
     }
 
     public void ClockChanged()
@@ -88,6 +93,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     {
         if (window == 0) return;
         renderer?.InvalidatePalette();
+        QueueSurface();
         for (int id = 100; id < 142; id++)
             InvalidateRect(GetDlgItem(window, id), 0, false);
     }
@@ -101,6 +107,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
 
     public void Dispose()
     {
+        surfaceReady = surfacePending = false;
         placement?.Dispose();
         placement = null;
         StopListUpdates();
@@ -119,20 +126,9 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     {
         renderer?.Dispose();
         renderer = null;
+        surface?.Dispose();
+        surface = null;
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct HeapOptimizeInfo
-    {
-        internal uint Version;
-        internal uint Flags;
-    }
-
-    [DllImport("kernel32", ExactSpelling = true)]
-    private static extern nint GetProcessHeap();
-
-    [DllImport("kernel32", ExactSpelling = true)]
-    private static extern int HeapSetInformation(nint heap, int kind, HeapOptimizeInfo* info, nuint size);
 
     private void ScheduleDayRefresh()
     {
@@ -165,20 +161,20 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
             events.Select(static item => new CalendarRow(RowKind.Day, item.StartAt, item.EndAt, item.Title)));
         if (upcomingExpanded)
             RefreshUpcoming();
+        QueueSurface();
     }
 
     private void UpdateDateGrid(DateTime date, DateTime today, bool refreshGrid)
     {
         DateTime previous = selected;
-        DateTime first = MonthCalendar.FirstCell(date);
+        DateTime first = view == CalendarView.Week ? date.AddDays(-((int)date.DayOfWeek + 6) % 7) : MonthCalendar.FirstCell(date);
         bool rebuild = refreshGrid || firstCell != first || displayedOptions != display;
         selected = date;
         firstCell = first;
 
         if (rebuild)
         {
-            SetWindowTextW(GetDlgItem(window, 4), date.ToString("yyyy年M月"));
-            for (int i = 0; i < 42; i++)
+            for (int i = 0; i < VisibleDays; i++)
                 UpdateDateCell(first.AddDays(i), today);
         }
         else
@@ -196,12 +192,14 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         }
         displayedToday = today;
         displayedOptions = display;
+        if (rebuild || previous.Month != date.Month || previous.Year != date.Year || view == CalendarView.Agenda && previous != date)
+            SetWindowTextW(GetDlgItem(window, 4), view == CalendarView.Agenda ? date.ToString("yyyy/M/d") : date.ToString("yyyy年M月"));
     }
 
     private void UpdateDateCell(DateTime day, DateTime today)
     {
         int index = (day - firstCell).Days;
-        if ((uint)index >= 42)
+        if ((uint)index >= VisibleDays)
             return;
 
         string suffix = day == today ? " 今天" : "";
@@ -217,6 +215,8 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint DateKeyProc(nint hwnd, uint message, nuint key, nint lParam, nuint id, nuint reference)
     {
+        if (GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel desktop && desktop.HandleDesktopControl(hwnd, message))
+            return 0;
         if (HandleLayerKey(reference, message, key, lParam))
             return 0;
         if (message == 0x102 && key == 9)
@@ -231,7 +231,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         {
             if (key == 9)
             {
-                SetFocus(GetDlgItem(panel.window, GetKeyState(0x10) < 0 ? 3 : 7));
+                SetFocus(GetDlgItem(panel.window, GetKeyState(0x10) < 0 ? ViewId : 7));
                 return 0;
             }
             DateTime date = panel.selected;
@@ -239,7 +239,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
             {
                 0x25 => date.AddDays(-1), 0x27 => date.AddDays(1),
                 0x26 => date.AddDays(-7), 0x28 => date.AddDays(7),
-                0x21 => date.AddMonths(-1), 0x22 => date.AddMonths(1),
+                0x21 => panel.StepDate(-1), 0x22 => panel.StepDate(1),
                 0x24 => DateTime.Today, _ => null
             };
             if (next.HasValue)
@@ -247,7 +247,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 try
                 {
                     panel.SelectDate(next.Value);
-                    SetFocus(GetDlgItem(panel.window, 100 + (panel.selected - panel.firstCell).Days));
+                    SetFocus(GetDlgItem(panel.window, panel.DateFocusId));
                 }
                 catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
                 {
@@ -275,37 +275,60 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         {
             switch (message)
             {
+                case SurfaceMessage:
+                    panel.surfacePending = false;
+                    panel.PresentSurface();
+                    return 1;
+                case 0x000F when panel.modern:
+                    SkipPaint(hwnd);
+                    panel.QueueSurface();
+                    return 1;
+                case 0x0201 when panel.modern:
+                    panel.MoveDesktopPanel(lParam);
+                    return 1;
                 case 0x10: panel.Dispose(); return 1;
+                case 0x111 when (ushort)wParam == ViewId && wParam >> 16 == 1:
+                    panel.ChangeView();
+                    return 1;
                 case 0x111 when (wParam >> 16) == 0:
                     int id = (ushort)wParam;
-                    if (id == 1 && panel.selected.Year > 1) panel.SelectDate(panel.selected.AddMonths(-1));
-                    else if (id == 2 && panel.selected.Year < 9999) panel.SelectDate(panel.selected.AddMonths(1));
+                    if (id == 1 && panel.selected.Year > 1) panel.SelectDate(panel.StepDate(-1));
+                    else if (id == 2 && panel.selected.Year < 9999) panel.SelectDate(panel.StepDate(1));
                     else if (id == 3) panel.SelectDate(DateTime.Today);
                     else if (id == 7) panel.NewEvent();
                     else if (id == UpcomingToggleId) panel.ToggleUpcoming();
                     else if (id == MilestoneButtonId) panel.EditMilestone();
+                    else if (id == OrganizeId) panel.OrganizeDesktop?.Invoke(hwnd);
+                    else if (id == NewNoteId) panel.NewNote?.Invoke(hwnd);
+                    else if (id == SearchId) panel.Search?.Invoke(hwnd);
+                    else if (id == CalendarCloseId) panel.Dispose();
+                    else if (id == CalendarMenuId) panel.placement?.ShowMenu(GetDlgItem(hwnd, CalendarMenuId));
                     else if (id is >= 100 and < 142) panel.SelectDate(panel.firstCell.AddDays(id - 100));
                     return 1;
                 case 0x113 when wParam == ListRefreshTimer:
                     panel.FillPendingLists();
+                    panel.QueueSurface();
+                    return 1;
+                case 0x113 when wParam == ClockTimer:
+                    panel.UpdateClock(minuteTick: true);
                     return 1;
                 case 0x113 when wParam == WidgetDrawingIdle.Timer:
-                    if (panel.drawingIdle.ShouldRelease(hwnd) && panel.renderer is not null)
+                    if (panel.drawingIdle.ShouldRelease(hwnd) && (panel.renderer is not null || panel.surface is not null))
                     {
                         panel.ReleaseDrawing();
-                        const int HeapOptimizeResources = 3;
-                        var info = new HeapOptimizeInfo { Version = 1 };
-                        _ = HeapSetInformation(GetProcessHeap(), HeapOptimizeResources, &info, (nuint)sizeof(HeapOptimizeInfo));
+                        IdleMemory.OptimizeDefaultHeap();
                     }
                     return 1;
                 case 0x001E when !panel.hosted: // The normal host forwards the system broadcast via its tray.
                 case 0x113 when wParam == DayTimer:
                     panel.ScheduleDayRefresh();
+                    if (panel.modern) panel.UpdateClock();
                     panel.SelectDate(panel.selected, refreshGrid: true);
                     return 1;
                 case 0x2B:
+                    if (panel.modern) return 1;
                     var item = (DrawItem*)lParam;
-                    if (item->Id is < 100 or >= 142) return 0;
+                    if (item->Id < 100 || item->Id >= 100 + panel.VisibleDays) return 0;
                     var date = panel.firstCell.AddDays(item->Id - 100);
                     panel.drawingIdle.Mark(hwnd);
                     (panel.renderer ??= new()).Draw(item->Dc, item->Bounds.Right, item->Bounds.Bottom, GetDpiForWindow(hwnd),

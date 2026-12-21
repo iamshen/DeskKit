@@ -366,9 +366,8 @@ with sqlite3.connect(Path(sys.argv[1]) / 'deskkit.db') as conn:
 
     [void][TodoWindow]::PostMessage($tray, 0x111, [IntPtr]12, [IntPtr]::Zero)
     $settings = Find-OwnedWindow '#32770' '设置中心'
-    $navigation = [TodoWindow]::GetDlgItem($settings, 112)
-    [void][TodoWindow]::SendMessage($navigation, 0x186, [IntPtr]3, [IntPtr]::Zero)
-    [void][TodoWindow]::SendMessage($settings, 0x111, [IntPtr]0x10070, $navigation)
+    $widgets = [TodoWindow]::GetDlgItem($settings, 392)
+    [void][TodoWindow]::SendMessage($widgets, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
     $option = [TodoWindow]::GetDlgItem($settings, 205)
     Assert-Row $option 0 '自动折叠已完成待办'
     if ([TodoWindow]::SendMessage($option, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) -ne [IntPtr]::Zero) { throw 'Legacy profile must retain sinking' }
