@@ -1,5 +1,16 @@
 # 工程交接
 
+## 2026-12-21 接续入口
+
+- 仓库 E:\Repos\DeskKit，本地 main 已快进至 a8701e6（交接文档提交前）。先核对 git status -sb、git log -5 --oneline、git worktree list、openspec list。旧工作树数量多，部分旧引用损坏，不批量清理。使用 git -c gc.auto=0 commit 和 git -c gc.auto=0 merge --ff-only。交接时本轮命令均已结束，DeskKit 与沙盒进程为空。不要从旧工作树继续发布。
+- 先读 AGENTS.md、openspec/README.md、docs/specs/DeskKit-PRD-v1.md §8 和当前任务相关正式规格。用户已授权主控按仓库模型分工自主验收、本地提交和快进，逐案无需询问。保留真实桌面文件、剪贴板和设置。遵守 f14074d 沙盒规则，只能主控串行用 scripts/run-sandbox.ps1，确认启动器和客户端都退出，禁止直接开 .wsb。24H2+、混合 DPI 双屏、手动锁屏和热插拔按实际覆盖记录，不要求用户准备设备。
+- M1～M3 父案已归档。M2 旧案中的 20 MB 已调整为优化目标，单映射格静置五秒的宿主加守护门槛为 23,000,000 B。M3 的 [Explorer 拖入](openspec/changes/archive/2026-12-04-verify-explorer-drop-into-fence/delivery.md)和 [Shell 父案](openspec/changes/archive/2026-12-04-deliver-shell-integration/tasks.md)有实测。M4 [父案](openspec/changes/2026-12-04-deliver-widget-suite/tasks.md) 30/31，4.19 已通过，4.6 副屏固定、跨 DPI 和重启仍未实测。M5 [Everything 与 FTS5](openspec/changes/archive/2026-12-04-query-everything-ipc/tasks.md)有旧版本实测，最终逐项审计要区分版本和覆盖范围。
+- 真实发布基线 a262f3d，1.0.17，SDK 11.0.100。主工作树 publish/DeskKit-a262f3d-win-x64.msi 和同前缀 -portable.zip。按 README 的正式打包流程使用训练后的 SQLite，单独 dotnet publish 不能替代。见[构建及升级](openspec/changes/archive/2026-12-21-build-profiled-sqlite/delivery.md)。在主仓库运行 python -B openspec/changes/archive/2026-12-21-verify-installed-release-budget/verify.py publish 可复核 0bed984 的包哈希和原始数据。22621 安装态六轮非空四窗，搜索与设置开后关闭，合计 24,084,480～24,461,312 B，冷启动 239.06～346.43 ms，最慢像素 136.4397 ms，正常和强杀恢复 59.73～98.04 ms。升级后 24,633,344 B。没有证明任意负载下都达标。
+- **下一步** 先复核 M2 的目录合并边界。22631 同包一次暖目录新增提交 142.83 ms、像素 206.0849 ms。[6291ac9 原口径复测](openspec/changes/archive/2026-12-21-trace-warm-folder-latency/delivery.md)三轮最高 21,307,392 B 和 191.9388 ms。[a8701e6 独立诊断](openspec/changes/archive/2026-12-21-profile-directory-frame/delivery.md)五轮 40 次操作中 6 次 Timer.Change 后至回调不足 100 ms，不能据此认定提前拆批或解释先前超限。用临时目录、真实相邻事件和单调时钟核实 DirectoryChangeMonitor.QueueBatch/PublishBatch 的 100～200 ms 合并语义。证实后再改，复跑同口径像素和工作集，不扣 PrintWindow。诊断副本不发布。
+- 最后按 PRD 逐项对照正常入口、原始证据及本地 main。若产品变化则重建 win-x64 Native AOT 双发布和正式包，复测 ≤25,000,000 B、冷启动 <500 ms、退出恢复和升级。不要把环境缺口勾成通过，也不要重复已通过且基线不变的沙盒测试。
+
+## 可复用经验
+
 - 最小映射格实测退出后，临时 EXE 可能短暂拒绝删除。仅对本轮 TemporaryDirectory 的 PermissionError 每 100 ms 重试，3 秒后仍失败则上报。用 [清理测试](openspec/changes/archive/2026-12-21-trace-warm-folder-latency/check-cleanup.py) 加便携 EXE 路径验证临时占用与持续失败。
 
 - 缺省安装实测首次可用前有 7 个文件缺失异常，失败读取到捕获合计约 0.25–0.28 ms。Win32 预检的同源 MSI 反序与已有配置对照没有稳定收益。并发换配置夹具用同卷父目录暂存后原子替换，停止写线程再枚举文件，避免夹具本身的 WinError 2。见[启动缺省文件实测](openspec/changes/archive/2026-12-04-measure-missing-startup-files/delivery.md)。
