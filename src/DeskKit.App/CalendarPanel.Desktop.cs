@@ -219,6 +219,8 @@ internal sealed unsafe partial class CalendarPanel
             Rectangle listBounds = Bounds(id);
             int count = (int)SendMessageW(list, GetRowCount, 0, 0), first = (int)SendMessageW(list, 0x18E, 0, 0);
             int selectedRow = (int)SendMessageW(list, 0x188, 0, 0);
+            int caretRow = focus == list && count > 0 ? (int)SendMessageW(list, 0x19F, 0, 0) : -1; // LB_GETCARETINDEX
+            bool drewFocus = false;
             for (int index = Math.Max(0, first); index < count; index++)
             {
                 Rect rect;
@@ -230,8 +232,14 @@ internal sealed unsafe partial class CalendarPanel
                 if (length < 0) continue;
                 char[] buffer = new char[length + 1];
                 fixed (char* pointer = buffer) SendMessageW(list, GetRowText, (nuint)index, (nint)pointer);
-                elements.Add(new(row, new string(buffer, 0, length), CalendarElementKind.ListRow, Selected: selectedRow == index));
+                bool focused = caretRow == index;
+                elements.Add(new(row, new string(buffer, 0, length), CalendarElementKind.ListRow,
+                    Selected: selectedRow == index, Focused: focused));
+                drewFocus |= focused;
             }
+            // An empty list or one whose caret is outside the visible rows still owns keyboard focus.
+            if (focus == list && !drewFocus)
+                elements.Add(new(listBounds, "", Focused: true));
         }
     }
 
