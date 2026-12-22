@@ -89,7 +89,7 @@ internal sealed unsafe partial class TodoPanel
         string content = ReadField(input);
         if (content.Length == 0)
         {
-            WindowIcon.Message(hwnd, "请输入待办正文。", "编辑待办", 0x30);
+            WindowIcon.Prompt(hwnd, "编辑待办", "待办正文不能为空", "请输入正文后保存。", warning: true);
             SetFocus(input);
             return 1;
         }
@@ -110,7 +110,7 @@ internal sealed unsafe partial class TodoPanel
         var recurrence = (TodoRepeat)SendMessageW(GetDlgItem(hwnd, RepeatId), CbGetCurSel, 0, 0);
         if (recurrence != TodoRepeat.None && due is null)
         {
-            WindowIcon.Message(hwnd, "周期待办需要截止时间。", "编辑待办", 0x30);
+            WindowIcon.Prompt(hwnd, "编辑待办", "请填写截止时间", "周期待办必须设置截止时间。", warning: true);
             SetFocus(dueInput);
             return 1;
         }

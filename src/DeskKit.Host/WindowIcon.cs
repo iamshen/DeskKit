@@ -52,12 +52,24 @@ public static unsafe class WindowIcon
         public uint Width;
     }
 
-    // Only an explicit action is affirmative. Escape, close and creation failure never approve it.
+    private const int WarningIcon = 0xffff, ErrorIcon = 0xfffe, InformationIcon = 0xfffd;
+
+    // Only an explicit action is affirmative. Escape and close never approve it.
     public static bool Prompt(nint owner, string title, string heading, string content,
-        string? action = null, bool warning = false)
+        string? action = null, bool warning = false, bool information = false, string? details = null)
+    {
+        const int Yes = 6;
+        int icon = warning ? WarningIcon : information ? InformationIcon : 0;
+        uint fallback = action != null ? (warning ? 0x134u : 0x124u) : warning ? 0x30u : 0x40u;
+        return ShowPrompt(owner, title, heading, content, action, icon, details, fallback) == Yes && action != null;
+    }
+
+    private static int ShowPrompt(nint owner, string title, string heading, string content,
+        string? action, int icon, string? details, uint fallback)
     {
         const int Yes = 6, No = 7;
-        fixed (char* caption = title, instruction = heading, details = content, accept = action, cancel = "取消")
+        fixed (char* caption = title, instruction = heading, body = content, accept = action,
+            cancel = "取消", expanded = details, expandLabel = "查看详情", collapseLabel = "隐藏详情")
         {
             DialogButton* buttons = stackalloc DialogButton[2];
             buttons[0] = new() { Id = Yes, Label = accept };
@@ -67,20 +79,28 @@ public static unsafe class WindowIcon
                 Size = (uint)sizeof(DialogConfig),
                 Owner = owner,
                 Flags = 8u | (owner != 0 ? 0x1000u : 0u), // Allow cancellation, position relative to owner.
-                Title = caption, Heading = instruction, Content = details,
-                Icon = warning ? 0xffff : 0, // TD_WARNING_ICON
+                Title = caption,
+                Heading = instruction,
+                Content = body,
+                Icon = icon,
                 CommonButtons = action == null ? 1u : 0u,
                 Buttons = action == null ? null : buttons,
                 Count = action == null ? 0u : 2u,
                 DefaultButton = action == null ? 1 : No,
+                Expanded = (nint)expanded,
+                // The expanded control text is the label shown while details are visible.
+                ExpandedLabel = details == null ? 0 : (nint)collapseLabel,
+                CollapsedLabel = details == null ? 0 : (nint)expandLabel,
                 Callback = &OnPrompt
             };
             if (TaskDialogIndirect(&config, out int result, 0, 0) >= 0)
-                return action != null && result == Yes;
+                return action == null ? 1 : result;
         }
 
-        return Message(owner, $"{heading}\n\n{content}", title,
-            action != null ? 0x124u : warning ? 0x30u : 0x40u) == Yes;
+        string text = $"{heading}\n\n{content}";
+        if (details != null) text += $"\n\n{details}";
+        if (action != null) text += $"\n\n是否{action}？";
+        return LegacyMessage(owner, text, title, fallback);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -94,7 +114,15 @@ public static unsafe class WindowIcon
     private static extern int TaskDialogIndirect(DialogConfig* config, out int selected, nint radio, nint verified);
 
 
-    public static int Message(nint owner, string text, string caption, uint flags)
+    public static int Message(nint owner, string text, string caption, uint flags) => flags switch
+    {
+        0x10u => ShowPrompt(owner, "DeskKit", caption, text, null, ErrorIcon, null, flags),
+        0x30u => ShowPrompt(owner, "DeskKit", caption, text, null, WarningIcon, null, flags),
+        0x40u => ShowPrompt(owner, "DeskKit", caption, text, null, InformationIcon, null, flags),
+        _ => LegacyMessage(owner, text, caption, flags)
+    };
+
+    private static int LegacyMessage(nint owner, string text, string caption, uint flags)
     {
         // MessageBox has no WM_INITDIALOG callback. Observe only the calling thread
         // while it creates this dialog, without replacing the warning or error glyph.

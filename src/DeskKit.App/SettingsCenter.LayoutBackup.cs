@@ -26,12 +26,13 @@ internal sealed partial class SettingsCenter
             return;
 
         LayoutBackup backup = LayoutBackup.Read(source);
-        if (WindowIcon.Message(hwnd, "导入会替换当前布局和整理规则。未保存的设置会丢弃。是否继续？", "恢复布局与规则", 0x124) != 6)
+        if (!WindowIcon.Prompt(hwnd, "恢复布局与规则", "恢复这份备份？",
+                "当前布局和整理规则将被替换。未保存的设置会丢弃。", "恢复布局与规则", warning: true))
             return;
 
         backup.Restore(directory);
         if (layoutRestored is null)
-            WindowIcon.Message(hwnd, "已恢复布局与规则。重启 DeskKit 后生效。", "恢复布局与规则", 0x40);
+            WindowIcon.Prompt(hwnd, "恢复布局与规则", "恢复完成", "重启 DeskKit 后生效。", information: true);
         EndDialog(hwnd, 0);
         layoutRestored?.Invoke();
     }

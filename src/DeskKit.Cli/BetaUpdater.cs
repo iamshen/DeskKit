@@ -19,7 +19,8 @@ internal static class BetaUpdater
         if (!int.TryParse(pidText, out int pid) || !nint.TryParse(handle, out var tray)) return 1;
         bool OwnsTray() => GetWindowThreadProcessId(tray, out int owner) != 0 && owner == pid;
         bool interactive = manual;
-        string error = "无法检查公测更新，请检查网络后重试。";
+        string heading = "无法检查更新";
+        string error = "请检查网络连接后重试。";
         string? stage = null;
         bool preserve = false;
         try
@@ -42,14 +43,15 @@ internal static class BetaUpdater
             if (host.HasExited || !OwnsTray()) return 0;
             if (update == null)
             {
-                if (manual) WindowIcon.Prompt(0, "DeskKit 更新", "已是最新公测版", $"当前版本 {current}");
+                if (manual) WindowIcon.Prompt(0, "DeskKit 更新", "已是最新公测版", $"当前版本：{current}", information: true);
                 return 0;
             }
-            if (!WindowIcon.Prompt(0, "DeskKit 更新", $"升级到 {update.Tag}？",
-                $"当前版本 {current}。下载并校验通过后，DeskKit 将自动重启。", "下载并升级")) return 0;
+            if (!WindowIcon.Prompt(0, "DeskKit 更新", "发现新公测版",
+                $"当前版本：{current}\n目标版本：{update.Tag}\n\n下载并校验通过后，DeskKit 将自动重启。", "下载并升级", information: true)) return 0;
 
             interactive = true;
-            error = "下载或校验失败，未安装更新。请稍后重试。";
+            heading = "更新包下载或校验失败";
+            error = "未安装更新，请稍后重试。";
             var bytes = await client.GetByteArrayAsync(update.Url);
             update.Verify(bytes);
             stage = Path.Combine(portable ? root : AppContext.BaseDirectory, ".update-" + Guid.NewGuid().ToString("N"));
@@ -63,10 +65,12 @@ internal static class BetaUpdater
             else File.WriteAllBytes(msi, bytes);
 
             if (host.HasExited || !OwnsTray() || Product(app) != current) return 0;
-            error = "DeskKit 未能退出，更新已取消。";
+            heading = "更新已取消";
+            error = "DeskKit 未能退出，请关闭正在使用的窗口后重试。";
             // WM_COMMAND, tray ExitCommand. Never terminate the host or the guard.
             if (!PostMessageW(tray, 0x111, 2, 0) || !host.WaitForExit(30000)) throw new IOException();
-            error = "升级失败，请从 GitHub 公测发布页重新下载。";
+            heading = "升级失败";
+            error = "请从 GitHub 公测发布页重新下载。";
             try
             {
                 WaitForGuard(root);
@@ -94,9 +98,9 @@ internal static class BetaUpdater
             }
             return 0;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            if (interactive) WindowIcon.Prompt(0, "DeskKit 更新", "更新未完成", error, warning: true);
+            if (interactive) WindowIcon.Prompt(0, "DeskKit 更新", heading, error, warning: true, details: exception.Message);
             return 2;
         }
         finally

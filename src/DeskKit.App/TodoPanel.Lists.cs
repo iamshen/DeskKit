@@ -124,7 +124,7 @@ internal sealed unsafe partial class TodoPanel
             string name = new string(buffer, 0, length).Trim();
             if (name.Length == 0 || name is "默认清单" or TodoStore.DefaultList || StandardFilters.Contains(name))
             {
-                WindowIcon.Message(hwnd, "请输入非空名称。系统筛选和默认清单名称已保留。", "新建清单", 0x30);
+                WindowIcon.Prompt(hwnd, "新建清单", "请填写清单名称", "请避开系统筛选和默认清单的名称。", warning: true);
                 SetFocus(field);
                 return 1;
             }
