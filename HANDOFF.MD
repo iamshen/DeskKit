@@ -1,5 +1,10 @@
 # 工程交接
 
+## 2026-12-22 原生弹窗
+
+- 同一系统中只有独立进程弹出经典按钮时，检查该 EXE 的公共控件清单。CLI 与主程序复用 app.manifest 后，更新窗口已按系统主题显示。拍不同更新状态前先确认上一窗口句柄失效，否则会拍到旧提示。
+- 静音提醒按原生编辑框折行数和实际行高判断。用 1、5、6、7、9 行检查短文留白、七行末尾和九行滚动到底。见 [实拍](docs/dialog-audit.html)。
+
 ## 2026-12-22 发布检查
 
 - 发布检查位于 scripts/checks。先运行 scripts/release.ps1，再用同一标签执行 scripts/package-channels.ps1 和 scripts/checks/package-channels.ps1。下文已移除的测试夹具仅供历史追溯，可用 git show f8423b5:<路径> 查看。

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskKit · 原生弹窗实拍对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:36px 24px 80px;background:#f5f7fa;color:#182333;font:15px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif}
+h1{font-size:clamp(26px,4vw,38px);margin:8px 0}h2{margin:44px 0 14px;font-size:23px;scroll-margin-top:72px}h3{font-size:17px;margin:0}p{margin:6px 0 16px;color:#435369}
+nav{display:flex;flex-wrap:wrap;gap:8px 22px;background:#f5f7faf5;padding:14px 0;border-bottom:1px solid #cdd6df;position:sticky;top:0}
+a{color:#1457a6;text-underline-offset:4px}article{padding:22px 24px;border:1px solid #dce2e9;background:white;margin:12px 0;border-radius:12px;break-inside:avoid}
+b,small{color:#35628a;font-size:13px;font-weight:600;letter-spacing:.05em}b{margin-right:14px}div{display:grid;grid-template-columns:1fr 1fr;gap:20px}figure{margin:0;min-width:0}figcaption{color:#506479;font-size:13px;margin-bottom:8px}
+img{display:block;max-width:100%;height:auto}footer{margin-top:38px;border-top:1px solid #cdd6df}
+@media(max-width:740px){body{padding:20px 12px}article{padding:16px}div{grid-template-columns:1fr}nav{position:static}}@media print{nav{display:none}}
+</style>
+<header><small>DESKKIT　 /　2026.12.22　 /　WINDOWS 11</small>
+<h1>原生弹窗实拍对照</h1>
+<p>共 26 组，52 张窗口截图。每组先看原版，再看复拍。标为「保留」的窗口没有改动该提示。点击图片可查看原始尺寸。</p></header>
+<nav><a href="#g0">倒数日与纪念日</a><a href="#g1">提醒</a><a href="#g2">格子与便签</a><a href="#g3">显示器与清单</a><a href="#g4">启动与更新</a><a href="#scope">验证范围</a></nav>
+<h2 id="g0">倒数日与纪念日</h2>
+<article id="name-error"><h3><b>01</b>名称留空</h3>
+<p>去掉提示末尾的英文参数名。焦点回到名称框，日期保留。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/name-error.png"><img src="images/dialog-audit/before/name-error.png" alt="名称留空 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/name-error.png"><img src="images/dialog-audit/after/name-error.png" alt="名称留空 · 修复后"></a></figure></div></article>
+<article id="date-error"><h3><b>02</b>日期不存在</h3>
+<p>提交 2027-02-30 后，选中无效日期，可直接键入修正值。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/date-error.png"><img src="images/dialog-audit/before/date-error.png" alt="日期不存在 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/date-error.png"><img src="images/dialog-audit/after/date-error.png" alt="日期不存在 · 修复后"></a></figure></div></article>
+<article id="date"><h3><b>03</b>正常填写</h3>
+<p>名称、日期和重复选项位置保留。清除卡片与保存、取消对齐，未保存时清除不可用。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/date.png"><img src="images/dialog-audit/before/date.png" alt="正常填写 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/date.png"><img src="images/dialog-audit/after/date.png" alt="正常填写 · 修复后"></a></figure></div></article>
+<h2 id="g1">提醒</h2>
+<article id="todoquiet"><h3><b>04</b>待办 · 静音</h3>
+<p>去掉短正文周围的凹框和空滚动条，确认按钮随正文上移。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/todoquiet.png"><img src="images/dialog-audit/before/todoquiet.png" alt="待办 · 静音 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/todoquiet.png"><img src="images/dialog-audit/after/todoquiet.png" alt="待办 · 静音 · 修复后"></a></figure></div></article>
+<article id="eventquiet"><h3><b>05</b>日程 · 静音</h3>
+<p>与待办使用同一套正文布局。提醒时间由每轮沙盒时钟生成。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/eventquiet.png"><img src="images/dialog-audit/before/eventquiet.png" alt="日程 · 静音 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/eventquiet.png"><img src="images/dialog-audit/after/eventquiet.png" alt="日程 · 静音 · 修复后"></a></figure></div></article>
+<article id="todoquiet5"><h3><b>06</b>5 行 · 静音</h3>
+<p>检查换行后的末行及按钮留白，所有行均可直接阅读。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/todoquiet5.png"><img src="images/dialog-audit/before/todoquiet5.png" alt="5 行 · 静音 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/todoquiet5.png"><img src="images/dialog-audit/after/todoquiet5.png" alt="5 行 · 静音 · 修复后"></a></figure></div></article>
+<article id="todoquiet6"><h3><b>07</b>6 行 · 静音</h3>
+<p>检查换行后的末行及按钮留白，所有行均可直接阅读。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/todoquiet6.png"><img src="images/dialog-audit/before/todoquiet6.png" alt="6 行 · 静音 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/todoquiet6.png"><img src="images/dialog-audit/after/todoquiet6.png" alt="6 行 · 静音 · 修复后"></a></figure></div></article>
+<article id="todolongquiet"><h3><b>08</b>长待办 · 静音</h3>
+<p>七行文字在原版底部被截断。移除凹框后，末行可完整阅读，滚动条随之隐藏。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/todolongquiet.png"><img src="images/dialog-audit/before/todolongquiet.png" alt="长待办 · 静音 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/todolongquiet.png"><img src="images/dialog-audit/after/todolongquiet.png" alt="长待办 · 静音 · 修复后"></a></figure></div></article>
+<article id="todoquiet9"><h3><b>09</b>9 行 · 初始位置</h3>
+<p>超过正文区域时保留滚动条，初始可完整显示七行。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/todoquiet9.png"><img src="images/dialog-audit/before/todoquiet9.png" alt="9 行 · 初始位置 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/todoquiet9.png"><img src="images/dialog-audit/after/todoquiet9.png" alt="9 行 · 初始位置 · 修复后"></a></figure></div></article>
+<article id="todoquiet9-end"><h3><b>10</b>9 行 · 滚动到底</h3>
+<p>滚动后能完整看到第九行，确定按钮保持原位。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/todoquiet9-end.png"><img src="images/dialog-audit/before/todoquiet9-end.png" alt="9 行 · 滚动到底 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/todoquiet9-end.png"><img src="images/dialog-audit/after/todoquiet9-end.png" alt="9 行 · 滚动到底 · 修复后"></a></figure></div></article>
+<article id="todoalert"><h3><b>11</b>待办 · 有声</h3>
+<p>保留系统消息框、信息图标和默认确认按钮。只核对界面，未核听声音。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/todoalert.png"><img src="images/dialog-audit/before/todoalert.png" alt="待办 · 有声 · 原版"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/dialog-audit/after/todoalert.png"><img src="images/dialog-audit/after/todoalert.png" alt="待办 · 有声 · 复拍 · 保留"></a></figure></div></article>
+<article id="eventalert"><h3><b>12</b>日程 · 有声</h3>
+<p>保留原生提示布局，标题区分提醒来源。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/eventalert.png"><img src="images/dialog-audit/before/eventalert.png" alt="日程 · 有声 · 原版"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/dialog-audit/after/eventalert.png"><img src="images/dialog-audit/after/eventalert.png" alt="日程 · 有声 · 复拍 · 保留"></a></figure></div></article>
+<h2 id="g2">格子与便签</h2>
+<article id="rename"><h3><b>13</b>重命名格子</h3>
+<p>保留名称全选。输入框下方和按钮下方各留 8 DLU。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/rename.png"><img src="images/dialog-audit/before/rename.png" alt="重命名格子 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/rename.png"><img src="images/dialog-audit/after/rename.png" alt="重命名格子 · 修复后"></a></figure></div></article>
+<article id="filter"><h3><b>14</b>格内搜索</h3>
+<p>保留文件名标签和留空显示全部的提示，按钮与重命名窗口同列。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/filter.png"><img src="images/dialog-audit/before/filter.png" alt="格内搜索 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/filter.png"><img src="images/dialog-audit/after/filter.png" alt="格内搜索 · 修复后"></a></figure></div></article>
+<article id="alpha"><h3><b>15</b>格子不透明度</h3>
+<p>百分比列收进内容边界。恢复全局留在左侧，保存和取消等宽。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/alpha.png"><img src="images/dialog-audit/before/alpha.png" alt="格子不透明度 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/alpha.png"><img src="images/dialog-audit/after/alpha.png" alt="格子不透明度 · 修复后"></a></figure></div></article>
+<article id="note-alpha"><h3><b>16</b>便签不透明度</h3>
+<p>保留数字输入与范围。将输入框和按钮行的间距统一为 8 DLU。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/note-alpha.png"><img src="images/dialog-audit/before/note-alpha.png" alt="便签不透明度 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/note-alpha.png"><img src="images/dialog-audit/after/note-alpha.png" alt="便签不透明度 · 修复后"></a></figure></div></article>
+<article id="note-error"><h3><b>17</b>便签超出范围</h3>
+<p>输入 101 触发原生警告。范围已清楚，保留原提示。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/note-error.png"><img src="images/dialog-audit/before/note-error.png" alt="便签超出范围 · 原版"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/dialog-audit/after/note-error.png"><img src="images/dialog-audit/after/note-error.png" alt="便签超出范围 · 复拍 · 保留"></a></figure></div></article>
+<h2 id="g3">显示器与清单</h2>
+<article id="note-screen"><h3><b>18</b>固定便签显示器</h3>
+<p>列表原本按整行取整，底部留白过大。按指定高度布局，列表和按钮行相距 8 DLU。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/note-screen.png"><img src="images/dialog-audit/before/note-screen.png" alt="固定便签显示器 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/note-screen.png"><img src="images/dialog-audit/after/note-screen.png" alt="固定便签显示器 · 修复后"></a></figure></div></article>
+<article id="todo-screen"><h3><b>19</b>固定待办显示器</h3>
+<p>核对取消固定和主显示器选项，保持列表标签及键盘选择。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/todo-screen.png"><img src="images/dialog-audit/before/todo-screen.png" alt="固定待办显示器 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/todo-screen.png"><img src="images/dialog-audit/after/todo-screen.png" alt="固定待办显示器 · 修复后"></a></figure></div></article>
+<article id="calendar-screen"><h3><b>20</b>固定月历显示器</h3>
+<p>核对月历入口和默认选择，使用同一显示器选择器。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/calendar-screen.png"><img src="images/dialog-audit/before/calendar-screen.png" alt="固定月历显示器 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/calendar-screen.png"><img src="images/dialog-audit/after/calendar-screen.png" alt="固定月历显示器 · 修复后"></a></figure></div></article>
+<article id="new-list"><h3><b>21</b>新建清单</h3>
+<p>输入框左右等距，创建与取消对齐到右侧。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/new-list.png"><img src="images/dialog-audit/before/new-list.png" alt="新建清单 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/new-list.png"><img src="images/dialog-audit/after/new-list.png" alt="新建清单 · 修复后"></a></figure></div></article>
+<article id="move-list"><h3><b>22</b>移到清单</h3>
+<p>按系统下拉框实际收起高度核对间隔，目标清单名称完整显示。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/move-list.png"><img src="images/dialog-audit/before/move-list.png" alt="移到清单 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/move-list.png"><img src="images/dialog-audit/after/move-list.png" alt="移到清单 · 修复后"></a></figure></div></article>
+<h2 id="g4">启动与更新</h2>
+<article id="conflict"><h3><b>23</b>启动冲突</h3>
+<p>使用带 Stardock Fences 元数据的临时进程触发，保留警告、工具名称及处理办法。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/conflict.png"><img src="images/dialog-audit/before/conflict.png" alt="启动冲突 · 原版"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/dialog-audit/after/conflict.png"><img src="images/dialog-audit/after/conflict.png" alt="启动冲突 · 复拍 · 保留"></a></figure></div></article>
+<article id="updatereal"><h3><b>24</b>检查更新 · 断网</h3>
+<p>未修改网络逻辑的检查程序在断网环境报错。改用警告图标和系统主题按钮。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/updatereal.png"><img src="images/dialog-audit/before/updatereal.png" alt="检查更新 · 断网 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/updatereal.png"><img src="images/dialog-audit/after/updatereal.png" alt="检查更新 · 断网 · 修复后"></a></figure></div></article>
+<article id="updatedemo"><h3><b>25</b>发现新版 · 离线数据</h3>
+<p>以本地发布数据触发真实确认框。默认选择否，未下载或安装。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/updatedemo.png"><img src="images/dialog-audit/before/updatedemo.png" alt="发现新版 · 离线数据 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/updatedemo.png"><img src="images/dialog-audit/after/updatedemo.png" alt="发现新版 · 离线数据 · 修复后"></a></figure></div></article>
+<article id="updatecurrent"><h3><b>26</b>暂无新版 · 离线数据</h3>
+<p>用空发布列表触发两版更新进程，保留信息语义。原版与修复版分别从同一托盘入口调用。</p>
+<div><figure><figcaption>原版</figcaption><a href="images/dialog-audit/before/updatecurrent.png"><img src="images/dialog-audit/before/updatecurrent.png" alt="暂无新版 · 离线数据 · 原版"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/dialog-audit/after/updatecurrent.png"><img src="images/dialog-audit/after/updatecurrent.png" alt="暂无新版 · 离线数据 · 修复后"></a></figure></div></article>
+<footer><h2 id="scope">验证范围</h2>
+<p>Windows 沙盒，浅色系统主题，96 DPI。使用便携测试数据和 win-x64 Native AOT 程序。原版来自 f8423b5，修复版基于 367fd00。通过托盘及原生控件命令打开窗口，按窗口边界截取屏幕。边缘可能露出父窗口或壁纸。时间、光标和背景会随轮次变化。</p>
+<p>显示器来自沙盒。启动冲突使用临时替身。检查失败来自断网环境，其余更新状态仅替换独立更新程序的首次发布列表读取，界面及交互沿用产品代码。没有联网下载安装，也没有在宿主挂载桌面。</p>
+<p>未覆盖 125% 和 150% 缩放、真实多屏、热插拔、高对比度、完整读屏语音和真实在线升级。本次没有复测冷启动或常驻内存。</p></footer></html>
