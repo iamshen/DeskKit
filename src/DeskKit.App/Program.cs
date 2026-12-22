@@ -301,6 +301,9 @@ internal sealed class MountedDesktop : IDisposable
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
+#if DESKKIT_BETA
+            tray.EnableUpdates(cacheDirectory);
+#endif
             widgetSync = new WidgetLiveSync(dataDirectory, tray, notes, todos, calendar, search);
             try
             {

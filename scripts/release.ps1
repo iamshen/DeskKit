@@ -5,6 +5,7 @@ if ($Tag -cnotmatch '\Av(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{
     throw "Invalid beta release tag: $Tag"
 }
 if ($ValidateOnly) { return }
+$env:DeskKitBeta = 'true'
 $env:Version = $Tag.Substring(1)
 $build = 100 * [int]$Matches[3] + [int]$Matches[4]
 $msiVersion = "$($Matches[1]).$($Matches[2]).$build"

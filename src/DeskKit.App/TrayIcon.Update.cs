@@ -1,0 +1,38 @@
+using System.Diagnostics;
+
+namespace DeskKit.App;
+
+internal sealed unsafe partial class TrayIcon
+{
+    private const nuint UpdateTimer = 0xCE14;
+    private const uint UpdateCommand = 61;
+    private string? updateCache;
+
+    public void EnableUpdates(string cache)
+    {
+        updateCache = cache;
+        SetTimer(window, UpdateTimer, 60_000, 0);
+    }
+
+    private void CheckUpdates(bool manual)
+    {
+        if (updateCache == null) return;
+        try
+        {
+            // Run outside the product directory so the installer can replace the CLI too.
+            string worker = Path.Combine(updateCache, "DeskKit.Update.exe");
+            Directory.CreateDirectory(updateCache);
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "deskkit-cli.exe"), worker, true);
+            using var process = Process.Start(new ProcessStartInfo(worker)
+            {
+                CreateNoWindow = true,
+                WorkingDirectory = updateCache,
+                ArgumentList = { "--check-beta", Environment.ProcessId.ToString(), window.ToString(), manual ? "manual" : "auto" }
+            });
+        }
+        catch (Exception)
+        {
+            if (manual) ReminderMessage(window, "更新程序正在运行或无法启动，请稍后重试。", "DeskKit", 0x30);
+        }
+    }
+}

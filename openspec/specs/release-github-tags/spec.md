@@ -2,7 +2,7 @@
 
 ## Purpose
 
-用公测标签统一 Windows 安装包、便携包和 GitHub 预发布版。
+用公测标签统一 Windows 安装包、便携包和 GitHub 预发布版。确保用户从项目首页或托盘获取相同的公测版本，避免将测试包误标为正式发行版。
 
 ## Requirements
 

@@ -3,6 +3,9 @@ using System.Text.Json;
 using DeskKit.Cli;
 using DeskKit.Core;
 
+if (args is ["--check-beta", var pid, var hwnd, "manual" or "auto"])
+    return await BetaUpdater.Run(pid, hwnd, args[3] == "manual");
+
 if (args is ["--event", ..])
     return CalendarCommand.Run(args);
 if (args is ["--note", ..])

@@ -3,6 +3,7 @@
     <TargetFramework>net11.0-windows</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>DeskKit</AssemblyName>
+    <DefineConstants Condition="'$(DeskKitBeta)' == 'true'">$(DefineConstants);DESKKIT_BETA</DefineConstants>
     <PublishAot>true</PublishAot>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Assets/DeskKit.ico</ApplicationIcon>

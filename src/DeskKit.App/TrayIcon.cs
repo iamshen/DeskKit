@@ -131,6 +131,12 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         var self = current;
         if (self != null && hwnd == self.window)
         {
+            if (message == 0x113 && wParam == UpdateTimer)
+            {
+                SetTimer(hwnd, UpdateTimer, 86_400_000, 0);
+                self.CheckUpdates(false);
+                return 0;
+            }
             if (message == PresentReminder)
                 return self.PresentPendingReminder() ? 1 : 0;
             if (message == 0x113 && wParam == ReclaimTimer)
@@ -214,6 +220,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 AppendMenuW(menu, MenuSeparator, 0, null);
             if (restart is not null)
                 AppendMenuW(menu, 0, RestartCommand, "重启桌面图标");
+            if (updateCache != null)
+                AppendMenuW(menu, 0, UpdateCommand, "检查更新");
             AppendMenuW(menu, 0, ExitCommand, "退出 DeskKit");
             GetCursorPos(out Point point);
             SetForegroundWindow(window);
@@ -228,6 +236,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     {
         switch (command)
         {
+            case UpdateCommand:
+                CheckUpdates(true);
+                break;
             case SettingsCommand:
                 OpenSettings?.Invoke(window);
                 break;

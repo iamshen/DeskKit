@@ -1,0 +1,128 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+namespace DeskKit.Cli;
+
+internal static class BetaUpdater
+{
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    private static extern int MessageBoxW(nint owner, string text, string title, uint flags);
+    [DllImport("user32")]
+    private static extern uint GetWindowThreadProcessId(nint window, out int pid);
+    [DllImport("user32")]
+    private static extern bool PostMessageW(nint window, uint message, nuint command, nint data);
+
+    private static string Product(string file) =>
+        "v" + FileVersionInfo.GetVersionInfo(file).ProductVersion?.Split('+')[0];
+
+    internal static async Task<int> Run(string pidText, string handle, bool manual)
+    {
+        if (!int.TryParse(pidText, out int pid) || !nint.TryParse(handle, out var tray)) return 1;
+        bool OwnsTray() => GetWindowThreadProcessId(tray, out int owner) != 0 && owner == pid;
+        bool interactive = manual;
+        string error = "无法检查公测更新，请检查网络后重试。";
+        string? stage = null;
+        bool preserve = false;
+        try
+        {
+            using var host = Process.GetProcessById(pid);
+            if (!OwnsTray() || host.MainModule?.FileName is not { } app ||
+                !Path.GetFileName(app).Equals("DeskKit.exe", StringComparison.OrdinalIgnoreCase)) return 1;
+            string root = Path.GetDirectoryName(app)!;
+            bool portable = File.Exists(Path.Combine(root, "portable.flag"));
+            if (!portable && !root.Equals(Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData), "Programs", "DeskKit"), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException();
+
+            string current = Product(app);
+            Version version = BetaPackage.Parse(current) ?? throw new InvalidDataException();
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = BetaPackage.Limit };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DeskKit-BetaUpdater");
+            using var releases = JsonDocument.Parse(await client.GetByteArrayAsync(BetaPackage.Feed));
+            var update = BetaPackage.Find(releases.RootElement, version, portable);
+            if (host.HasExited || !OwnsTray()) return 0;
+            if (update == null)
+            {
+                if (manual) Show($"当前版本 {current}，未发现更新的公测版。");
+                return 0;
+            }
+            if (MessageBoxW(0, $"发现公测版 {update.Tag}（当前 {current}）。\n\n现在下载并升级吗？校验通过后 DeskKit 将自动重启。",
+                "DeskKit 更新", 0x10024 | 0x100) != 6) return 0;
+
+            interactive = true;
+            error = "下载或校验失败，未安装更新。请稍后重试。";
+            var bytes = await client.GetByteArrayAsync(update.Url);
+            update.Verify(bytes);
+            stage = Path.Combine(portable ? root : AppContext.BaseDirectory, ".update-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(stage);
+            string msi = Path.Combine(stage, "DeskKit.msi");
+            if (portable)
+            {
+                BetaPackage.Extract(bytes, stage);
+                if (Product(Path.Combine(stage, "DeskKit.exe")) != update.Tag) throw new InvalidDataException();
+            }
+            else File.WriteAllBytes(msi, bytes);
+
+            if (host.HasExited || !OwnsTray() || Product(app) != current) return 0;
+            error = "DeskKit 未能退出，更新已取消。";
+            // WM_COMMAND, tray ExitCommand. Never terminate the host or the guard.
+            if (!PostMessageW(tray, 0x111, 2, 0) || !host.WaitForExit(30000)) throw new IOException();
+            error = "升级失败，请从 GitHub 公测发布页重新下载。";
+            try
+            {
+                WaitForGuard(root);
+                if (portable)
+                {
+                    preserve = true;
+                    BetaPackage.ReplacePortable(root, stage);
+                    preserve = false;
+                }
+                else
+                {
+                    using var installer = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"))
+                    {
+                        ArgumentList = { "/i", msi, "/passive", "/norestart" }
+                    })!;
+                    installer.WaitForExit();
+                    if (installer.ExitCode != 0) throw new IOException();
+                }
+                if (Product(app) != update.Tag) throw new IOException();
+            }
+            finally
+            {
+                if (!preserve || Product(app) == current)
+                    Process.Start(new ProcessStartInfo(app) { WorkingDirectory = root })?.Dispose();
+            }
+            return 0;
+        }
+        catch (Exception)
+        {
+            if (interactive) Show(error);
+            return 2;
+        }
+        finally
+        {
+            if (stage != null && !preserve)
+            {
+                try { Directory.Delete(stage, true); }
+                catch (Exception) { /* A scanner may still hold the package. */ }
+            }
+        }
+    }
+
+    private static void WaitForGuard(string root)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var guard = File.Open(Path.Combine(root, "DeskKit.Guard.exe"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                return;
+            }
+            catch (IOException) when (attempt < 50) { Thread.Sleep(100); }
+        }
+    }
+
+    private static void Show(string text) => MessageBoxW(0, text, "DeskKit 更新", 0x10040);
+}

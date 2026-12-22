@@ -1,5 +1,9 @@
 # 工程交接
 
+## 2026-12-22 公测更新
+
+- 仅通过 scripts/release.ps1 打包公测，脚本同时设置 DeskKitBeta、Version、FileVersion。MSI 第三段为修订号 × 100 + 公测序号，不能只变第四段。升级验收需将更新进程放在产品目录外，否则自身 CLI 被占用。断网沙盒用同源代码替换两处 HTTP 读取为本地夹具，向标题 DeskKit 的 DeskKit.Tray 发送命令 61，确认后核对新进程、产品版本与数据标记。PowerShell 传空标题可能找不到该窗口，来宾 ZIP 解压用 System.IO.Compression.ZipFile。
+
 ## 2026-12-21 接续入口
 
 - 排查图标先比较进程启动与安装时间。磁盘 EXE 有图标不代表旧进程已重载。经典菜单还须检查自有注册的 Icon 值。MSI 文件外观和安装列表的 ProductIcon 分开验证。
