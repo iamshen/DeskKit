@@ -30,9 +30,9 @@ internal sealed partial class SettingsCenter
         template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", Child | Visible);
 
         template.Item(122, 29, 218, 16, 104, 0x80, "登录 Windows 时启动 DeskKit", Child | Tab | 3);
-        template.Item(122, 49, 90, 13, DataDirectoryLabelId, 0x82, "数据目录", Child);
         template.Item(224, 49, 116, 13, PortableModeId, 0x82,
             portableMode switch { true => "便携模式已启用", false => "便携模式已关闭", _ => "" }, Child | 2);
+        template.Item(122, 49, 90, 13, DataDirectoryLabelId, 0x82, "数据目录", Child);
         template.Item(122, 63, 151, 15, DataDirectoryId, 0x81, directory, Child | Tab | 0x880, 0x200);
         template.Item(279, 62, 61, 17, OpenDataDirectoryId, 0x80, "打开目录", Child | Tab);
         template.Item(122, 82, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", Child | Tab | 3);
@@ -71,17 +71,17 @@ internal sealed partial class SettingsCenter
         controls.Item(192, 139, 34, 15, CornerRadiusId, "Edit", "", Child | Tab | 0x2080, 0x200);
         controls.Item(232, 142, 62, 14, 251, "Static", "贴边触发距离", Child);
         controls.Item(294, 139, 46, 64, EdgeDistanceId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 162, 68, 12, 249, "Static", "自动折叠延迟", Child);
+        controls.Item(192, 158, 100, 65, DelayId, "ComboBox", "", Child | Tab | 0x200003);
         controls.Item(122, 184, 42, 14, 253, "Static", "格子字号", Child);
         controls.Item(165, 181, 48, 64, TextSizeId, "ComboBox", "", Child | Tab | 0x200003);
         controls.Item(218, 184, 42, 14, 255, "Static", "格子字体", Child);
         controls.Item(261, 181, 79, 64, FontFamilyId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(122, 162, 68, 12, 249, "Static", "自动折叠延迟", Child);
-        controls.Item(192, 158, 100, 65, DelayId, "ComboBox", "", Child | Tab | 0x200003);
     }
 
     private static void CreateRulesPage(PageItems controls)
     {
-        controls.Item(122, 31, 218, 16, RuleAutomaticId, "Button", "新文件自动归类", Child | Tab | 3);
+        controls.Item(122, 31, 108, 16, RuleAutomaticId, "Button", "新文件自动归类", Child | Tab | 3);
         controls.Item(122, 51, 218, 12, RuleExclusionLabelId, "Static", "排除文件名（通配符，每行一个）", Child);
         controls.Item(122, 64, 218, 28, RuleExclusionId, "Edit", "", Child | Tab | 0x002010c4, 0x200);
         controls.Item(122, 96, 218, 12, RuleListLabelId, "Static", "自定义规则（从上到下优先匹配）", Child);

@@ -16,6 +16,9 @@ from settings_window import ABOUT, APPEARANCE, GENERAL, RULES, SEARCH, WIDGETS, 
 post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, c.c_size_t, c.c_ssize_t)
 visible = api("IsWindowVisible", w.BOOL, w.HWND)
 next_tab = api("GetNextDlgTabItem", w.HWND, w.HWND, w.HWND, w.BOOL)
+window_rect = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+get_window = api("GetWindow", w.HWND, w.HWND, w.UINT)
+enabled = api("IsWindowEnabled", w.BOOL, w.HWND)
 exe = Path(os.environ.get("DESKKIT_TEST_APP", root / "DeskKit.App" / publish / "DeskKit.exe"))
 titles = ["常用", "外观与格子", "桌面整理", "轻办公组件", "快捷搜索", "关于"]
 first_tab = [104, 242, 119, 101, 106]
@@ -86,6 +89,10 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
 
         dialog, nav = settings(process, tray)
         assert msaa_names(nav) == ["设置类别", "常用", "桌面整理", "快捷搜索", "关于"]
+        directory_control = child(dialog, 145)
+        assert get_window(directory_control, 3) == child(dialog, 144)  # GW_HWNDPREV
+        directory_name = msaa_names(directory_control)
+        assert directory_name == "数据目录" or (directory_name and directory_name[0] == "数据目录"), directory_name
         assert visible(child(dialog, 104)) and all(not child(dialog, control) for control in first_tab[1:])
         send(dialog, 0x28, nav, 1)  # WM_NEXTDLGCTL: explicitly set keyboard focus.
         wait(lambda: focus_of(dialog) == nav, "The category list did not receive focus")
@@ -107,6 +114,12 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
             assert next_tab(dialog, nav, False) == child(dialog, first_tab[index])
             if index == APPEARANCE:
                 assert text(child(dialog, 116)) == "格子主题" and send(child(dialog, 242), 0x147, 0, 0) == 2 and text(child(dialog, 117)) == "全局图标大小" and send(child(dialog, 243), 0x147, 0, 0) == 2
+                # Tab visits the appearance controls in row order, top to bottom.
+                expected = [242, 258, 243, 241, 246, 245, 259, 248, 252, 250, 254, 256, 1, 2]
+                control = nav
+                for control_id in expected:
+                    control = next_tab(dialog, control, False)
+                    assert control == child(dialog, control_id), f"Appearance Tab expected {control_id}"
             if index == RULES:
                 assert visible(child(dialog, 119)) and send(child(dialog, 119), 0xf0, 0, 0) == 0
             if index == WIDGETS:
@@ -143,6 +156,17 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-settings-pages-") as directory:
         assert post(child(reopened, 101), 0xf5, 0, 0)
         close(reopened, 2)
         assert not is_window(nav) and json.loads(settings_path.read_text(encoding="utf8"))["calendar"]["show_lunar"] is False
+        (data / "rules.json").write_text("{", encoding="utf8")
+        invalid, _ = settings(process, tray)
+        select_page(invalid, RULES)
+        automatic = child(invalid, 119)
+        status = child(invalid, 118)
+        assert visible(status) and text(status) == "无法读取整理规则。", text(status)
+        assert not enabled(automatic)
+        automatic_rect, status_rect = w.RECT(), w.RECT()
+        assert window_rect(automatic, c.byref(automatic_rect)) and window_rect(status, c.byref(status_rect))
+        assert automatic_rect.right < status_rect.left, "Rules checkbox overlaps the error status"
+        close(invalid, 2)
         assert post(tray, 0x111, 2, 0) and process.wait(timeout=5) == 0
     finally:
         if process.poll() is None:
