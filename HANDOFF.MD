@@ -2,6 +2,7 @@
 
 ## 2026-12-21 接续入口
 
+- 排查图标先比较进程启动与安装时间。磁盘 EXE 有图标不代表旧进程已重载。经典菜单还须检查自有注册的 Icon 值。MSI 文件外观和安装列表的 ProductIcon 分开验证。
 - 沙盒中隐藏图标收起时位置查询会失败。用 tray.ps1 -OpenOverflowInSandbox 展开后验证重建与清理。
 - 产品只显示 DeskKit。图标资源由 scripts/draw-app-icon.ps1 生成，tests/smoke/app-icon.py 对照发布 EXE。小尺寸不能全部用 PNG，实测会额外驻留 windowscodecs.dll 和 iconcodecservice.dll。改用 32 位 DIB 后两者不再驻留，新装 MSI 从 25,071,616 降至 24,522,752 B。验收菜单时应核对截图与实际点击记录，工作区尺寸不匹配可能跳过点击。
 - 本地对照案依次为搜索 8ef627d、外观 5a8bf57、交互 1bf5421、轻办公 6de6e14、四页免登录设置 a66472c 和一级菜单 6e850cf。正式发行仍为 1.0.21。一级菜单已在沙盒实测。发布带一级菜单的安装包需受信签名，普通包保留经典入口。

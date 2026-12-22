@@ -54,6 +54,7 @@ public static partial class DesktopMenuRegistration
         // Keep the group hidden until every command is present.
         group.SetValue(Disabled, string.Empty, RegistryValueKind.String);
         group.SetValue("MUIVerb", "DeskKit", RegistryValueKind.String);
+        group.SetValue("Icon", IconLocation(executable), RegistryValueKind.String);
         group.SetValue(CommandsKey, CommandsReference, RegistryValueKind.String);
         group.DeleteSubKeyTree(CommandsKey, throwOnMissingSubKey: false);
         using var submenu = group.CreateSubKey($@"{CommandsKey}\Shell");
@@ -80,6 +81,8 @@ public static partial class DesktopMenuRegistration
         return true;
     }
 
+    private static string IconLocation(string executable) => $"\"{executable}\",0";
+
     private static bool NeedsRefresh(RegistryKey classes, string executable, IReadOnlyList<DesktopMenuVerb> verbs)
     {
         using var group = classes.OpenSubKey($@"{DesktopShell}\{GroupName}");
@@ -90,7 +93,9 @@ public static partial class DesktopMenuRegistration
         using var submenu = group.OpenSubKey($@"{CommandsKey}\Shell");
         if (submenu is null)
             return false;
-        if (group.GetValue(CommandsKey) as string == CommandsReference &&
+        if (group.GetValue("MUIVerb") as string == "DeskKit" &&
+            group.GetValue("Icon") as string == IconLocation(executable) &&
+            group.GetValue(CommandsKey) as string == CommandsReference &&
             submenu.SubKeyCount == verbs.Count && HasVerbs(submenu, executable, verbs))
             return false;
         // Earlier versions had a different order. Verify ownership only when a refresh is needed.

@@ -77,6 +77,11 @@ try
     using (var legacy = classes.OpenSubKey(groupPath, writable: true)!)
         legacy.DeleteValue("ExtendedSubCommandsKey");
     Check(DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup repairs a missing Explorer cascade reference");
+    using (var legacy = classes.OpenSubKey(groupPath, writable: true)!)
+        legacy.DeleteValue("Icon");
+    Check(DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup repairs a missing icon");
+    using (var repaired = classes.OpenSubKey(groupPath)!)
+        Check(repaired.GetValue("Icon") as string == $"\"{executable}\",0", "Menu uses the installed application icon");
     Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Current registration remains untouched");
     Check(DesktopMenuRegistration.IsEnabled(classes), "Group is enabled");
     DesktopMenuRegistration.SetModern(classes, true);
