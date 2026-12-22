@@ -1,147 +1,54 @@
-name: DeskKit
+name: Verify DeskKit beta.4 packages
 on:
   push:
-    branches: ['**']
-    tags: ['v*.*.*-beta.*']
-  pull_request:
-  workflow_dispatch:
-
+    branches: ['change/2026-12-22-verify-beta4']
 permissions:
+  actions: read
   contents: read
-
 jobs:
-  build:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - run: dotnet build -c Release
-      - run: dotnet test -c Release --no-build
-      - name: Build release packages
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v0.0.0-beta.1' }
-          ./scripts/release.ps1 -Tag $tag -ValidateOnly
-          dotnet tool install wix --tool-path "$env:RUNNER_TEMP/wix" --version 4.0.6
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./scripts/release.ps1 -Tag $tag -Wix "$env:RUNNER_TEMP/wix/wix.exe"
-          ./scripts/package-channels.ps1 -Tag $tag
-          ./tests/smoke/package-channels.ps1 -Tag $tag
-      - uses: actions/upload-artifact@v4
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-        with:
-          name: DeskKit-channels
-          if-no-files-found: error
-          path: publish/channels/
-      - uses: actions/upload-artifact@v4
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-        with:
-          name: DeskKit-win-x64
-          if-no-files-found: error
-          path: |
-            publish/DeskKit-win-x64.msi
-            publish/DeskKit-win-x64-portable.zip
-            publish/SHA256SUMS.txt
-      - name: Check Native AOT
-        if: github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
-        run: dotnet publish src/DeskKit.App -c Release -r win-x64
-
-  release:
-    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: DeskKit-win-x64
-      - run: sha256sum -c SHA256SUMS.txt
-      - name: Publish tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false --generate-notes \
-            --notes "[MIT](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/LICENSE) · [Code signing policy](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/code-signing.md)" \
-            --title "DeskKit $GITHUB_REF_NAME" DeskKit-win-x64.msi DeskKit-win-x64-portable.zip SHA256SUMS.txt
-
-  channels:
-    needs: release
-    if: github.repository == 'iamshen/DeskKit' && github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+  install:
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - channel: winget
-            credential: WINGET_TOKEN
-          - channel: scoop
-            credential: SCOOP_BUCKET_TOKEN
-          - channel: chocolatey
-            credential: CHOCOLATEY_API_KEY
+        source: [winget, chocolatey]
     steps:
-      - name: Check channel configuration
-        id: config
-        env:
-          KEY: ${{ secrets[matrix.credential] }}
-          CHANNEL: ${{ matrix.channel }}
-        run: |
-          if (!$env:KEY) {
-            Write-Warning "$env:CHANNEL skipped because its publishing credential is missing"
-            "Skipped $env:CHANNEL (missing credential)" >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            "ready=true" >> $env:GITHUB_OUTPUT
-          }
       - uses: actions/download-artifact@v4
-        if: steps.config.outputs.ready == 'true'
         with:
           name: DeskKit-channels
-          path: channels
-      - name: Download verified WinGetCreate
-        if: steps.config.outputs.ready == 'true' && matrix.channel == 'winget'
-        run: |
-          Invoke-WebRequest https://github.com/microsoft/winget-create/releases/download/v1.28.1.0/wingetcreate.exe -OutFile wingetcreate.exe
-          if ((Get-FileHash wingetcreate.exe).Hash -ne '63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413') { throw 'Invalid WinGetCreate hash' }
-      - name: Submit WinGet PR
-        if: steps.config.outputs.ready == 'true' && matrix.channel == 'winget'
-        env:
-          TOKEN: ${{ secrets.WINGET_TOKEN }}
-        run: ./wingetcreate.exe submit --no-open --token "$env:TOKEN" channels/winget
-      - uses: actions/checkout@v4
-        if: steps.config.outputs.ready == 'true' && matrix.channel == 'scoop'
-        with:
-          repository: iamshen/scoop-bucket
-          ref: main
-          path: bucket-repo
-          token: ${{ secrets.SCOOP_BUCKET_TOKEN }}
-      - name: Update Scoop bucket
-        if: steps.config.outputs.ready == 'true' && matrix.channel == 'scoop'
-        working-directory: bucket-repo
+          run-id: 50961791006
+          github-token: ${{ github.token }}
+          path: packages
+      - name: Check WinGet version and install the published MSI
+        if: matrix.source == 'winget'
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          $path = 'bucket/deskkit.json'
-          New-Item -ItemType Directory -Force bucket | Out-Null
-          if (Test-Path $path) {
-            $old = (Get-Content $path -Raw | ConvertFrom-Json).version
-            if ([semver]$old -gt [semver]$env:GITHUB_REF_NAME.Substring(1)) { throw 'Refusing Scoop downgrade' }
+          $version = (winget --version).TrimStart('v')
+          Write-Output $version
+          if ([version]$version -lt [version]'1.28.0') {
+            Install-Module Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
+            Repair-WinGetPackageManager -Force -Latest
           }
-          Copy-Item ../channels/scoop/deskkit.json $path
-          git add -- $path
-          if (git diff --cached --name-only -- $path) {
-            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "DeskKit $env:GITHUB_REF_NAME" -- $path
-            git push origin HEAD:main
-          }
-      - name: Publish Chocolatey prerelease
-        if: steps.config.outputs.ready == 'true' && matrix.channel == 'chocolatey'
+          winget --version
+          winget validate --manifest packages/winget --disable-interactivity
+          winget settings --enable LocalManifestFiles
+          winget install --manifest packages/winget --silent --disable-interactivity --accept-source-agreements
+      - name: Install the packaged Chocolatey prerelease
+        if: matrix.source == 'chocolatey'
+        run: choco install deskkit --pre --source "$pwd/packages" -y --no-progress
+      - name: Check installed product and uninstall
         env:
-          KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+          MANAGER: ${{ matrix.source }}
         run: |
-          $packages = @(Get-ChildItem channels/*.nupkg)
-          if ($packages.Count -ne 1) { throw 'Expected one package' }
-          choco push $packages[0].FullName --source https://push.chocolatey.org/ --api-key "$env:KEY"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $app = "$env:LOCALAPPDATA/Programs/DeskKit/DeskKit.exe"
+          $source = (Get-ItemProperty HKCU:/Software/DeskKit/Installer).Manager
+          $info = (Get-Item $app).VersionInfo
+          Write-Output "$source $($info.ProductVersion)"
+          if ($source -ne $env:MANAGER -or $info.FileVersionRaw -ne [version]'1.0.2204.0') { throw 'Invalid source or version' }
+          if ($source -eq 'winget') {
+            winget uninstall --manifest packages/winget --silent --disable-interactivity
+          } else {
+            choco uninstall deskkit -y
+          }
+          if (Test-Path $app) { throw 'Uninstall incomplete' }
