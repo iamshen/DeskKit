@@ -77,6 +77,7 @@ internal sealed unsafe partial class CalendarPanel
         {
             if (message == Initialize)
             {
+                WindowIcon.Apply(dialog);
                 var milestone = panel.milestone;
                 SendMessageW(GetDlgItem(dialog, MilestoneNameId), 0xc5, CalendarMilestone.MaxTitleLength, 0); // EM_SETLIMITTEXT
                 SetWindowTextW(GetDlgItem(dialog, MilestoneNameId), milestone?.Title ?? "");

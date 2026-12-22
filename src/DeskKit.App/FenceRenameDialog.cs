@@ -35,6 +35,7 @@ internal sealed unsafe class FenceRenameDialog
         int offset = 2 * IntPtr.Size;
         if (message == 0x110)
         {
+            WindowIcon.Apply(hwnd);
             SetWindowLongPtrW(hwnd, offset, lp);
             return 1;
         }

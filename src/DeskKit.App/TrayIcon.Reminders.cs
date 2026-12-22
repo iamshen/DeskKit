@@ -151,7 +151,7 @@ internal sealed unsafe partial class TrayIcon
             return NotifyReminder(title, body);
         title = $"DeskKit · {title}";
         return reminderSound.Enabled
-            ? ReminderMessage(window, body, title, 0x40) != 0
+            ? WindowIcon.Message(window, body, title, 0x40) != 0
             : ShowQuietReminder(title, body);
     }
 
@@ -183,6 +183,7 @@ internal sealed unsafe partial class TrayIcon
     {
         if (message == 0x110) // WM_INITDIALOG
         {
+            WindowIcon.Apply(hwnd);
             SetFocus(GetDlgItem(hwnd, 1));
             return 0;
         }
@@ -196,8 +197,6 @@ internal sealed unsafe partial class TrayIcon
 
     [DllImport("user32", SetLastError = true)]
     private static extern nuint SetTimer(nint hwnd, nuint id, uint milliseconds, nint callback);
-    [DllImport("user32", EntryPoint = "MessageBoxW", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int ReminderMessage(nint owner, string body, string title, uint flags);
     [DllImport("user32", ExactSpelling = true)]
     private static extern nint DialogBoxIndirectParamW(nint module, byte* template, nint owner,
         delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> procedure, nint data);

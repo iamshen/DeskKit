@@ -3,9 +3,12 @@
     <TargetFramework>net11.0-windows</TargetFramework>
     <OutputType>Exe</OutputType>
     <AssemblyName>deskkit-cli</AssemblyName>
+    <ApplicationIcon>../DeskKit.App/Assets/DeskKit.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PublishAot>true</PublishAot>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../DeskKit.Host/WindowIcon.cs" Link="WindowIcon.cs" />
     <ProjectReference Include="../DeskKit.Core/DeskKit.Core.csproj" />
     <ProjectReference Include="../DeskKit.Shell/DeskKit.Shell.csproj" />
     <ProjectReference Include="..\DeskKit.Widgets\DeskKit.Widgets.csproj" />

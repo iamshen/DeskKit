@@ -26,7 +26,7 @@ internal sealed unsafe partial class CalendarPanel
         }
         catch (Exception error) when (TodoPanel.IsOperationError(error))
         {
-            MessageBoxW(window, error.Message, "新建日程失败", 0x10);
+            WindowIcon.Message(window, error.Message, "新建日程失败", 0x10);
         }
     }
 
@@ -59,6 +59,7 @@ internal sealed unsafe partial class CalendarPanel
         int offset = 2 * IntPtr.Size;
         if (message == 0x110)
         {
+            WindowIcon.Apply(dialog);
             SetWindowLongPtrW(dialog, offset, lp);
             var owner = (CalendarPanel)GCHandle.FromIntPtr(lp).Target!;
             var start = owner.selected.AddHours(9);

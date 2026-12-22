@@ -33,6 +33,7 @@ internal static unsafe class NoteRecycleBin
     {
         if (message == 0x110)
         {
+            WindowIcon.Apply(hwnd);
             var notes = (IReadOnlyList<DesktopNote>)GCHandle.FromIntPtr(lp).Target!;
             foreach (var note in notes)
             {

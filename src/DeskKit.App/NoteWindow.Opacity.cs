@@ -90,6 +90,7 @@ internal sealed unsafe partial class NoteWindow
     {
         if (message == 0x110) // WM_INITDIALOG
         {
+            WindowIcon.Apply(hwnd);
             SendMessageW(OpacityDialogItem(hwnd, OpacityValueId), 0xC5, 3, 0); // EM_SETLIMITTEXT
             return 1;
         }
@@ -114,7 +115,7 @@ internal sealed unsafe partial class NoteWindow
             }
         }
 
-        MessageBoxW(hwnd, "请输入 0 至 100 的整数。", "便签不透明度", 0x30);
+        WindowIcon.Message(hwnd, "请输入 0 至 100 的整数。", "便签不透明度", 0x30);
         SetFocus(edit);
         return 1;
     }

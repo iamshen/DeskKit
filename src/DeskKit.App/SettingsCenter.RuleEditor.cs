@@ -188,6 +188,7 @@ internal sealed unsafe partial class SettingsCenter
             int offset = 2 * IntPtr.Size;
             if (message == 0x110) // WM_INITDIALOG
             {
+                WindowIcon.Apply(hwnd);
                 SetWindowLongPtrW(hwnd, offset, lp);
                 ((OrganizationRuleEditor)GCHandle.FromIntPtr(lp).Target!).Populate(hwnd);
                 return 1;
@@ -219,7 +220,7 @@ internal sealed unsafe partial class SettingsCenter
             }
             catch (Exception error) when (IsSettingsError(error))
             {
-                MessageBoxW(hwnd, error.Message, "无法保存分类规则", 0x10);
+                WindowIcon.Message(hwnd, error.Message, "无法保存分类规则", 0x10);
             }
             return 1;
         }

@@ -72,8 +72,6 @@ internal sealed unsafe partial class NoteWindow
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool SetWindowTextW(nint window, string title);
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int DrawTextW(nint dc, string text, int length, ref Rect bounds, uint format);
-    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int MessageBoxW(nint window, string message, string title, uint flags);
     [DllImport("user32", ExactSpelling = true)] private static extern nint SendMessageW(nint hwnd, uint msg, nuint wp, nint lp);
     [DllImport("user32")] private static extern short GetKeyState(int key);
     [DllImport("gdi32")] private static extern nint CreateSolidBrush(uint color);

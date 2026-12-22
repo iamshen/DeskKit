@@ -19,7 +19,9 @@ $stage = [IO.Directory]::CreateTempSubdirectory()
 try {
     Expand-Archive -LiteralPath $zip -DestinationPath $stage.FullName
     foreach ($file in 'DeskKit.exe','deskkit-cli.exe') {
-        $info = (Get-Item (Join-Path $stage.FullName $file)).VersionInfo
+        $binary = Join-Path $stage.FullName $file
+        python tests/smoke/app-icon.py $binary
+        $info = (Get-Item $binary).VersionInfo
         if ($info.FileVersionRaw -ne [version]$env:FileVersion -or $info.ProductVersion.Split("+")[0] -cne $env:Version) { throw "Version mismatch in $file" }
     }
 } finally {

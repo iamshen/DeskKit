@@ -421,17 +421,15 @@ internal sealed class MountedDesktop : IDisposable
 
 internal static partial class StartupDialog
 {
-    public static void ShowError(string message) => MessageBox(0, message, "DeskKit 无法启动", 0x10);
-    public static void ShowDesktopMenuError(nint owner, string message) => MessageBox(owner, message, "桌面右键菜单", 0x10);
-    public static void ShowWidgetSyncError(string message) => MessageBox(0, message, "轻办公同步", 0x30);
-    public static void ShowSearchError(nint owner, string message) => MessageBox(owner, message, "快捷搜索", 0x10);
+    public static void ShowError(string message) => WindowIcon.Message(0, message, "DeskKit 无法启动", 0x10);
+    public static void ShowDesktopMenuError(nint owner, string message) => WindowIcon.Message(owner, message, "桌面右键菜单", 0x10);
+    public static void ShowWidgetSyncError(string message) => WindowIcon.Message(0, message, "轻办公同步", 0x30);
+    public static void ShowSearchError(nint owner, string message) => WindowIcon.Message(owner, message, "快捷搜索", 0x10);
 
     public static void ShowConflicts(string[] products)
     {
         string message = $"检测到正在运行的桌面整理工具。请退出以下工具后重新打开 DeskKit。{Environment.NewLine}{Environment.NewLine}{string.Join(Environment.NewLine, products)}";
-        MessageBox(0, message, "DeskKit · 桌面工具冲突", 0x30);
+        WindowIcon.Message(0, message, "DeskKit · 桌面工具冲突", 0x30);
     }
 
-    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int MessageBox(nint owner, string message, string caption, uint type);
 }

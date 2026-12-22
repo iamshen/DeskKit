@@ -86,6 +86,7 @@ internal sealed unsafe partial class TodoPanel
         int userOffset = 2 * IntPtr.Size;
         if (message == WmInitDialog)
         {
+            WindowIcon.Apply(hwnd);
             SetWindowLongPtrW(hwnd, userOffset, lParam);
             var state = (ListPrompt)GCHandle.FromIntPtr(lParam).Target!;
             nint control = GetDlgItem(hwnd, InputId);
@@ -123,7 +124,7 @@ internal sealed unsafe partial class TodoPanel
             string name = new string(buffer, 0, length).Trim();
             if (name.Length == 0 || name is "默认清单" or TodoStore.DefaultList || StandardFilters.Contains(name))
             {
-                MessageBoxW(hwnd, "请输入非空名称。系统筛选和默认清单名称已保留。", "新建清单", 0x30);
+                WindowIcon.Message(hwnd, "请输入非空名称。系统筛选和默认清单名称已保留。", "新建清单", 0x30);
                 SetFocus(field);
                 return 1;
             }

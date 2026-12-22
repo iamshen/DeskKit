@@ -540,6 +540,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         int userOffset = 2 * IntPtr.Size;
         if (message == WmInitDialog)
         {
+            WindowIcon.Apply(window);
             SetWindowLongPtrW(window, userOffset, lParam);
             return 1;
         }

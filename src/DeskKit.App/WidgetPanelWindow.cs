@@ -88,7 +88,7 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
         try { action(); }
         catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
         {
-            MessageBoxW(window, error.Message, $"{component}操作失败", 0x10);
+            WindowIcon.Message(window, error.Message, $"{component}操作失败", 0x10);
         }
     }
 
@@ -371,6 +371,4 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
     [DllImport("user32", SetLastError = true)] private static extern bool ScreenToClient(nint hwnd, ref PointNative point);
     [DllImport("user32", SetLastError = true)] private static extern bool GetWindowRect(nint hwnd, out Rect bounds);
     [DllImport("user32")] private static extern bool IsWindow(nint hwnd);
-    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int MessageBoxW(nint hwnd, string message, string title, uint type);
 }

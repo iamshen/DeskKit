@@ -63,7 +63,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         }
         catch (Exception error) when (IsSettingsError(error))
         {
-            MessageBoxW(owner, error.Message, "设置中心", 0x10);
+            WindowIcon.Message(owner, error.Message, "设置中心", 0x10);
         }
     }
 
@@ -235,6 +235,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         }
         if (message == 0x110)
         {
+            WindowIcon.Apply(hwnd);
             active = hwnd;
             SetWindowLongPtrW(hwnd, offset, lp);
             var center = (SettingsCenter)GCHandle.FromIntPtr(lp).Target!;
@@ -335,7 +336,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 PageSelectionChanged => "无法打开设置页",
                 _ => "无法保存设置"
             };
-            MessageBoxW(hwnd, error.Message, title, 0x10);
+            WindowIcon.Message(hwnd, error.Message, title, 0x10);
         }
         return 1;
     }
@@ -359,6 +360,4 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool SetWindowTextW(nint hwnd, string text);
     [DllImport("user32", ExactSpelling = true)] private static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
     [DllImport("user32", ExactSpelling = true)] private static extern nint GetWindowLongPtrW(nint hwnd, int index);
-    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int MessageBoxW(nint hwnd, string message, string title, uint flags);
 }

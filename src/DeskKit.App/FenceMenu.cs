@@ -112,12 +112,12 @@ internal static partial class FenceMenu
     }
 
     public static bool ConfirmDissolve(nint owner, string title) =>
-        MessageBox(owner, $"解散“{title}”及其中的标签？文件将保留在原目录。", "解散格子", 0x124) == 6;
+        WindowIcon.Message(owner, $"解散“{title}”及其中的标签？文件将保留在原目录。", "解散格子", 0x124) == 6;
 
     public static bool ConfirmUnmap(nint owner) =>
-        MessageBox(owner, "取消映射后，原文件夹和其中的文件会保留。", "取消映射", 0x0124) == 6;
+        WindowIcon.Message(owner, "取消映射后，原文件夹和其中的文件会保留。", "取消映射", 0x0124) == 6;
 
-    public static void ShowError(nint owner, string message) => MessageBox(owner, message, "格子操作失败", 0x10);
+    public static void ShowError(nint owner, string message) => WindowIcon.Message(owner, message, "格子操作失败", 0x10);
 
     [LibraryImport("user32.dll")]
     private static partial nint CreatePopupMenu();
@@ -138,6 +138,4 @@ internal static partial class FenceMenu
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DestroyMenu(nint menu);
 
-    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int MessageBox(nint owner, string text, string caption, uint flags);
 }

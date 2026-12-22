@@ -1,5 +1,9 @@
 # 工程交接
 
+## 2026-12-22 窗口图标
+
+- EXE 和托盘资源正确仍可能出现默认任务栏图标。窗口类须注册 Icon 与 SmallIcon，原生对话框在 WM_INITDIALOG 调用 WindowIcon.Apply，提示框通过 WindowIcon.Message 保留警告符号。更新进程来自 CLI，打包时两个 EXE 都须通过 app-icon.py。验收时用 WM_GETICON 读大小句柄，为空再查 GCLP_HICONSM、GCLP_HICON。96 DPI 实测为 16、32 像素。
+
 ## 2026-12-22 桌面组件截图验收
 
 - 便签 EDIT 去掉 WS_VSCROLL 后，ES_AUTOVSCROLL 仍能翻页，但沙盒实测滚轮不再移动。按系统滚轮设置发送 EM_LINESCROLL 或 EM_SCROLL，换字号和贴图缩小编辑区后用 EM_SCROLLCARET 保持插入点可见。用 80 行长文核对滚轮首行、20 px 字号贴图后的末行及预览右缘。

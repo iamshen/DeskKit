@@ -59,8 +59,6 @@ internal sealed unsafe partial class TodoPanel
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int DrawTextW(nint dc, string text, int length, ref Rect bounds, uint format);
 
-    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int MessageBoxW(nint window, string text, string caption, uint type);
 
     [DllImport("comctl32", ExactSpelling = true)]
     private static extern bool SetWindowSubclass(nint window,

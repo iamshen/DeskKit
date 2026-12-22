@@ -32,7 +32,7 @@ internal sealed unsafe partial class TrayIcon
         }
         catch (Exception)
         {
-            if (manual) ReminderMessage(window, "更新程序正在运行或无法启动，请稍后重试。", "DeskKit", 0x30);
+            if (manual) WindowIcon.Message(window, "更新程序正在运行或无法启动，请稍后重试。", "DeskKit", 0x30);
         }
     }
 }

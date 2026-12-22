@@ -56,6 +56,7 @@ internal sealed unsafe partial class TodoPanel
         int offset = 2 * IntPtr.Size;
         if (message == WmInitDialog)
         {
+            WindowIcon.Apply(hwnd);
             SetWindowLongPtrW(hwnd, offset, lParam);
             var prompt = (DetailsPrompt)GCHandle.FromIntPtr(lParam).Target!;
             SetWindowTextW(GetDlgItem(hwnd, InputId), prompt.Content);
@@ -88,7 +89,7 @@ internal sealed unsafe partial class TodoPanel
         string content = ReadField(input);
         if (content.Length == 0)
         {
-            MessageBoxW(hwnd, "请输入待办正文。", "编辑待办", 0x30);
+            WindowIcon.Message(hwnd, "请输入待办正文。", "编辑待办", 0x30);
             SetFocus(input);
             return 1;
         }
@@ -100,7 +101,7 @@ internal sealed unsafe partial class TodoPanel
         {
             if (!TryParseDue(dueText, out DateTimeOffset parsed))
             {
-                MessageBoxW(hwnd, "请按年-月-日 时:分填写有效的本地时间。", "编辑待办", 0x30);
+                WindowIcon.Message(hwnd, "请按年-月-日 时:分填写有效的本地时间。", "编辑待办", 0x30);
                 SetFocus(dueInput);
                 return 1;
             }
@@ -109,7 +110,7 @@ internal sealed unsafe partial class TodoPanel
         var recurrence = (TodoRepeat)SendMessageW(GetDlgItem(hwnd, RepeatId), CbGetCurSel, 0, 0);
         if (recurrence != TodoRepeat.None && due is null)
         {
-            MessageBoxW(hwnd, "周期待办需要截止时间。", "编辑待办", 0x30);
+            WindowIcon.Message(hwnd, "周期待办需要截止时间。", "编辑待办", 0x30);
             SetFocus(dueInput);
             return 1;
         }

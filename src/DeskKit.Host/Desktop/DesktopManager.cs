@@ -92,7 +92,7 @@ public static unsafe partial class DesktopManager
         fixed (char* className = WindowClass)
         {
             WindowClassEx wc = new() { Size = (uint)sizeof(WindowClassEx), Module = module,
-                Procedure = &WindowProc, Name = className };
+                Icon = WindowIcon.Large, SmallIcon = WindowIcon.Small, Procedure = &WindowProc, Name = className };
             if (RegisterClassExW(ref wc) == 0)
                 return 3;
             nint hwnd = CreateWindowExW(ToolLayeredTransparent, WindowClass, "DeskKit", WsChild,

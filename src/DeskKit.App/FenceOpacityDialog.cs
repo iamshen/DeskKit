@@ -32,7 +32,11 @@ internal static unsafe class FenceOpacityDialog
         if (message is 0x110 or 0x114) // WM_INITDIALOG or WM_HSCROLL
         {
             nint slider = GetDlgItem(hwnd, Slider);
-            if (message == 0x110) SendMessageW(slider, 0x405, 1, lp); // TBM_SETPOS, default range 0..100
+            if (message == 0x110)
+            {
+                WindowIcon.Apply(hwnd);
+                SendMessageW(slider, 0x405, 1, lp); // TBM_SETPOS, default range 0..100
+            }
             SetDlgItemTextW(hwnd, Value, $"{SendMessageW(slider, 0x400, 0, 0)}%");
             return 1;
         }

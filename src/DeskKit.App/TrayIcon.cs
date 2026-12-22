@@ -77,7 +77,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         this.mapFolder = mapFolder;
         fixed (char* name = Name)
         {
-            WindowClass wc = new() { Size = (uint)sizeof(WindowClass), Module = module, Procedure = &Proc, Name = name };
+            WindowClass wc = new() { Size = (uint)sizeof(WindowClass), Module = module, Icon = WindowIcon.Large, SmallIcon = WindowIcon.Small, Procedure = &Proc, Name = name };
             if (RegisterClassExW(ref wc) == 0)
                 throw new Win32Exception();
         }
@@ -92,7 +92,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             icon.Id = 1;
             icon.Flags = 1 | 2 | 4; // NIF_MESSAGE, NIF_ICON, NIF_TIP
             icon.Message = Callback;
-            icon.Icon = LoadIconW(module, 32512); // ApplicationIcon, shared for the process lifetime.
+            icon.Icon = WindowIcon.Large;
             fixed (char* tip = icon.Tip)
                 "DeskKit".AsSpan().CopyTo(new Span<char>(tip, 128));
             if (icon.Icon == 0 || !NotifyShell(0, ref icon))
@@ -359,7 +359,6 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool UnregisterClassW(string name, nint module);
     [DllImport("user32", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)] private static extern nint CreateWindowExW(uint ex, string name, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint module, nint param);
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern uint RegisterWindowMessageW(string name);
-    [DllImport("user32", ExactSpelling = true)] private static extern nint LoadIconW(nint module, nint resource);
     [DllImport("user32", ExactSpelling = true)] private static extern nint DefWindowProcW(nint hwnd, uint msg, nuint wp, nint lp);
     [DllImport("user32")] private static extern bool DestroyWindow(nint hwnd);
     [DllImport("user32")] private static extern nint CreatePopupMenu();

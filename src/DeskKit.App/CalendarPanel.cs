@@ -70,7 +70,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
             catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
             {
                 Dispose();
-                MessageBoxW(owner, error.Message, "打开月历失败", 0x10);
+                WindowIcon.Message(owner, error.Message, "打开月历失败", 0x10);
                 return;
             }
         }
@@ -260,7 +260,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 }
                 catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
                 {
-                    MessageBoxW(panel.window, error.Message, "月历操作失败", 0x10);
+                    WindowIcon.Message(panel.window, error.Message, "月历操作失败", 0x10);
                 }
                 return 0;
             }
@@ -276,7 +276,12 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     private static nint DialogProc(nint hwnd, uint message, nuint wParam, nint lParam)
     {
         int offset = 2 * IntPtr.Size;
-        if (message == 0x110) { SetWindowLongPtrW(hwnd, offset, lParam); return 1; }
+        if (message == 0x110)
+        {
+            WindowIcon.Apply(hwnd);
+            SetWindowLongPtrW(hwnd, offset, lParam);
+            return 1;
+        }
         var state = GetWindowLongPtrW(hwnd, offset);
         if (state == 0 || GCHandle.FromIntPtr(state).Target is not CalendarPanel { window: not 0 } panel) return 0;
         if (panel.placement?.Handle(message, wParam, lParam) == true) return 1;
@@ -349,7 +354,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         }
         catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))
         {
-            if (message != 0x2B) MessageBoxW(hwnd, error.Message, "月历操作失败", 0x10);
+            if (message != 0x2B) WindowIcon.Message(hwnd, error.Message, "月历操作失败", 0x10);
         }
         return 0;
     }

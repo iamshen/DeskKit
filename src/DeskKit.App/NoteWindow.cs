@@ -89,7 +89,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 fixed (char* name = WindowClass)
                 {
                     Class cls = new() { Size = (uint)sizeof(Class), Procedure = &WindowProc, Instance = module,
-                        Name = name, Cursor = LoadCursorW(0, 32512) };
+                        Icon = WindowIcon.Large, SmallIcon = WindowIcon.Small, Name = name, Cursor = LoadCursorW(0, 32512) };
                     if (RegisterClassExW(ref cls) == 0)
                         throw new Win32Exception();
                 }
@@ -204,7 +204,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         try { action(); }
         catch (Exception error) when (IsOperationError(error))
         {
-            MessageBoxW(owner, error.Message, "便签操作失败", 0x10);
+            WindowIcon.Message(owner, error.Message, "便签操作失败", 0x10);
         }
     }
 

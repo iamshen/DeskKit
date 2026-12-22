@@ -6,8 +6,6 @@ namespace DeskKit.Cli;
 
 internal static class BetaUpdater
 {
-    [DllImport("user32", CharSet = CharSet.Unicode)]
-    private static extern int MessageBoxW(nint owner, string text, string title, uint flags);
     [DllImport("user32")]
     private static extern uint GetWindowThreadProcessId(nint window, out int pid);
     [DllImport("user32")]
@@ -47,7 +45,7 @@ internal static class BetaUpdater
                 if (manual) Show($"当前版本 {current}，未发现更新的公测版。");
                 return 0;
             }
-            if (MessageBoxW(0, $"发现公测版 {update.Tag}（当前 {current}）。\n\n现在下载并升级吗？校验通过后 DeskKit 将自动重启。",
+            if (WindowIcon.Message(0, $"发现公测版 {update.Tag}（当前 {current}）。\n\n现在下载并升级吗？校验通过后 DeskKit 将自动重启。",
                 "DeskKit 更新", 0x10024 | 0x100) != 6) return 0;
 
             interactive = true;
@@ -124,5 +122,5 @@ internal static class BetaUpdater
         }
     }
 
-    private static void Show(string text) => MessageBoxW(0, text, "DeskKit 更新", 0x10040);
+    private static void Show(string text) => WindowIcon.Message(0, text, "DeskKit 更新", 0x10040);
 }

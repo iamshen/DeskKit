@@ -38,7 +38,7 @@ internal sealed partial class SettingsCenter
         catch (Exception error) when (IsSettingsError(error) || error is OperationCanceledException)
         {
             SetWindowTextW(status, "本地索引重建未完成。");
-            MessageBoxW(hwnd, error.Message, "重建本地索引", 0x10);
+            WindowIcon.Message(hwnd, error.Message, "重建本地索引", 0x10);
         }
         finally { CancelIndexRebuild(); }
     }

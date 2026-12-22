@@ -50,8 +50,6 @@ internal sealed unsafe partial class CalendarPanel
 
 
 
-    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int MessageBoxW(nint window, string text, string caption, uint type);
 
 
     [DllImport("comctl32", ExactSpelling = true)]

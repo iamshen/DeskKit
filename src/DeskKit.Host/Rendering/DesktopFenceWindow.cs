@@ -119,7 +119,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                         Style = 8, // CS_DBLCLKS
                         Module = module,
                         Procedure = &WindowProc,
-                        Name = windowClass,
+                        Icon = WindowIcon.Large, SmallIcon = WindowIcon.Small, Name = windowClass,
                         Cursor = LoadCursorW(0, 32512)
                     };
                     if (RegisterClassExW(ref wc) == 0)

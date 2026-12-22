@@ -385,7 +385,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     internal static bool IsOperationError(Exception error) => error is SqliteException or IOException or
         UnauthorizedAccessException or Win32Exception or COMException or InvalidOperationException;
 
-    internal static void ShowError(nint owner, Exception error) => MessageBoxW(owner, error.Message, "待办操作失败", 0x10);
+    internal static void ShowError(nint owner, Exception error) => WindowIcon.Message(owner, error.Message, "待办操作失败", 0x10);
 
     private void Add()
     {
@@ -464,6 +464,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         int userOffset = 2 * IntPtr.Size;
         if (message == WmInitDialog)
         {
+            WindowIcon.Apply(hwnd);
             SetWindowLongPtrW(hwnd, userOffset, lParam);
             return 1;
         }
