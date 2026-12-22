@@ -15,7 +15,7 @@ from portable_fixture import prepare_empty_layout
 CLIENT_RECT = api("GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
 TO_SCREEN = api("ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
 REDRAW = api("RedrawWindow", w.BOOL, w.HWND, c.c_void_p, w.HANDLE, w.UINT)
-GET_SCROLL = api("GetScrollPos", c.c_int, w.HWND, c.c_int)
+STYLE = api("GetWindowLongW", w.LONG, w.HWND, c.c_int)
 DPI = api("GetDpiForWindow", w.UINT, w.HWND)
 NATIVE = import_module("note-explorer-drop-sandbox")
 LONG_ROW = "- [ ] <mark>" + "中文字及 English 串接折行 " * 9 + "</mark>"
@@ -77,7 +77,7 @@ def exercise(note, editor, physical, expect_missing):
     NATIVE.wait(lambda: text(editor) == TOGGLED_LONG, "Second checkbox on wrapped row")
     assert text(preview).startswith("☐ 首项\r\n☑ ")
     press(preview, 0x28, physical)
-    NATIVE.wait(lambda: GET_SCROLL(preview, 1) > 0, "Keyboard selection revealed last item")
+    # The preview scrolls internally. Verify by hitting the final checkbox below.
     assert REDRAW(preview, None, None, 0x101)
     bounds = w.RECT()
     assert CLIENT_RECT(preview, c.byref(bounds))
@@ -86,11 +86,11 @@ def exercise(note, editor, physical, expect_missing):
     assert text(editor) == TOGGLED_LONG
     click(preview, first_x, y, physical)
     NATIVE.wait(lambda: text(editor) == TOGGLED_LAST and text(preview).endswith("☐ 尾项"), "Scrolled checkbox click")
-    assert GET_SCROLL(preview, 1) > 0
+    assert not STYLE(preview, -16) & 0x200000
     press(preview, 0x73, physical)  # Return to source.
     NATIVE.wait(lambda: NATIVE.visible(editor), "Return to source")
     assert send(editor, 0xc7, 0, 0) and text(editor) == TOGGLED_LONG  # Standard native Undo.
-    print(f"Checklist interaction passed dpi={DPI(preview)} physical={physical} scroll={GET_SCROLL(preview, 1)}")
+    print(f"Checklist interaction passed dpi={DPI(preview)} physical={physical} last_item_hit=True")
     return TOGGLED_LONG
 
 

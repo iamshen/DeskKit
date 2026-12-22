@@ -30,7 +30,7 @@ print_window = api("PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)
 visible = api("IsWindowVisible", w.BOOL, w.HWND)
 get_dc = api("GetDC", w.HDC, w.HWND)
 release_dc = api("ReleaseDC", c.c_int, w.HWND, w.HDC)
-get_scroll = api("GetScrollPos", c.c_int, w.HWND, c.c_int)
+style = api("GetWindowLongW", w.LONG, w.HWND, c.c_int)
 get_menu = api("GetSystemMenu", w.HMENU, w.HWND, w.BOOL)
 menu_state = api("GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
 create_dc = gdi_api("CreateCompatibleDC", w.HDC, w.HDC)
@@ -194,7 +194,10 @@ def check_highlight(note, editor):
     rows = [y for y in range(bounds.bottom) if highlight in pixels[y * bounds.right:(y + 1) * bounds.right]]
     assert len(rows) > 40 and blue in pixels
     send(preview, 0x100, 0x23, 0)  # End scrolls into the wrapped highlighted range.
-    assert highlight in snapshot(preview) and get_scroll(preview, 1) > 0
+    end = snapshot(preview)
+    assert highlight in end and end != pixels
+    send(preview, 0x100, 0x24, 0)
+    assert snapshot(preview) == pixels
     send(preview, 0x100, 0x73, 0)
     send(note, 0x112, 0x3220, 0)
 
@@ -248,7 +251,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-note-preview-") as tmp:
                 before = snapshot(preview)
                 send(preview, 0x100, 0x22, 0)  # Page Down
                 assert snapshot(preview) != before
-                assert get_scroll(preview, 1) > 0
+                assert not style(preview, -16) & 0x200000  # no WS_VSCROLL
                 send(preview, 0x100, 0x24, 0)  # Home
                 assert snapshot(preview) == before
                 send(note, 0x112, 0x3280, 0)  # 20 DIP

@@ -1,5 +1,10 @@
 # 工程交接
 
+## 2026-12-22 界面验收
+
+- 调整格子大小后 SaveBounds 会重建窗口。拖动结束须按 PID 和标题重新取得格子及按钮句柄再读 MSAA，见 tests/smoke/fence-category-narrow.py。跨进程 EDIT 用 WM_GETTEXT，等子控件初始化完成再检查日历错误焦点。
+- 便签预览以内部偏移滚动。用 note-preview.py 对照 End、Home 前后像素，再用 note-preview-checklist.py --physical 命中滚动后的末项。GetScrollPos 无法反映隐藏滚动条后的实际内容位置。
+
 ## 2026-12-22 Chocolatey 公测推送
 
 - beta05 在审时 beta07 返回 403，前者转为 Exempted 后原包重推成功。FindPackagesById 会漏掉待审的 beta07，须按标签查询精确版本。运行 tests/smoke/wait-chocolatey.ps1 验证跳号、轮询与失败保护。Submitted 仅表示已提交。
