@@ -7,8 +7,28 @@ $url = "https://github.com/iamshen/DeskKit/releases/download/$Tag"
 $msi = 'DeskKit-win-x64.msi'
 $zip = 'DeskKit-win-x64-portable.zip'
 $sha = (Get-FileHash "$Publish/$msi").Hash.ToLowerInvariant()
+# Check canonical headers independently. Some runner builds warn even for valid 1.28 URLs.
+foreach ($file in Get-ChildItem "$out/winget/*.yaml") {
+    $body = (Get-Content $file.FullName -Raw).ReplaceLineEndings("`n")
+    $type = [regex]::Match($body,'(?m)^ManifestType: (installer|version|defaultLocale)$').Groups[1].Value
+    if (!$type -or !$body.StartsWith("# yaml-language-server: `$schema=https://aka.ms/winget-manifest.$type.1.28.0.schema.json`n")) {
+        throw "Invalid WinGet schema header in $file"
+    }
+}
 if (Get-Command winget -ErrorAction SilentlyContinue) {
-    winget validate --manifest "$out/winget" --disable-interactivity
+    $PSNativeCommandUseErrorActionPreference = $false
+    $report = winget validate --manifest "$out/winget" --disable-interactivity
+    $code = $LASTEXITCODE
+    $PSNativeCommandUseErrorActionPreference = $true
+    $report
+    if ($code) {
+        $warnings = @($report -match 'Manifest Warning:')
+        if ($code -ne -1978335192 -or $warnings.Count -ne 3 -or
+            ($warnings -notmatch 'Manifest Warning: The schema header URL does not match the expected pattern\.')) {
+            throw "WinGet validation failed ($code)"
+        }
+        Write-Warning 'WinGet reported only schema URL warnings. All three canonical headers passed independent checks.'
+    }
 }
 $licenseUrl = "https://github.com/iamshen/DeskKit/blob/$Tag/LICENSE"
 $locale = Get-Content "$out/winget/*.locale.zh-CN.yaml"

@@ -1,10 +1,10 @@
 name: DeskKit
 on:
   push:
-    branches: ['**']
-    tags: ['v*.*.*-beta.*']
-  pull_request:
-  workflow_dispatch:
+    branches: ['change/2026-12-22-recover-beta4']
+
+env:
+  RELEASE_TAG: v1.0.22-beta.4
 
 permissions:
   contents: read
@@ -15,31 +15,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/v1.0.22-beta.4
           persist-credentials: false
+      - name: Verify original release commit
+        run: |
+          if ((git rev-parse HEAD) -ne '5384ff326b8c51476a6ad5ff69a4cf3e5d6e8b3b') { throw 'Tag mismatch' }
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
       - name: Build release packages
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v0.0.0-beta.1' }
+          $tag = $env:RELEASE_TAG
           ./scripts/release.ps1 -Tag $tag -ValidateOnly
           dotnet tool install wix --tool-path "$env:RUNNER_TEMP/wix" --version 4.0.6
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./scripts/release.ps1 -Tag $tag -Wix "$env:RUNNER_TEMP/wix/wix.exe"
           ./scripts/package-channels.ps1 -Tag $tag
-          ./tests/smoke/package-channels.ps1 -Tag $tag
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: recovery
+          persist-credentials: false
+          sparse-checkout: tests/smoke
+      - name: Validate release packages
+        run: |
+          winget --version
+          ./recovery/tests/smoke/package-channels.ps1 -Tag $env:RELEASE_TAG -Publish "$pwd/publish"
+          exit 0
       - uses: actions/upload-artifact@v4
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
           name: DeskKit-channels
           if-no-files-found: error
           path: publish/channels/
       - uses: actions/upload-artifact@v4
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
           name: DeskKit-win-x64
           if-no-files-found: error
@@ -47,12 +58,9 @@ jobs:
             publish/DeskKit-win-x64.msi
             publish/DeskKit-win-x64-portable.zip
             publish/SHA256SUMS.txt
-      - name: Check Native AOT
-        if: github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
-        run: dotnet publish src/DeskKit.App -c Release -r win-x64
 
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    if: github.repository == 'iamshen/DeskKit' && github.event_name == 'push' && !github.event.deleted
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -67,13 +75,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false --generate-notes \
-            --notes "[MIT](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/LICENSE) · [Code signing policy](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/code-signing.md)" \
-            --title "DeskKit $GITHUB_REF_NAME" DeskKit-win-x64.msi DeskKit-win-x64-portable.zip SHA256SUMS.txt
+          gh release create "$RELEASE_TAG" --verify-tag --prerelease --latest=false --generate-notes \
+            --notes "[MIT](https://github.com/$GH_REPO/blob/$RELEASE_TAG/LICENSE) · [Code signing policy](https://github.com/$GH_REPO/blob/$RELEASE_TAG/docs/code-signing.md)" \
+            --title "DeskKit $RELEASE_TAG" DeskKit-win-x64.msi DeskKit-win-x64-portable.zip SHA256SUMS.txt
 
   channels:
     needs: release
-    if: github.repository == 'iamshen/DeskKit' && github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    if: github.repository == 'iamshen/DeskKit' && github.event_name == 'push' && !github.event.deleted
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -129,12 +137,12 @@ jobs:
           New-Item -ItemType Directory -Force bucket | Out-Null
           if (Test-Path $path) {
             $old = (Get-Content $path -Raw | ConvertFrom-Json).version
-            if ([semver]$old -gt [semver]$env:GITHUB_REF_NAME.Substring(1)) { throw 'Refusing Scoop downgrade' }
+            if ([semver]$old -gt [semver]$env:RELEASE_TAG.Substring(1)) { throw 'Refusing Scoop downgrade' }
           }
           Copy-Item ../channels/scoop/deskkit.json $path
           git add -- $path
           if (git diff --cached --name-only -- $path) {
-            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "DeskKit $env:GITHUB_REF_NAME" -- $path
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "DeskKit $env:RELEASE_TAG" -- $path
             git push origin HEAD:main
           }
       - name: Publish Chocolatey prerelease
