@@ -244,19 +244,21 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             Item(158, 45, 48, 15, 2, 0x80, "取消", visibleChild | tabStop);
             return stream.ToArray();
         }
-        Item(6, 6, 200, 10, FilterLabelId, 0x82, "筛选待办", visibleChild);
-        Item(6, 17, 138, 110, FilterId, 0x85, "", visibleChild | tabStop | 0x200003);
-        Item(152, 17, 54, 15, NewListId, 0x80, "新建清单…", visibleChild | tabStop);
-        Item(6, 39, 200, 10, InputLabelId, 0x82, "新建待办", visibleChild);
-        Item(6, 50, 200, 15, InputId, 0x81, "", visibleChild | tabStop | 0x80, 0x200);
-        Item(6, 72, 132, 10, ListLabelId, 0x82, "待办清单", visibleChild);
-        Item(6, 85, 200, 130, ListId, 0x83, "", visibleChild | tabStop | 0x200000 | 0x0151, 0x200);
-        Item(102, 68, 38, 15, EditId, 0x80, "编辑…", visibleChild | tabStop);
-        Item(144, 68, 62, 15, MoveId, 0x80, "移到清单…", visibleChild | tabStop);
-        Item(6, 199, 200, 15, FoldCompletedId, 0x80, "展开已完成", 0x40000000 | tabStop);
+        uint labelStyle = desktop ? 0xDu : 0u; // SS_OWNERDRAW
+        uint buttonStyle = desktop ? 0xBu : 0u; // BS_OWNERDRAW
+        Item(6, 6, 200, 10, FilterLabelId, 0x82, "筛选待办", visibleChild | labelStyle);
+        Item(6, 17, 138, 110, FilterId, 0x85, "", visibleChild | tabStop | 0x200003 | (desktop ? 0x210u : 0u)); // CBS_HASSTRINGS | CBS_OWNERDRAWFIXED
+        Item(152, 17, 54, 15, NewListId, 0x80, "新建清单…", visibleChild | tabStop | buttonStyle);
+        Item(6, 39, 200, 10, InputLabelId, 0x82, "新建待办", visibleChild | labelStyle);
+        Item(6, 50, 200, 15, InputId, 0x81, "", visibleChild | tabStop | 0x80 | (desktop ? 0x800000u : 0u), desktop ? 0u : 0x200u);
+        Item(6, 72, 132, 10, ListLabelId, 0x82, "待办清单", visibleChild | labelStyle);
+        Item(6, 85, 200, 130, ListId, 0x83, "", visibleChild | tabStop | 0x200000 | 0x0151, desktop ? 0u : 0x200u);
+        Item(102, 68, 38, 15, EditId, 0x80, "编辑…", visibleChild | tabStop | buttonStyle);
+        Item(144, 68, 62, 15, MoveId, 0x80, "移到清单…", visibleChild | tabStop | buttonStyle);
+        Item(6, 199, 200, 15, FoldCompletedId, 0x80, "展开已完成", 0x40000000 | tabStop | buttonStyle);
         if (desktop)
         {
-            Item(6, 6, 90, 16, DesktopTitleId, 0x82, "待办", visibleChild);
+            Item(6, 6, 90, 16, DesktopTitleId, 0x82, "待办", visibleChild | labelStyle);
             Item(168, 5, 18, 16, DesktopMenuId, 0x80, "待办菜单", visibleChild | tabStop | 0xB);
             Item(188, 5, 18, 16, DesktopCloseId, 0x80, "关闭待办", visibleChild | tabStop | 0xB);
         }
@@ -265,18 +267,17 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 
     private void Layout()
     {
+        if (modern)
+        {
+            LayoutDesktop();
+            return;
+        }
         uint dpi = GetDpiForWindow(window);
         int Dip(int value) => (int)((value * dpi + 48) / 96);
         GetClientRect(window, out var rect);
         int width = Math.Max(1, rect.Right - Dip(24));
-        int top = modern ? 32 : 0;
+        const int top = 0;
         int buttonWidth = Dip(100), buttonX = Math.Max(Dip(12), rect.Right - Dip(12) - buttonWidth);
-        if (modern)
-        {
-            MoveWindow(GetDlgItem(window, DesktopTitleId), Dip(12), Dip(8), Math.Max(1, width - Dip(64)), Dip(20), true);
-            MoveWindow(GetDlgItem(window, DesktopMenuId), rect.Right - Dip(62), Dip(2), Dip(28), Dip(28), true);
-            MoveWindow(GetDlgItem(window, DesktopCloseId), rect.Right - Dip(32), Dip(2), Dip(28), Dip(28), true);
-        }
         MoveWindow(GetDlgItem(window, FilterLabelId), Dip(12), Dip(top + 10), width, Dip(18), true);
         MoveWindow(filter, Dip(12), Dip(top + 30), Math.Max(1, width - buttonWidth - Dip(8)), Dip(180), true);
         MoveWindow(GetDlgItem(window, NewListId), buttonX, Dip(top + 30), buttonWidth, Dip(24), true);
@@ -427,8 +428,17 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 
     private bool Draw(in DrawItem item)
     {
-        if (item.Control != list || item.Index >= items.Count)
+        if (item.Control != list)
             return false;
+        if (item.Index >= items.Count)
+        {
+            if (!modern) return false;
+            var empty = item.Bounds;
+            if (desktopBrush != 0) FillRect(item.Dc, in empty, desktopBrush);
+            if ((item.State & 0x10) != 0)
+                DrawFocusRect(item.Dc, in empty);
+            return true;
+        }
         TodoItem row = items[(int)item.Index];
         var bounds = item.Bounds;
         try
@@ -485,10 +495,13 @@ internal sealed unsafe partial class TodoPanel : IDisposable
                     panel.DrawDesktopAction((int)wParam, in *(DrawItem*)lParam);
                     return 1;
                 }
+                if (panel.modern && panel.DrawDesktopControl((int)wParam, in *(DrawItem*)lParam)) return 1;
                 return panel.Draw(in *(DrawItem*)lParam) ? 1 : 0;
             case 0x111:
                 if (panel.modern && wParam == DesktopMenuId) { panel.placement?.ShowMenu(GetDlgItem(hwnd, DesktopMenuId)); return 1; }
                 if (panel.modern && wParam == DesktopCloseId) { panel.Dispose(); return 1; }
+                if (panel.modern && (int)(wParam & 0xffff) == FilterId && (wParam >> 16) is 1 or 7 or 8)
+                    InvalidateRect(panel.filter, 0, false); // selection, opened, or closed dropdown
                 panel.HandleCommand((int)wParam & 0xffff, (int)(wParam >> 16));
                 return 1;
         }
@@ -499,6 +512,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private static nint ControlProc(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint reference)
     {
         var panel = (TodoPanel)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (panel.modern && panel.HandleDesktopControl(hwnd, message, wParam, lParam, out nint paintResult))
+            return paintResult;
         if (hwnd == panel.input && message is 0x010D or 0x010E)
             panel.composing = message == 0x010D;
         if (message == 0x104 && panel.placement?.Handle(message, wParam, lParam) == true)

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Direct2D;
 using Windows.Win32.Graphics.Direct2D.Common;
+using Windows.Win32.Graphics.DirectWrite;
 using Windows.Win32.Graphics.Gdi;
 
 namespace DeskKit.Host.Rendering;
@@ -21,10 +22,71 @@ public sealed class TodoRowRenderer : IDisposable
 
     public void InvalidatePalette() => palette = null;
     public void Dispose() => rows.Dispose();
+
+    public void DrawControl(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
+        bool button, bool combo, bool highlighted, bool focused, bool disabled)
+    {
+        if (right <= left || bottom <= top) return;
+        var colors = palette ??= FenceTokens.Resolve(new FenceAppearance(), false);
+        rows.Drawing.DrawTodoControl(dc, left, top, right, bottom, dpi, text, button, combo, highlighted, focused, disabled, colors);
+    }
 }
 
 internal sealed unsafe partial class FenceDrawing
 {
+    internal void DrawTodoControl(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
+        bool button, bool combo, bool highlighted, bool focused, bool disabled, in FenceTokens.Colors colors)
+    {
+        int width = right - left, height = bottom - top;
+        Prepare(dc, width, height, dpi);
+        RECT bounds = new() { left = left, top = top, right = right, bottom = bottom };
+        target->BindDC(new HDC(dc), &bounds);
+        float w = width * 96f / dpi, h = height * 96f / dpi;
+        var background = colors.Body;
+        background.a = 1;
+        target->BeginDraw();
+        try
+        {
+            target->Clear(&background);
+            if ((button || highlighted) && w > 2 && h > 2)
+            {
+                var fill = Rounded(1, 1, w - 1, h - 1, 3);
+                SetColor(highlighted && !disabled ? colors.Selection : colors.Border);
+                target->FillRoundedRectangle(&fill, (ID2D1Brush*)brush);
+            }
+            if ((combo || focused) && w > 2 && h > 2)
+            {
+                var outline = Rounded(.5f, .5f, w - .5f, h - .5f, 3);
+                var border = colors.Text;
+                if (!focused) border.a = .45f;
+                SetColor(border);
+                target->DrawRoundedRectangle(&outline, (ID2D1Brush*)brush, 1, null);
+            }
+            var foreground = colors.Text;
+            if (disabled) foreground.a = .45f;
+            float padding = combo ? 8 : button ? 4 : 0;
+            if (button) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            try { Text(text, listText, padding, 0, w - 2 * padding - (combo ? 16 : 0), h, foreground, false); }
+            finally { if (button) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING); }
+            if (combo && w >= 24)
+            {
+                float x = w - 12, y = h / 2;
+                SetColor(foreground);
+                target->DrawLine(new D2D_POINT_2F { x = x - 4, y = y - 2 }, new D2D_POINT_2F { x = x, y = y + 2 }, (ID2D1Brush*)brush, 1, null);
+                target->DrawLine(new D2D_POINT_2F { x = x, y = y + 2 }, new D2D_POINT_2F { x = x + 4, y = y - 2 }, (ID2D1Brush*)brush, 1, null);
+            }
+        }
+        finally
+        {
+            try { target->EndDraw(null, null); }
+            catch (COMException error) when (error.HResult == unchecked((int)0x8899000C))
+            {
+                ReleaseTarget();
+                throw;
+            }
+        }
+    }
+
     internal void DrawTodoRow(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
         bool completed, bool selected, int priority, string deadline, in FenceTokens.Colors colors)
     {
