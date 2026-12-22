@@ -56,6 +56,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             finally
             {
                 center.CancelIndexRebuild();
+                center.ReleaseSettingsAppearance();
                 active = 0;
                 state.Free();
                 TrayIcon.ScheduleIdleReclaim();
@@ -230,7 +231,9 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         int offset = 2 * IntPtr.Size;
         if (message == 0x2B && wp == NavigationId)
         {
-            DrawNavigation(*(NavigationItem*)lp);
+            nint navigationState = GetWindowLongPtrW(hwnd, offset);
+            bool detailPage = navigationState != 0 && ((SettingsCenter)GCHandle.FromIntPtr(navigationState).Target!).selectedPage > AboutPage;
+            DrawNavigation(*(NavigationItem*)lp, detailPage);
             return 1;
         }
         if (message == 0x110)
@@ -241,9 +244,49 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             var center = (SettingsCenter)GCHandle.FromIntPtr(lp).Target!;
             CheckDlgButton(hwnd, 104, center.loginEnabled ? 1u : 0u);
             CheckDlgButton(hwnd, ConflictDetectionSettingId, center.originalConflictDetection ? 1u : 0u);
+            center.sidebarBrush = CreateSolidBrush(SidebarColor);
             center.InitializeNavigation(hwnd);
             return 1;
         }
+        if (message is 0x14 or 0x134 or RefreshDpiMessage)
+        {
+            nint appearanceState = GetWindowLongPtrW(hwnd, offset);
+            if (appearanceState != 0)
+            {
+                var center = (SettingsCenter)GCHandle.FromIntPtr(appearanceState).Target!;
+                if (message == 0x14) // WM_ERASEBKGND
+                {
+                    center.DrawSettingsBackground(hwnd, (nint)wp);
+                    return 1;
+                }
+                if (message == 0x134 && lp == GetDlgItem(hwnd, NavigationId)) // WM_CTLCOLORLISTBOX
+                {
+                    nint brush = center.SidebarBrush;
+                    if (brush != 0)
+                    {
+                        SetBkColor((nint)wp, SystemContrast() ? GetSysColor(5) : SidebarColor);
+                        return brush;
+                    }
+                }
+                if (message == RefreshDpiMessage)
+                {
+                    center.ApplyHeadingFonts(hwnd);
+                    foreach (int id in new[] { ThemeModeId, MaterialId, PaletteId, IconSizeId, EdgeDistanceId, DelayId,
+                        TextSizeId, FontFamilyId, NoteDefaultColorId, NoteDefaultSizeId })
+                    {
+                        nint combo = GetDlgItem(hwnd, id);
+                        if (combo != 0) SetComboItemHeight(combo);
+                    }
+                    nint navigation = GetDlgItem(hwnd, NavigationId);
+                    SendMessageW(navigation, 0x1A0, 0, (nint)(36 * GetDpiForWindow(hwnd) / 96));
+                    InvalidateRect(hwnd, 0, true);
+                    InvalidateRect(navigation, 0, true);
+                    return 1;
+                }
+            }
+        }
+        if (message == 0x2E0) // Let the system resize the native dialog before refreshing its custom metrics.
+            PostMessageW(hwnd, RefreshDpiMessage, 0, 0);
         if (message is 0x136 or 0x138 or 0x135) // dialog, static text and buttons
         {
             SetBkColor((nint)wp, GetSysColor(5));
