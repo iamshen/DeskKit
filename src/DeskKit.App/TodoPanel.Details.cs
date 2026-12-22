@@ -57,6 +57,7 @@ internal sealed unsafe partial class TodoPanel
         if (message == WmInitDialog)
         {
             WindowIcon.Apply(hwnd);
+            NativeControls.Attach(hwnd);
             SetWindowLongPtrW(hwnd, offset, lParam);
             var prompt = (DetailsPrompt)GCHandle.FromIntPtr(lParam).Target!;
             SetWindowTextW(GetDlgItem(hwnd, InputId), prompt.Content);

@@ -48,6 +48,7 @@ internal sealed unsafe partial class TrayIcon
         {
             case 0x110: // WM_INITDIALOG
                 WindowIcon.Apply(hwnd);
+                NativeControls.Attach(hwnd);
                 SetWindowLongPtrW(hwnd, DialogUser, lParam);
                 FitReminder(hwnd, (ReminderDialogState*)lParam);
                 SetFocus(GetDlgItem(hwnd, ReminderAcknowledge));

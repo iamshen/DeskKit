@@ -46,7 +46,7 @@ internal sealed unsafe partial class SettingsCenter
                 AddCombo(template, TargetId, "目标分类（新格子 ID 将在下次整理时创建）", 38, editable: true);
                 AddCombo(template, MatchId, "匹配方式", 67);
                 AddEditor(template, ExtensionId, "文件扩展名（每行一个）", 96, 28, 130);
-                template.Item(145, 96, 102, 11, PresetId - 1, 0x82, "追加扩展名", Child);
+                template.Item(145, 96, 102, 10, PresetId - 1, 0x82, "追加扩展名", Child);
                 template.Item(145, 107, 60, 80, PresetId, 0x85, "", Child | Tab | 3);
                 template.Item(209, 107, 38, 15, AppendId, 0x80, "添加", Child | Tab);
                 AddEditor(template, PatternId, "文件名通配符（每行一个）", 139, 28);
@@ -64,14 +64,14 @@ internal sealed unsafe partial class SettingsCenter
 
         private static void AddEditor(NativeDialogTemplate template, ushort id, string label, short top, short height, short width = 238)
         {
-            template.Item(9, top, width, 11, (ushort)(id - 1), 0x82, label, Child);
+            template.Item(9, top, width, 10, (ushort)(id - 1), 0x82, label, Child);
             uint style = height == 14 ? 0x80u : 0x002010c4;
             template.Item(9, (short)(top + 11), width, height, id, 0x81, "", Child | Tab | style, 0x200);
         }
 
         private static void AddCombo(NativeDialogTemplate template, ushort id, string label, short top, bool editable = false)
         {
-            template.Item(9, top, 238, 11, (ushort)(id - 1), 0x82, label, Child);
+            template.Item(9, top, 238, 10, (ushort)(id - 1), 0x82, label, Child);
             template.Item(9, (short)(top + 11), 238, 70, id, 0x85, "", Child | Tab | 0x00200000 | (editable ? 2u : 3u));
         }
 
@@ -189,6 +189,7 @@ internal sealed unsafe partial class SettingsCenter
             if (message == 0x110) // WM_INITDIALOG
             {
                 WindowIcon.Apply(hwnd);
+                NativeControls.Attach(hwnd);
                 SetWindowLongPtrW(hwnd, offset, lp);
                 ((OrganizationRuleEditor)GCHandle.FromIntPtr(lp).Target!).Populate(hwnd);
                 return 1;

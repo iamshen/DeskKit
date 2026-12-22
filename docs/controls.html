@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskKit · 原生控件实拍</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:78px}body{margin:auto;padding:36px 4vw 80px;max-width:1600px;background:#f5f7fa;color:#172637;font:15px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif}
+h1{font-size:clamp(28px,4vw,42px);margin:8px 0 12px;line-height:1.25}h2{font-size:25px;margin:38px 0 4px}h3{font-size:18px;margin:0 0 16px}small{font-weight:600;color:#456083;letter-spacing:.08em}p{color:#4b5e76;margin:0 0 16px;max-width:78em}
+nav{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:#f5f7faf5;padding:16px 0;border-bottom:1px solid #d2dbe6;z-index:2}
+a{color:#20549a;text-decoration:none}a:hover{text-decoration:underline}article{background:#fff;padding:20px 24px 26px;border-radius:14px;border:1px solid #dfe6ee;margin:14px 0;break-inside:avoid}
+h3 small{font-size:13px;margin-right:14px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}figure{margin:0}figcaption{font-size:13px;color:#516783;margin-bottom:6px}
+img{max-width:100%;height:auto;display:block}footer{margin-top:32px;padding:18px 0}li{margin:6px 0}summary{cursor:pointer;color:#20549a}details{margin:16px 0}
+@media(max-width:770px){body{padding:22px 12px}nav{position:static}article{padding:14px}div{grid-template-columns:1fr}html{scroll-padding-top:8px}}@media print{nav{display:none}}
+</style></head>
+<body id="top"><header><small>DESKKIT　 /　WINDOWS 11　 /　2026.12.22</small><h1>原生控件实拍对照</h1>
+<p>38 组优化前后对照，23 组缩放模拟，6 组系统高对比复核。点击截图查看原始尺寸。</p>
+<details><summary>拍摄条件与验证方式</summary><ul>
+<li>原版取自 db6cc74。优化前后均在 Windows 11 断网沙盒中打开应用，使用独立便携数据。系统实际 96 DPI。拍摄时保留标题、窗口边缘和焦点，时间、光标和窗口位置可能有差异。</li>
+<li>设置由托盘进入，其余表单从相关组件或独立预览入口打开。按钮按下使用 BM_SETSTATE，焦点和热区从原生子窗口触发。分类目标是可编辑下拉框，内部编辑区不计作重叠。</li>
+<li>125% 和 150% 使用隔离构建模拟应用布局。控件换算为 120 和 144 DPI，原生模板用 11 和 14 pt 近似。标题栏、系统菜单和滚动条仍按系统 DPI 绘制。无法替代物理屏幕、跨屏及完整读屏验收。</li>
+<li>系统高对比由隔离来宾启用并读回。原生系统任务对话框、文件选择器、自绘桌面组件及其正文编辑区不套用表单外观。</li></ul></details></header>
+<nav><a href="#s0">设置中心</a><a href="#s1">交互反馈</a><a href="#s2">分类与格子</a><a href="#s3">待办与日历</a><a href="#s4">便签</a><a href="#scaled">缩放模拟</a><a href="#contrast">高对比</a><a href="#top">回到顶部</a></nav>
+<section id="s0"><h2>设置中心</h2><p>六个页面和一份实际规则。检查主次操作、复选框与文本基线，以及无可操作规则时的禁用状态。</p>
+<article id="settings0"><h3><small>01</small>常用</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/settings0.png"><img loading="lazy" alt="常用 · 优化前" src="images/controls/before/settings0.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/settings0.png"><img loading="lazy" alt="常用 · 优化后" src="images/controls/after/settings0.png"></a></figure></div></article>
+<article id="settings391"><h3><small>02</small>外观与格子</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/settings391.png"><img loading="lazy" alt="外观与格子 · 优化前" src="images/controls/before/settings391.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/settings391.png"><img loading="lazy" alt="外观与格子 · 优化后" src="images/controls/after/settings391.png"></a></figure></div></article>
+<article id="settings392"><h3><small>03</small>轻办公组件</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/settings392.png"><img loading="lazy" alt="轻办公组件 · 优化前" src="images/controls/before/settings392.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/settings392.png"><img loading="lazy" alt="轻办公组件 · 优化后" src="images/controls/after/settings392.png"></a></figure></div></article>
+<article id="settings1"><h3><small>04</small>桌面整理 · 空列表</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/settings1.png"><img loading="lazy" alt="桌面整理 · 空列表 · 优化前" src="images/controls/before/settings1.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/settings1.png"><img loading="lazy" alt="桌面整理 · 空列表 · 优化后" src="images/controls/after/settings1.png"></a></figure></div></article>
+<article id="settings-rules"><h3><small>05</small>桌面整理 · 已有规则</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/settings-rules.png"><img loading="lazy" alt="桌面整理 · 已有规则 · 优化前" src="images/controls/before/settings-rules.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/settings-rules.png"><img loading="lazy" alt="桌面整理 · 已有规则 · 优化后" src="images/controls/after/settings-rules.png"></a></figure></div></article>
+<article id="settings2"><h3><small>06</small>快捷搜索</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/settings2.png"><img loading="lazy" alt="快捷搜索 · 优化前" src="images/controls/before/settings2.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/settings2.png"><img loading="lazy" alt="快捷搜索 · 优化后" src="images/controls/after/settings2.png"></a></figure></div></article>
+<article id="settings3"><h3><small>07</small>关于</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/settings3.png"><img loading="lazy" alt="关于 · 优化前" src="images/controls/before/settings3.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/settings3.png"><img loading="lazy" alt="关于 · 优化后" src="images/controls/after/settings3.png"></a></figure></div></article></section>
+<section id="s1"><h2>交互反馈</h2><p>主按钮保留一个强调色。选中状态有勾选符号，键盘焦点有独立轮廓。下拉列表仍由 Windows 绘制。</p>
+<article id="over-1"><h3><small>08</small>保存 · 悬停</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/over-1.png"><img loading="lazy" alt="保存 · 悬停 · 优化前" src="images/controls/before/over-1.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/over-1.png"><img loading="lazy" alt="保存 · 悬停 · 优化后" src="images/controls/after/over-1.png"></a></figure></div></article>
+<article id="over-2"><h3><small>09</small>取消 · 悬停</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/over-2.png"><img loading="lazy" alt="取消 · 悬停 · 优化前" src="images/controls/before/over-2.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/over-2.png"><img loading="lazy" alt="取消 · 悬停 · 优化后" src="images/controls/after/over-2.png"></a></figure></div></article>
+<article id="press"><h3><small>10</small>保存 · 按下</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/press.png"><img loading="lazy" alt="保存 · 按下 · 优化前" src="images/controls/before/press.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/press.png"><img loading="lazy" alt="保存 · 按下 · 优化后" src="images/controls/after/press.png"></a></figure></div></article>
+<article id="unchecked"><h3><small>11</small>键盘焦点与从属项禁用</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/unchecked.png"><img loading="lazy" alt="键盘焦点与从属项禁用 · 优化前" src="images/controls/before/unchecked.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/unchecked.png"><img loading="lazy" alt="键盘焦点与从属项禁用 · 优化后" src="images/controls/after/unchecked.png"></a></figure></div></article>
+<article id="field-focus"><h3><small>12</small>快捷键 · 输入焦点</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/field-focus.png"><img loading="lazy" alt="快捷键 · 输入焦点 · 优化前" src="images/controls/before/field-focus.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/field-focus.png"><img loading="lazy" alt="快捷键 · 输入焦点 · 优化后" src="images/controls/after/field-focus.png"></a></figure></div></article>
+<article id="over-152"><h3><small>13</small>输入框 · 悬停</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/over-152.png"><img loading="lazy" alt="输入框 · 悬停 · 优化前" src="images/controls/before/over-152.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/over-152.png"><img loading="lazy" alt="输入框 · 悬停 · 优化后" src="images/controls/after/over-152.png"></a></figure></div></article>
+<article id="multi-focus"><h3><small>14</small>多行目录 · 输入焦点</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/multi-focus.png"><img loading="lazy" alt="多行目录 · 输入焦点 · 优化前" src="images/controls/before/multi-focus.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/multi-focus.png"><img loading="lazy" alt="多行目录 · 输入焦点 · 优化后" src="images/controls/after/multi-focus.png"></a></figure></div></article>
+<article id="dropdown"><h3><small>15</small>下拉框 · 展开</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/dropdown.png"><img loading="lazy" alt="下拉框 · 展开 · 优化前" src="images/controls/before/dropdown.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/dropdown.png"><img loading="lazy" alt="下拉框 · 展开 · 优化后" src="images/controls/after/dropdown.png"></a></figure></div></article></section>
+<section id="s2"><h2>分类与格子</h2><p>分类目标允许手动输入，自带的编辑器只保留一层外框。格子表单沿用原来的项目顺序和按钮尺寸。</p>
+<article id="rule-new"><h3><small>16</small>新建规则</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/rule-new.png"><img loading="lazy" alt="新建规则 · 优化前" src="images/controls/before/rule-new.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/rule-new.png"><img loading="lazy" alt="新建规则 · 优化后" src="images/controls/after/rule-new.png"></a></figure></div></article>
+<article id="editable"><h3><small>17</small>可编辑下拉框 · 输入</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/editable.png"><img loading="lazy" alt="可编辑下拉框 · 输入 · 优化前" src="images/controls/before/editable.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/editable.png"><img loading="lazy" alt="可编辑下拉框 · 输入 · 优化后" src="images/controls/after/editable.png"></a></figure></div></article>
+<article id="rule-edit"><h3><small>18</small>编辑规则</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/rule-edit.png"><img loading="lazy" alt="编辑规则 · 优化前" src="images/controls/before/rule-edit.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/rule-edit.png"><img loading="lazy" alt="编辑规则 · 优化后" src="images/controls/after/rule-edit.png"></a></figure></div></article>
+<article id="rename"><h3><small>19</small>重命名格子</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/rename.png"><img loading="lazy" alt="重命名格子 · 优化前" src="images/controls/before/rename.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/rename.png"><img loading="lazy" alt="重命名格子 · 优化后" src="images/controls/after/rename.png"></a></figure></div></article>
+<article id="filter"><h3><small>20</small>格内搜索</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/filter.png"><img loading="lazy" alt="格内搜索 · 优化前" src="images/controls/before/filter.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/filter.png"><img loading="lazy" alt="格内搜索 · 优化后" src="images/controls/after/filter.png"></a></figure></div></article>
+<article id="alpha"><h3><small>21</small>格子不透明度</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/alpha.png"><img loading="lazy" alt="格子不透明度 · 优化前" src="images/controls/before/alpha.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/alpha.png"><img loading="lazy" alt="格子不透明度 · 优化后" src="images/controls/after/alpha.png"></a></figure></div></article></section>
+<section id="s3"><h2>待办与日历</h2><p>独立窗口的导航操作使用普通按钮。提醒正文保留原生只读区域，确认是单一主要动作。</p>
+<article id="preview-todo"><h3><small>22</small>独立待办</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/preview-todo.png"><img loading="lazy" alt="独立待办 · 优化前" src="images/controls/before/preview-todo.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/preview-todo.png"><img loading="lazy" alt="独立待办 · 优化后" src="images/controls/after/preview-todo.png"></a></figure></div></article>
+<article id="new-list"><h3><small>23</small>新建清单</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/new-list.png"><img loading="lazy" alt="新建清单 · 优化前" src="images/controls/before/new-list.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/new-list.png"><img loading="lazy" alt="新建清单 · 优化后" src="images/controls/after/new-list.png"></a></figure></div></article>
+<article id="move-list"><h3><small>24</small>移动到清单</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/move-list.png"><img loading="lazy" alt="移动到清单 · 优化前" src="images/controls/before/move-list.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/move-list.png"><img loading="lazy" alt="移动到清单 · 优化后" src="images/controls/after/move-list.png"></a></figure></div></article>
+<article id="todo-edit"><h3><small>25</small>编辑待办</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/todo-edit.png"><img loading="lazy" alt="编辑待办 · 优化前" src="images/controls/before/todo-edit.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/todo-edit.png"><img loading="lazy" alt="编辑待办 · 优化后" src="images/controls/after/todo-edit.png"></a></figure></div></article>
+<article id="todo-screen"><h3><small>26</small>固定待办显示器</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/todo-screen.png"><img loading="lazy" alt="固定待办显示器 · 优化前" src="images/controls/before/todo-screen.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/todo-screen.png"><img loading="lazy" alt="固定待办显示器 · 优化后" src="images/controls/after/todo-screen.png"></a></figure></div></article>
+<article id="todoquiet"><h3><small>27</small>待办提醒</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/todoquiet.png"><img loading="lazy" alt="待办提醒 · 优化前" src="images/controls/before/todoquiet.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/todoquiet.png"><img loading="lazy" alt="待办提醒 · 优化后" src="images/controls/after/todoquiet.png"></a></figure></div></article>
+<article id="preview-calendar"><h3><small>28</small>独立月历</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/preview-calendar.png"><img loading="lazy" alt="独立月历 · 优化前" src="images/controls/before/preview-calendar.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/preview-calendar.png"><img loading="lazy" alt="独立月历 · 优化后" src="images/controls/after/preview-calendar.png"></a></figure></div></article>
+<article id="calendar-screen"><h3><small>29</small>固定月历显示器</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/calendar-screen.png"><img loading="lazy" alt="固定月历显示器 · 优化前" src="images/controls/before/calendar-screen.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/calendar-screen.png"><img loading="lazy" alt="固定月历显示器 · 优化后" src="images/controls/after/calendar-screen.png"></a></figure></div></article>
+<article id="event-new"><h3><small>30</small>新建日程</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/event-new.png"><img loading="lazy" alt="新建日程 · 优化前" src="images/controls/before/event-new.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/event-new.png"><img loading="lazy" alt="新建日程 · 优化后" src="images/controls/after/event-new.png"></a></figure></div></article>
+<article id="event-invalid"><h3><small>31</small>日程校验</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/event-invalid.png"><img loading="lazy" alt="日程校验 · 优化前" src="images/controls/before/event-invalid.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/event-invalid.png"><img loading="lazy" alt="日程校验 · 优化后" src="images/controls/after/event-invalid.png"></a></figure></div></article>
+<article id="date"><h3><small>32</small>倒数日或纪念日</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/date.png"><img loading="lazy" alt="倒数日或纪念日 · 优化前" src="images/controls/before/date.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/date.png"><img loading="lazy" alt="倒数日或纪念日 · 优化后" src="images/controls/after/date.png"></a></figure></div></article>
+<article id="date-error"><h3><small>33</small>无效日期</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/date-error.png"><img loading="lazy" alt="无效日期 · 优化前" src="images/controls/before/date-error.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/date-error.png"><img loading="lazy" alt="无效日期 · 优化后" src="images/controls/after/date-error.png"></a></figure></div></article>
+<article id="name-error"><h3><small>34</small>名称为空</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/name-error.png"><img loading="lazy" alt="名称为空 · 优化前" src="images/controls/before/name-error.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/name-error.png"><img loading="lazy" alt="名称为空 · 优化后" src="images/controls/after/name-error.png"></a></figure></div></article></section>
+<section id="s4"><h2>便签</h2><p>仅调整工具表单，保留便签正文编辑和原有列表项。</p>
+<article id="note-alpha"><h3><small>35</small>便签不透明度</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/note-alpha.png"><img loading="lazy" alt="便签不透明度 · 优化前" src="images/controls/before/note-alpha.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/note-alpha.png"><img loading="lazy" alt="便签不透明度 · 优化后" src="images/controls/after/note-alpha.png"></a></figure></div></article>
+<article id="note-all"><h3><small>36</small>全部便签</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/note-all.png"><img loading="lazy" alt="全部便签 · 优化前" src="images/controls/before/note-all.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/note-all.png"><img loading="lazy" alt="全部便签 · 优化后" src="images/controls/after/note-all.png"></a></figure></div></article>
+<article id="note-bin"><h3><small>37</small>便签回收站</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/note-bin.png"><img loading="lazy" alt="便签回收站 · 优化前" src="images/controls/before/note-bin.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/note-bin.png"><img loading="lazy" alt="便签回收站 · 优化后" src="images/controls/after/note-bin.png"></a></figure></div></article>
+<article id="note-screen"><h3><small>38</small>固定便签显示器</h3>
+<div><figure><figcaption>优化前</figcaption><a href="images/controls/before/note-screen.png"><img loading="lazy" alt="固定便签显示器 · 优化前" src="images/controls/before/note-screen.png"></a></figure>
+<figure><figcaption>优化后</figcaption><a href="images/controls/after/note-screen.png"><img loading="lazy" alt="固定便签显示器 · 优化后" src="images/controls/after/note-screen.png"></a></figure></div></article></section>
+<section id="scaled"><h2>缩放模拟</h2><p>两侧均为优化后。主要观察选项文字、紧凑输入框和焦点轮廓。</p>
+<article id="scaled-settings0"><h3><small>39</small>常用</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/settings0.png"><img loading="lazy" alt="常用 · 模拟 125%" src="images/controls/125/settings0.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/settings0.png"><img loading="lazy" alt="常用 · 模拟 150%" src="images/controls/150/settings0.png"></a></figure></div></article>
+<article id="scaled-settings391"><h3><small>40</small>外观与格子</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/settings391.png"><img loading="lazy" alt="外观与格子 · 模拟 125%" src="images/controls/125/settings391.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/settings391.png"><img loading="lazy" alt="外观与格子 · 模拟 150%" src="images/controls/150/settings391.png"></a></figure></div></article>
+<article id="scaled-settings392"><h3><small>41</small>轻办公组件</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/settings392.png"><img loading="lazy" alt="轻办公组件 · 模拟 125%" src="images/controls/125/settings392.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/settings392.png"><img loading="lazy" alt="轻办公组件 · 模拟 150%" src="images/controls/150/settings392.png"></a></figure></div></article>
+<article id="scaled-settings1"><h3><small>42</small>桌面整理 · 空列表</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/settings1.png"><img loading="lazy" alt="桌面整理 · 空列表 · 模拟 125%" src="images/controls/125/settings1.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/settings1.png"><img loading="lazy" alt="桌面整理 · 空列表 · 模拟 150%" src="images/controls/150/settings1.png"></a></figure></div></article>
+<article id="scaled-settings-rules"><h3><small>43</small>桌面整理 · 已有规则</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/settings-rules.png"><img loading="lazy" alt="桌面整理 · 已有规则 · 模拟 125%" src="images/controls/125/settings-rules.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/settings-rules.png"><img loading="lazy" alt="桌面整理 · 已有规则 · 模拟 150%" src="images/controls/150/settings-rules.png"></a></figure></div></article>
+<article id="scaled-settings2"><h3><small>44</small>快捷搜索</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/settings2.png"><img loading="lazy" alt="快捷搜索 · 模拟 125%" src="images/controls/125/settings2.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/settings2.png"><img loading="lazy" alt="快捷搜索 · 模拟 150%" src="images/controls/150/settings2.png"></a></figure></div></article>
+<article id="scaled-settings3"><h3><small>45</small>关于</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/settings3.png"><img loading="lazy" alt="关于 · 模拟 125%" src="images/controls/125/settings3.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/settings3.png"><img loading="lazy" alt="关于 · 模拟 150%" src="images/controls/150/settings3.png"></a></figure></div></article>
+<article id="scaled-over-1"><h3><small>46</small>保存 · 悬停</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/over-1.png"><img loading="lazy" alt="保存 · 悬停 · 模拟 125%" src="images/controls/125/over-1.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/over-1.png"><img loading="lazy" alt="保存 · 悬停 · 模拟 150%" src="images/controls/150/over-1.png"></a></figure></div></article>
+<article id="scaled-over-2"><h3><small>47</small>取消 · 悬停</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/over-2.png"><img loading="lazy" alt="取消 · 悬停 · 模拟 125%" src="images/controls/125/over-2.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/over-2.png"><img loading="lazy" alt="取消 · 悬停 · 模拟 150%" src="images/controls/150/over-2.png"></a></figure></div></article>
+<article id="scaled-press"><h3><small>48</small>保存 · 按下</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/press.png"><img loading="lazy" alt="保存 · 按下 · 模拟 125%" src="images/controls/125/press.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/press.png"><img loading="lazy" alt="保存 · 按下 · 模拟 150%" src="images/controls/150/press.png"></a></figure></div></article>
+<article id="scaled-unchecked"><h3><small>49</small>键盘焦点与从属项禁用</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/unchecked.png"><img loading="lazy" alt="键盘焦点与从属项禁用 · 模拟 125%" src="images/controls/125/unchecked.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/unchecked.png"><img loading="lazy" alt="键盘焦点与从属项禁用 · 模拟 150%" src="images/controls/150/unchecked.png"></a></figure></div></article>
+<article id="scaled-field-focus"><h3><small>50</small>快捷键 · 输入焦点</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/field-focus.png"><img loading="lazy" alt="快捷键 · 输入焦点 · 模拟 125%" src="images/controls/125/field-focus.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/field-focus.png"><img loading="lazy" alt="快捷键 · 输入焦点 · 模拟 150%" src="images/controls/150/field-focus.png"></a></figure></div></article>
+<article id="scaled-over-152"><h3><small>51</small>输入框 · 悬停</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/over-152.png"><img loading="lazy" alt="输入框 · 悬停 · 模拟 125%" src="images/controls/125/over-152.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/over-152.png"><img loading="lazy" alt="输入框 · 悬停 · 模拟 150%" src="images/controls/150/over-152.png"></a></figure></div></article>
+<article id="scaled-multi-focus"><h3><small>52</small>多行目录 · 输入焦点</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/multi-focus.png"><img loading="lazy" alt="多行目录 · 输入焦点 · 模拟 125%" src="images/controls/125/multi-focus.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/multi-focus.png"><img loading="lazy" alt="多行目录 · 输入焦点 · 模拟 150%" src="images/controls/150/multi-focus.png"></a></figure></div></article>
+<article id="scaled-dropdown"><h3><small>53</small>下拉框 · 展开</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/dropdown.png"><img loading="lazy" alt="下拉框 · 展开 · 模拟 125%" src="images/controls/125/dropdown.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/dropdown.png"><img loading="lazy" alt="下拉框 · 展开 · 模拟 150%" src="images/controls/150/dropdown.png"></a></figure></div></article>
+<article id="scaled-rule-new"><h3><small>54</small>新建规则</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/rule-new.png"><img loading="lazy" alt="新建规则 · 模拟 125%" src="images/controls/125/rule-new.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/rule-new.png"><img loading="lazy" alt="新建规则 · 模拟 150%" src="images/controls/150/rule-new.png"></a></figure></div></article>
+<article id="scaled-editable"><h3><small>55</small>可编辑下拉框 · 输入</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/editable.png"><img loading="lazy" alt="可编辑下拉框 · 输入 · 模拟 125%" src="images/controls/125/editable.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/editable.png"><img loading="lazy" alt="可编辑下拉框 · 输入 · 模拟 150%" src="images/controls/150/editable.png"></a></figure></div></article>
+<article id="scaled-rule-edit"><h3><small>56</small>编辑规则</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/rule-edit.png"><img loading="lazy" alt="编辑规则 · 模拟 125%" src="images/controls/125/rule-edit.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/rule-edit.png"><img loading="lazy" alt="编辑规则 · 模拟 150%" src="images/controls/150/rule-edit.png"></a></figure></div></article>
+<article id="scaled-todo-edit"><h3><small>57</small>编辑待办</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/todo-edit.png"><img loading="lazy" alt="编辑待办 · 模拟 125%" src="images/controls/125/todo-edit.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/todo-edit.png"><img loading="lazy" alt="编辑待办 · 模拟 150%" src="images/controls/150/todo-edit.png"></a></figure></div></article>
+<article id="scaled-event-new"><h3><small>58</small>新建日程</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/event-new.png"><img loading="lazy" alt="新建日程 · 模拟 125%" src="images/controls/125/event-new.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/event-new.png"><img loading="lazy" alt="新建日程 · 模拟 150%" src="images/controls/150/event-new.png"></a></figure></div></article>
+<article id="scaled-event-invalid"><h3><small>59</small>日程校验</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/event-invalid.png"><img loading="lazy" alt="日程校验 · 模拟 125%" src="images/controls/125/event-invalid.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/event-invalid.png"><img loading="lazy" alt="日程校验 · 模拟 150%" src="images/controls/150/event-invalid.png"></a></figure></div></article>
+<article id="scaled-note-all"><h3><small>60</small>全部便签</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/note-all.png"><img loading="lazy" alt="全部便签 · 模拟 125%" src="images/controls/125/note-all.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/note-all.png"><img loading="lazy" alt="全部便签 · 模拟 150%" src="images/controls/150/note-all.png"></a></figure></div></article>
+<article id="scaled-note-bin"><h3><small>61</small>便签回收站</h3>
+<div><figure><figcaption>模拟 125%</figcaption><a href="images/controls/125/note-bin.png"><img loading="lazy" alt="便签回收站 · 模拟 125%" src="images/controls/125/note-bin.png"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/controls/150/note-bin.png"><img loading="lazy" alt="便签回收站 · 模拟 150%" src="images/controls/150/note-bin.png"></a></figure></div></article></section>
+<section id="contrast"><h2>系统高对比</h2><p>右侧为 Windows 高对比主题，使用原生系统绘制。</p>
+<article id="hc-settings0"><h3><small>62</small>常用</h3>
+<div><figure><figcaption>默认外观</figcaption><a href="images/controls/after/settings0.png"><img loading="lazy" alt="常用 · 默认外观" src="images/controls/after/settings0.png"></a></figure>
+<figure><figcaption>系统高对比</figcaption><a href="images/controls/contrast/settings0.png"><img loading="lazy" alt="常用 · 系统高对比" src="images/controls/contrast/settings0.png"></a></figure></div></article>
+<article id="hc-settings391"><h3><small>63</small>外观与格子</h3>
+<div><figure><figcaption>默认外观</figcaption><a href="images/controls/after/settings391.png"><img loading="lazy" alt="外观与格子 · 默认外观" src="images/controls/after/settings391.png"></a></figure>
+<figure><figcaption>系统高对比</figcaption><a href="images/controls/contrast/settings391.png"><img loading="lazy" alt="外观与格子 · 系统高对比" src="images/controls/contrast/settings391.png"></a></figure></div></article>
+<article id="hc-settings392"><h3><small>64</small>轻办公组件</h3>
+<div><figure><figcaption>默认外观</figcaption><a href="images/controls/after/settings392.png"><img loading="lazy" alt="轻办公组件 · 默认外观" src="images/controls/after/settings392.png"></a></figure>
+<figure><figcaption>系统高对比</figcaption><a href="images/controls/contrast/settings392.png"><img loading="lazy" alt="轻办公组件 · 系统高对比" src="images/controls/contrast/settings392.png"></a></figure></div></article>
+<article id="hc-settings1"><h3><small>65</small>桌面整理 · 空列表</h3>
+<div><figure><figcaption>默认外观</figcaption><a href="images/controls/after/settings1.png"><img loading="lazy" alt="桌面整理 · 空列表 · 默认外观" src="images/controls/after/settings1.png"></a></figure>
+<figure><figcaption>系统高对比</figcaption><a href="images/controls/contrast/settings1.png"><img loading="lazy" alt="桌面整理 · 空列表 · 系统高对比" src="images/controls/contrast/settings1.png"></a></figure></div></article>
+<article id="hc-settings2"><h3><small>66</small>快捷搜索</h3>
+<div><figure><figcaption>默认外观</figcaption><a href="images/controls/after/settings2.png"><img loading="lazy" alt="快捷搜索 · 默认外观" src="images/controls/after/settings2.png"></a></figure>
+<figure><figcaption>系统高对比</figcaption><a href="images/controls/contrast/settings2.png"><img loading="lazy" alt="快捷搜索 · 系统高对比" src="images/controls/contrast/settings2.png"></a></figure></div></article>
+<article id="hc-settings3"><h3><small>67</small>关于</h3>
+<div><figure><figcaption>默认外观</figcaption><a href="images/controls/after/settings3.png"><img loading="lazy" alt="关于 · 默认外观" src="images/controls/after/settings3.png"></a></figure>
+<figure><figcaption>系统高对比</figcaption><a href="images/controls/contrast/settings3.png"><img loading="lazy" alt="关于 · 系统高对比" src="images/controls/contrast/settings3.png"></a></figure></div></article></section>
+<footer><a href="#top">返回顶部</a></footer></body></html>

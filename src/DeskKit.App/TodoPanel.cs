@@ -102,6 +102,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             placement = new(window, directory, "todo_window", "待办", desktopHosted);
             placement.Initialize();
             if (modern) InitializeDesktop();
+            else NativeControls.Attach(window, emphasizeDefault: false);
         }
         catch
         {
@@ -286,8 +287,9 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         MoveWindow(GetDlgItem(window, NewListId), buttonX, Dip(top + 30), buttonWidth, Dip(24), true);
         MoveWindow(GetDlgItem(window, InputLabelId), Dip(12), Dip(top + 64), width, Dip(18), true);
         MoveWindow(input, Dip(12), Dip(top + 84), width, Dip(24), true);
-        MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(top + 122), Math.Max(1, width - buttonWidth - Dip(70)), Dip(18), true);
-        MoveWindow(edit, Math.Max(Dip(12), buttonX - Dip(76)), Dip(top + 116), Dip(68), Dip(24), true);
+        int editX = Math.Max(Dip(12), buttonX - Dip(76));
+        MoveWindow(GetDlgItem(window, ListLabelId), Dip(12), Dip(top + 122), Math.Max(1, editX - Dip(12) - Dip(8)), Dip(18), true);
+        MoveWindow(edit, editX, Dip(top + 116), Dip(68), Dip(24), true);
         MoveWindow(move, buttonX, Dip(top + 116), buttonWidth, Dip(24), true);
         MoveWindow(list, Dip(12), Dip(top + 146), width, Math.Max(1, rect.Bottom - Dip(top + (showCompletedGroup ? 190 : 158))), true);
         MoveWindow(completedGroup, Dip(12), Math.Max(Dip(top + 146), rect.Bottom - Dip(36)), width, Dip(24), true);

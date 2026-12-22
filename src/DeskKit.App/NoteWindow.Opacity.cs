@@ -90,6 +90,7 @@ internal sealed unsafe partial class NoteWindow
         if (message == 0x110) // WM_INITDIALOG
         {
             WindowIcon.Apply(hwnd);
+            NativeControls.Attach(hwnd);
             SendMessageW(OpacityDialogItem(hwnd, OpacityValueId), 0xC5, 3, 0); // EM_SETLIMITTEXT
             return 1;
         }

@@ -49,6 +49,7 @@ internal static unsafe class WidgetMonitorPicker
         if (message == 0x110)
         {
             WindowIcon.Apply(hwnd);
+            NativeControls.Attach(hwnd);
             var options = (Options)GCHandle.FromIntPtr(lp).Target!;
             nint list = GetDlgItem(hwnd, DisplayList);
             foreach (string item in options.Choices)

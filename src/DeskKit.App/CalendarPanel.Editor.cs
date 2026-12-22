@@ -63,6 +63,7 @@ internal sealed unsafe partial class CalendarPanel
         if (message == 0x110)
         {
             WindowIcon.Apply(dialog);
+            NativeControls.Attach(dialog);
             SetWindowLongPtrW(dialog, offset, lp);
             var owner = (CalendarPanel)GCHandle.FromIntPtr(lp).Target!;
             var start = owner.selected.AddHours(9);

@@ -32,7 +32,7 @@ internal sealed unsafe partial class CalendarPanel
         for (int i = 0; i < 7; i++)
             template.Item((short)(4 + i * 35), 23, 35, 12, (ushort)(20 + i), 0x82, "一二三四五六日"[i].ToString(), visibleChild | 1);
         for (int i = 0; i < 42; i++)
-            template.Item((short)(4 + i % 7 * 35), (short)(37 + i / 7 * 28), 35, 28,
+            template.Item((short)(4 + i % 7 * 35), (short)(37 + i / 7 * 28), 35, (short)(desktop ? 28 : 27),
                 (ushort)(100 + i), 0x80, "", visibleChild | tabStop | 0xB);
         template.Item(193, 205, 52, 16, 7, 0x80, "新建日程", visibleChild | tabStop);
         template.Item(5, 209, 178, 12, 5, 0x82, "当日日程", visibleChild);
