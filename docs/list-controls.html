@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskKit · 列表与范围控件实拍</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:78px}body{margin:auto;padding:36px 4vw 80px;max-width:1600px;background:#f5f7fa;color:#172637;font:15px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif}
+h1{font-size:clamp(28px,4vw,42px);margin:8px 0 12px;line-height:1.25}h2{font-size:25px;margin:38px 0 4px}h3{font-size:18px;margin:0 0 16px}small{font-weight:600;color:#456083;letter-spacing:.08em}p{color:#4b5e76;margin:0 0 16px;max-width:78em}
+nav{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:#f5f7faf5;padding:16px 0;border-bottom:1px solid #d2dbe6;z-index:2}
+a{color:#20549a;text-decoration:none}a:hover{text-decoration:underline}article{background:#fff;padding:20px 24px 26px;border-radius:14px;border:1px solid #dfe6ee;margin:14px 0;break-inside:avoid}
+h3 small{font-size:13px;margin-right:14px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}figure{margin:0}figcaption{font-size:13px;color:#516783;margin-bottom:6px}
+img{max-width:100%;height:auto;display:block}footer{margin-top:32px;padding:18px 0}li{margin:6px 0}summary{cursor:pointer;color:#20549a}details{margin:16px 0}
+@media(max-width:770px){body{padding:22px 12px}nav{position:static}article{padding:14px}div{grid-template-columns:1fr}html{scroll-padding-top:8px}}@media print{nav{display:none}}
+</style></head>
+<body><header><small>DeskKit　/　界面验收</small><h1>列表、滚动条与滑块</h1><p>Windows 11 沙盒 · 96 DPI · 点击任一截图查看原图。缩放模拟单独列出。<br>修复前使用 bcd60bf，修复后使用本地公测构建。所有内容均为隔离样本。</p></header><nav>
+<a href="#list">列表框</a>
+<a href="#popup">下拉选项</a>
+<a href="#scroll">纵向滚动条</a>
+<a href="#slider">滑块</a>
+<a href="#drag">鼠标交互</a>
+<a href="#scale">缩放复核</a>
+<a href="#contrast">高对比</a>
+</nav><main>
+<section id="list"><h2>列表框</h2><p>选中项保留完整的行宽，长名称在勾选标记前省略。</p>
+<article><h3>分类规则 · 首屏</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/settings-rules.png"><img loading="lazy" src="images/list-controls/base-100/settings-rules.png" alt="分类规则 · 首屏 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/settings-rules.png"><img loading="lazy" src="images/list-controls/approved-100/settings-rules.png" alt="分类规则 · 首屏 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>长名称 · 中间选中</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/rule-middle.png"><img loading="lazy" src="images/list-controls/base-100/rule-middle.png" alt="长名称 · 中间选中 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/rule-middle.png"><img loading="lazy" src="images/list-controls/approved-100/rule-middle.png" alt="长名称 · 中间选中 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>键盘 End · 最后一项</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/rule-end.png"><img loading="lazy" src="images/list-controls/base-100/rule-end.png" alt="键盘 End · 最后一项 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/rule-end.png"><img loading="lazy" src="images/list-controls/approved-100/rule-end.png" alt="键盘 End · 最后一项 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>全部便签</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/note-all.png"><img loading="lazy" src="images/list-controls/base-100/note-all.png" alt="全部便签 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/note-all.png"><img loading="lazy" src="images/list-controls/approved-100/note-all.png" alt="全部便签 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>便签回收站</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/note-bin.png"><img loading="lazy" src="images/list-controls/base-100/note-bin.png" alt="便签回收站 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/note-bin.png"><img loading="lazy" src="images/list-controls/approved-100/note-bin.png" alt="便签回收站 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>固定月历显示器</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/calendar-screen.png"><img loading="lazy" src="images/list-controls/base-100/calendar-screen.png" alt="固定月历显示器 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/calendar-screen.png"><img loading="lazy" src="images/list-controls/approved-100/calendar-screen.png" alt="固定月历显示器 · 修复后"></a></figure>
+</div>
+</article>
+</section>
+<section id="popup"><h2>下拉选项</h2><p>展开后使用统一行高。长菜单可以滚动，窄字段的展开区域留足勾选空间。</p>
+<article><h3>格子配色 · 首屏</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/palette.png"><img loading="lazy" src="images/list-controls/base-100/palette.png" alt="格子配色 · 首屏 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/palette.png"><img loading="lazy" src="images/list-controls/approved-100/palette.png" alt="格子配色 · 首屏 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>格子配色 · End</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/palette-end.png"><img loading="lazy" src="images/list-controls/base-100/palette-end.png" alt="格子配色 · End · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/palette-end.png"><img loading="lazy" src="images/list-controls/approved-100/palette-end.png" alt="格子配色 · End · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>字体</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/font.png"><img loading="lazy" src="images/list-controls/base-100/font.png" alt="字体 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/font.png"><img loading="lazy" src="images/list-controls/approved-100/font.png" alt="字体 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>窄字段 · 贴边距离</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/distance.png"><img loading="lazy" src="images/list-controls/base-100/distance.png" alt="窄字段 · 贴边距离 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/distance.png"><img loading="lazy" src="images/list-controls/approved-100/distance.png" alt="窄字段 · 贴边距离 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>可输入的分类目标</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/target.png"><img loading="lazy" src="images/list-controls/base-100/target.png" alt="可输入的分类目标 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/target.png"><img loading="lazy" src="images/list-controls/approved-100/target.png" alt="可输入的分类目标 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>输入后收起</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/editable.png"><img loading="lazy" src="images/list-controls/base-100/editable.png" alt="输入后收起 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/editable.png"><img loading="lazy" src="images/list-controls/approved-100/editable.png" alt="输入后收起 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>扩展名预设</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/preset.png"><img loading="lazy" src="images/list-controls/base-100/preset.png" alt="扩展名预设 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/preset.png"><img loading="lazy" src="images/list-controls/approved-100/preset.png" alt="扩展名预设 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>日程重复</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/event-repeat.png"><img loading="lazy" src="images/list-controls/base-100/event-repeat.png" alt="日程重复 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/event-repeat.png"><img loading="lazy" src="images/list-controls/approved-100/event-repeat.png" alt="日程重复 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>待办重复</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/todo-repeat.png"><img loading="lazy" src="images/list-controls/base-100/todo-repeat.png" alt="待办重复 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/todo-repeat.png"><img loading="lazy" src="images/list-controls/approved-100/todo-repeat.png" alt="待办重复 · 修复后"></a></figure>
+</div>
+</article>
+</section>
+<section id="scroll"><h2>纵向滚动条</h2><p>对照滚动前后的位置、端点和两侧留白。</p>
+<article><h3>排除文件名 · 上段</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/scroll-top.png"><img loading="lazy" src="images/list-controls/base-100/scroll-top.png" alt="排除文件名 · 上段 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/scroll-top.png"><img loading="lazy" src="images/list-controls/approved-100/scroll-top.png" alt="排除文件名 · 上段 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>排除文件名 · 中段</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/scroll-middle.png"><img loading="lazy" src="images/list-controls/base-100/scroll-middle.png" alt="排除文件名 · 中段 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/scroll-middle.png"><img loading="lazy" src="images/list-controls/approved-100/scroll-middle.png" alt="排除文件名 · 中段 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>排除文件名 · 末段</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/scroll-bottom.png"><img loading="lazy" src="images/list-controls/base-100/scroll-bottom.png" alt="排除文件名 · 末段 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/scroll-bottom.png"><img loading="lazy" src="images/list-controls/approved-100/scroll-bottom.png" alt="排除文件名 · 末段 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>长提醒 · 开头</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/todolongquiet.png"><img loading="lazy" src="images/list-controls/base-100/todolongquiet.png" alt="长提醒 · 开头 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/todolongquiet.png"><img loading="lazy" src="images/list-controls/approved-100/todolongquiet.png" alt="长提醒 · 开头 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>长提醒 · 末尾</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/long-end.png"><img loading="lazy" src="images/list-controls/base-100/long-end.png" alt="长提醒 · 末尾 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/long-end.png"><img loading="lazy" src="images/list-controls/approved-100/long-end.png" alt="长提醒 · 末尾 · 修复后"></a></figure>
+</div>
+</article>
+</section>
+<section id="slider"><h2>滑块</h2><p>以同一百分数对照轨道、拇指和焦点。</p>
+<article><h3>全局 · 56%</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/opacity.png"><img loading="lazy" src="images/list-controls/base-100/opacity.png" alt="全局 · 56% · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/opacity.png"><img loading="lazy" src="images/list-controls/approved-100/opacity.png" alt="全局 · 56% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>全局 · 0%</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/opacity-min.png"><img loading="lazy" src="images/list-controls/base-100/opacity-min.png" alt="全局 · 0% · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/opacity-min.png"><img loading="lazy" src="images/list-controls/approved-100/opacity-min.png" alt="全局 · 0% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>全局 · 100%</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/opacity-max.png"><img loading="lazy" src="images/list-controls/base-100/opacity-max.png" alt="全局 · 100% · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/opacity-max.png"><img loading="lazy" src="images/list-controls/approved-100/opacity-max.png" alt="全局 · 100% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>单格 · 打开时</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/alpha.png"><img loading="lazy" src="images/list-controls/base-100/alpha.png" alt="单格 · 打开时 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/alpha.png"><img loading="lazy" src="images/list-controls/approved-100/alpha.png" alt="单格 · 打开时 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>单格 · 56%</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-100/fence-slider.png"><img loading="lazy" src="images/list-controls/base-100/fence-slider.png" alt="单格 · 56% · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-100/fence-slider.png"><img loading="lazy" src="images/list-controls/approved-100/fence-slider.png" alt="单格 · 56% · 修复后"></a></figure>
+</div>
+</article>
+</section>
+<section id="drag"><h2>鼠标交互</h2><p>同一发布构建的交互实拍。禁用由沙盒临时触发。</p>
+<article><h3>全局</h3>
+<div>
+<figure><figcaption>悬停</figcaption><a href="images/list-controls/approved-100/opacity-hover.png"><img loading="lazy" src="images/list-controls/approved-100/opacity-hover.png" alt="全局 · 悬停"></a></figure>
+<figure><figcaption>按下</figcaption><a href="images/list-controls/approved-100/opacity-press.png"><img loading="lazy" src="images/list-controls/approved-100/opacity-press.png" alt="全局 · 按下"></a></figure>
+</div>
+<div>
+<figure><figcaption>拖到中间</figcaption><a href="images/list-controls/approved-100/opacity-drag.png"><img loading="lazy" src="images/list-controls/approved-100/opacity-drag.png" alt="全局 · 拖到中间"></a></figure>
+<figure><figcaption>禁用</figcaption><a href="images/list-controls/approved-100/opacity-off.png"><img loading="lazy" src="images/list-controls/approved-100/opacity-off.png" alt="全局 · 禁用"></a></figure>
+</div>
+</article>
+<article><h3>单格</h3>
+<div>
+<figure><figcaption>悬停</figcaption><a href="images/list-controls/approved-100/single-hover.png"><img loading="lazy" src="images/list-controls/approved-100/single-hover.png" alt="单格 · 悬停"></a></figure>
+<figure><figcaption>按下</figcaption><a href="images/list-controls/approved-100/single-press.png"><img loading="lazy" src="images/list-controls/approved-100/single-press.png" alt="单格 · 按下"></a></figure>
+</div>
+<div>
+<figure><figcaption>拖到中间</figcaption><a href="images/list-controls/approved-100/single-drag.png"><img loading="lazy" src="images/list-controls/approved-100/single-drag.png" alt="单格 · 拖到中间"></a></figure>
+<figure><figcaption>禁用</figcaption><a href="images/list-controls/approved-100/single-off.png"><img loading="lazy" src="images/list-controls/approved-100/single-off.png" alt="单格 · 禁用"></a></figure>
+</div>
+</article>
+</section>
+<section id="scale"><h2>缩放复核</h2><p>在隔离副本中调整字体与 DIP 换算。窗口实际 DPI 为 96，截图不能替代物理高 DPI 或跨屏验收。</p>
+<article><h3>长规则</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/rule-middle.png"><img loading="lazy" src="images/list-controls/base-125/rule-middle.png" alt="长规则 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/rule-middle.png"><img loading="lazy" src="images/list-controls/approved-125/rule-middle.png" alt="长规则 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/rule-middle.png"><img loading="lazy" src="images/list-controls/base-150/rule-middle.png" alt="长规则 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/rule-middle.png"><img loading="lazy" src="images/list-controls/approved-150/rule-middle.png" alt="长规则 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>末行</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/rule-end.png"><img loading="lazy" src="images/list-controls/base-125/rule-end.png" alt="末行 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/rule-end.png"><img loading="lazy" src="images/list-controls/approved-125/rule-end.png" alt="末行 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/rule-end.png"><img loading="lazy" src="images/list-controls/base-150/rule-end.png" alt="末行 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/rule-end.png"><img loading="lazy" src="images/list-controls/approved-150/rule-end.png" alt="末行 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>配色首屏</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/palette.png"><img loading="lazy" src="images/list-controls/base-125/palette.png" alt="配色首屏 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/palette.png"><img loading="lazy" src="images/list-controls/approved-125/palette.png" alt="配色首屏 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/palette.png"><img loading="lazy" src="images/list-controls/base-150/palette.png" alt="配色首屏 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/palette.png"><img loading="lazy" src="images/list-controls/approved-150/palette.png" alt="配色首屏 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>配色末尾</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/palette-end.png"><img loading="lazy" src="images/list-controls/base-125/palette-end.png" alt="配色末尾 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/palette-end.png"><img loading="lazy" src="images/list-controls/approved-125/palette-end.png" alt="配色末尾 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/palette-end.png"><img loading="lazy" src="images/list-controls/base-150/palette-end.png" alt="配色末尾 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/palette-end.png"><img loading="lazy" src="images/list-controls/approved-150/palette-end.png" alt="配色末尾 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>可输入下拉</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/target.png"><img loading="lazy" src="images/list-controls/base-125/target.png" alt="可输入下拉 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/target.png"><img loading="lazy" src="images/list-controls/approved-125/target.png" alt="可输入下拉 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/target.png"><img loading="lazy" src="images/list-controls/base-150/target.png" alt="可输入下拉 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/target.png"><img loading="lazy" src="images/list-controls/approved-150/target.png" alt="可输入下拉 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>输入值</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/editable.png"><img loading="lazy" src="images/list-controls/base-125/editable.png" alt="输入值 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/editable.png"><img loading="lazy" src="images/list-controls/approved-125/editable.png" alt="输入值 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/editable.png"><img loading="lazy" src="images/list-controls/base-150/editable.png" alt="输入值 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/editable.png"><img loading="lazy" src="images/list-controls/approved-150/editable.png" alt="输入值 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>窄预设</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/preset.png"><img loading="lazy" src="images/list-controls/base-125/preset.png" alt="窄预设 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/preset.png"><img loading="lazy" src="images/list-controls/approved-125/preset.png" alt="窄预设 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/preset.png"><img loading="lazy" src="images/list-controls/base-150/preset.png" alt="窄预设 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/preset.png"><img loading="lazy" src="images/list-controls/approved-150/preset.png" alt="窄预设 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>多行滚动</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/scroll-middle.png"><img loading="lazy" src="images/list-controls/base-125/scroll-middle.png" alt="多行滚动 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/scroll-middle.png"><img loading="lazy" src="images/list-controls/approved-125/scroll-middle.png" alt="多行滚动 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/scroll-middle.png"><img loading="lazy" src="images/list-controls/base-150/scroll-middle.png" alt="多行滚动 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/scroll-middle.png"><img loading="lazy" src="images/list-controls/approved-150/scroll-middle.png" alt="多行滚动 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>全局滑块</h3>
+<div>
+<figure><figcaption>模拟 125% · 修复前</figcaption><a href="images/list-controls/base-125/opacity.png"><img loading="lazy" src="images/list-controls/base-125/opacity.png" alt="全局滑块 · 模拟 125% · 修复前"></a></figure>
+<figure><figcaption>模拟 125% · 修复后</figcaption><a href="images/list-controls/approved-125/opacity.png"><img loading="lazy" src="images/list-controls/approved-125/opacity.png" alt="全局滑块 · 模拟 125% · 修复后"></a></figure>
+</div>
+<div>
+<figure><figcaption>模拟 150% · 修复前</figcaption><a href="images/list-controls/base-150/opacity.png"><img loading="lazy" src="images/list-controls/base-150/opacity.png" alt="全局滑块 · 模拟 150% · 修复前"></a></figure>
+<figure><figcaption>模拟 150% · 修复后</figcaption><a href="images/list-controls/approved-150/opacity.png"><img loading="lazy" src="images/list-controls/approved-150/opacity.png" alt="全局滑块 · 模拟 150% · 修复后"></a></figure>
+</div>
+</article>
+</section>
+<section id="contrast"><h2>高对比</h2><p>在来宾中开启 Windows 高对比，复核选中、焦点、读写和滚动。</p>
+<article><h3>规则列表</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-contrast/rule-middle.png"><img loading="lazy" src="images/list-controls/base-contrast/rule-middle.png" alt="规则列表 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-contrast/rule-middle.png"><img loading="lazy" src="images/list-controls/approved-contrast/rule-middle.png" alt="规则列表 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>配色菜单</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-contrast/palette.png"><img loading="lazy" src="images/list-controls/base-contrast/palette.png" alt="配色菜单 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-contrast/palette.png"><img loading="lazy" src="images/list-controls/approved-contrast/palette.png" alt="配色菜单 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>可输入下拉</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-contrast/target.png"><img loading="lazy" src="images/list-controls/base-contrast/target.png" alt="可输入下拉 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-contrast/target.png"><img loading="lazy" src="images/list-controls/approved-contrast/target.png" alt="可输入下拉 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>多行输入</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-contrast/scroll-middle.png"><img loading="lazy" src="images/list-controls/base-contrast/scroll-middle.png" alt="多行输入 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-contrast/scroll-middle.png"><img loading="lazy" src="images/list-controls/approved-contrast/scroll-middle.png" alt="多行输入 · 修复后"></a></figure>
+</div>
+</article>
+<article><h3>全局滑块</h3>
+<div>
+<figure><figcaption>修复前</figcaption><a href="images/list-controls/base-contrast/opacity.png"><img loading="lazy" src="images/list-controls/base-contrast/opacity.png" alt="全局滑块 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/list-controls/approved-contrast/opacity.png"><img loading="lazy" src="images/list-controls/approved-contrast/opacity.png" alt="全局滑块 · 修复后"></a></figure>
+</div>
+</article>
+</section>
+</main></body></html>
