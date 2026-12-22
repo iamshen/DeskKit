@@ -1,5 +1,9 @@
 # 工程交接
 
+## 2026-12-22 Chocolatey 公测推送
+
+- beta05 在审时 beta07 返回 403，前者转为 Exempted 后原包重推成功。FindPackagesById 会漏掉待审的 beta07，须按标签查询精确版本。运行 tests/smoke/wait-chocolatey.ps1 验证跳号、轮询与失败保护。Submitted 仅表示已提交。
+
 ## 2026-12-22 网格选中名称
 
 - 展开名称须使用 FenceCells.Origin 的列坐标和单元宽度，使用视口左右边界会把高亮铺满整行。用 tests/smoke/fence-selection-label.py 单击第二行非首列，比较两侧像素并检查长名向下展开。

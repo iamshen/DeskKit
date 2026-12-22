@@ -49,6 +49,8 @@ git push origin refs/tags/v1.0.22-beta.1
 
 DeskKit 自有代码采用 [MIT](../LICENSE) 许可。新标签须包含 LICENSE，渠道清单使用同一许可。签名前参阅 [SignPath 申请与接入准备](signpath.md)。发布流程复用已校验的公测产物。GitHub 预发布成功后三个作业独立执行，缺密钥的渠道会在摘要中标为跳过。WinGet 提交 PR，Scoop 更新 bucket/deskkit.json，Chocolatey 上传预发布包。提交成功仍需检查各源收录状态。失败时核对已有 PR 和版本后仅重跑失败作业，避免重复提交。跳过的渠道可用本次原始工件手动补交，不重建同一标签的 MSI。
 
+Chocolatey 作业按仓库排队。社区列表可能隐藏待审包，因此按标签从新到旧逐个查询精确包版本，跳过未上传的版本。已有目标包不重复推送。最近一次提交仍为 Submitted 时每 2 分钟复查一次，转为 Approved 或 Exempted 后继续。检查步骤上限 120 分钟，每次请求失败后间隔 30 秒重试，最多尝试 3 次。超时或状态异常时停止上传，核实社区状态后仅重跑 Chocolatey 作业。WinGet 和 Scoop 独立执行。
+
 在 Windows PowerShell 7.4+、Chocolatey CLI 和支持 1.28 清单的 WinGet 环境下，完成上节同标签构建后可本地复验。示例标签仅用于演练。
 
 ```powershell
