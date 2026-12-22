@@ -71,6 +71,8 @@ public sealed unsafe class CalendarDesktopRenderer : IDisposable
 
 internal sealed unsafe partial class FenceDrawing
 {
+    private IDWriteTextFormat* dayNumber;
+
     internal void ReleaseCalendarFrame() => ReleaseTarget();
 
     internal void DrawCalendarSurface(nint dc, int width, int height, uint dpi, IReadOnlyList<CalendarElement> elements)
@@ -83,6 +85,7 @@ internal sealed unsafe partial class FenceDrawing
         gridText->SetWordWrapping(DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_NO_WRAP);
         gridText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
         gridText->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        if (dayNumber == null) dayNumber = CreateFormat(westernFamily, 14, 600, false, true);
         IDWriteTextFormat* clock = CreateFormat(westernFamily, 42, 400, false, false);
         target->BeginDraw();
         try
@@ -105,9 +108,10 @@ internal sealed unsafe partial class FenceDrawing
                     SetColor(colors.Selection);
                     target->FillRoundedRectangle(&fill, (ID2D1Brush*)brush);
                 }
+                float dateTop = y + (eh - 42) / 2; // Center 20 DIP date + 6 DIP gap + 16 DIP lunar text.
                 if (element.Today)
                 {
-                    var ring = new D2D1_ELLIPSE { point = new() { x = x + ew / 2, y = y + 10 }, radiusX = 9, radiusY = 9 };
+                    var ring = new D2D1_ELLIPSE { point = new() { x = x + ew / 2, y = dateTop + 10 }, radiusX = 9, radiusY = 9 };
                     SetColor(FenceTokens.Color(0x3B82F6, 1));
                     target->DrawEllipse(&ring, (ID2D1Brush*)brush, 1.5f, null);
                 }
@@ -121,11 +125,11 @@ internal sealed unsafe partial class FenceDrawing
                 if (element.Dimmed) foreground.a = .5f;
                 if (element.Kind == CalendarElementKind.Day)
                 {
-                    Text(element.Text, gridText, x, y, ew, 20, foreground, true);
+                    Text(element.Text, dayNumber, x, dateTop, ew, 20, foreground, true);
                     foreground.a = .5f;
-                    Text(element.Subtitle, gridText, x, y + 20, ew, eh - 20, foreground, true);
+                    Text(element.Subtitle, gridText, x, dateTop + 26, ew, 16, foreground, true);
                     if (element.Holiday.Length != 0)
-                        Text(element.Holiday, gridText, x + ew - 13, y, 13, 20,
+                        Text(element.Holiday, gridText, x + ew - 13, dateTop, 13, 20,
                             FenceTokens.Color(element.Holiday == "休" ? 0x10B981u : 0xEF4444u, 1), true);
                 }
                 else

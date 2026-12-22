@@ -163,6 +163,8 @@ def main():
             assert re.fullmatch(r"\d\d:\d\d", text(child(panel, 19)))
             assert sum(bool(visible(child(panel, i))) for i in range(100, 142)) == 7
             dpi = dpi_for_window(panel)
+            first_cell = bounds(child(panel, 100))
+            assert abs(first_cell.bottom - first_cell.top - round(48 * dpi / 96)) <= 1
             assert abs(bounds(child(panel, 100)).top - bounds(child(panel, 20)).bottom - round(4 * dpi / 96)) <= 1
             assert abs(bounds(child(panel, 5)).top - bounds(child(panel, 106)).bottom - round(6 * dpi / 96)) <= 1
             verify_agenda(panel, 0)

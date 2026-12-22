@@ -15,7 +15,7 @@ internal sealed unsafe partial class CalendarPanel
     private int dailyCount, dailyHeight;
 
     private int DesktopDip(int dip) => (int)Math.Round(dip * GetDpiForWindow(window) / 96d);
-    private const int CalendarGridTop = 128, CalendarDayHeight = 36;
+    private const int CalendarGridTop = 128, CalendarDayHeight = 48;
     private static int DayTop(CalendarView mode) => mode == CalendarView.Agenda ? 106 :
         CalendarGridTop + (mode == CalendarView.Month ? 6 : 1) * CalendarDayHeight + 6;
     private int FooterTop(CalendarView mode, int listHeight) => DesktopDip(DayTop(mode) + 34) + listHeight;

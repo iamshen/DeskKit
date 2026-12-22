@@ -508,6 +508,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
     public void Dispose()
     {
         ReleaseTarget();
+        if (dayNumber != null) dayNumber->Release();
         if (titleText != null) titleText->Release();
         if (gridText != null) gridText->Release();
         if (listText != null) listText->Release();
