@@ -261,16 +261,13 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                     target->DrawBitmap(bitmap, &bounds, 1, D2D1_BITMAP_INTERPOLATION_MODE.D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, null);
                 }
 
-                if (selected)
-                    continue;
-
                 if (list)
                 {
                     float labelX = x + icon + FenceTokens.Padding;
                     float labelWidth = x + layout.Width - labelX;
-                    if (labelWidth >= 150)
+                    float timestampWidth = ListMetadataWidth(labelWidth);
+                    if (timestampWidth > 0)
                     {
-                        const int timestampWidth = 70;
                         DateTime changed = item.LastWriteTimeUtc.ToLocalTime();
                         bool startsGroup = index == first || changed.Date != items[index - 1].LastWriteTimeUtc.ToLocalTime().Date;
                         float metadataX = x + layout.Width - timestampWidth;
@@ -279,9 +276,10 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                         Text(changed.ToString("HH:mm"), listText, metadataX, y + layout.Height / 2, timestampWidth, layout.Height / 2, colors.Text, true);
                         labelWidth -= timestampWidth;
                     }
-                    Text(item.Name, listText, labelX, y, labelWidth, layout.Height, colors.Text, true);
+                    if (!selected)
+                        Text(item.Name, listText, labelX, y, labelWidth, layout.Height, colors.Text, true);
                 }
-                else
+                else if (!selected)
                 {
                     float labelY = iconY + icon + FenceTokens.Padding / 2;
                     Text(item.Name, gridText, x, labelY, layout.Width, appearance.TextSize * 2.5f, colors.Text, true);
@@ -296,6 +294,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 float availableHeight = clip.bottom - layout.Top;
                 float labelX = list ? cellX + layout.Icon + FenceTokens.Padding : cellX;
                 float labelWidth = cellX + layout.Width - labelX;
+                if (list)
+                    labelWidth -= ListMetadataWidth(labelWidth);
                 expandedText->SetTextAlignment(list
                     ? DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING
                     : DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -303,14 +303,22 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 float fullHeight = MeasureExpanded(name, labelWidth, availableHeight);
                 if (fullHeight > 0)
                 {
-                    labelY = Math.Clamp(labelY, layout.Top, Math.Max(layout.Top, clip.bottom - fullHeight));
-                    if (list || labelY < rowY || labelY + fullHeight > rowY + layout.Height)
+                    if (list && fullHeight <= layout.Height)
                     {
-                        var highlight = Rounded(labelX, labelY, labelX + labelWidth, labelY + fullHeight, FenceTokens.HighlightRadius);
-                        SetColor(colors.Selection);
-                        target->FillRoundedRectangle(&highlight, (ID2D1Brush*)brush);
+                        // Keep a short selected name aligned with its unchanged metadata.
+                        Text(name, expandedText, labelX, rowY, labelWidth, layout.Height, colors.Text, true);
                     }
-                    Text(name, expandedText, labelX, labelY, labelWidth, fullHeight, colors.Text, true);
+                    else
+                    {
+                        labelY = Math.Clamp(labelY, layout.Top, Math.Max(layout.Top, clip.bottom - fullHeight));
+                        if (list || labelY < rowY || labelY + fullHeight > rowY + layout.Height)
+                        {
+                            var highlight = Rounded(labelX, labelY, labelX + labelWidth, labelY + fullHeight, FenceTokens.HighlightRadius);
+                            SetColor(colors.Selection);
+                            target->FillRoundedRectangle(&highlight, (ID2D1Brush*)brush);
+                        }
+                        Text(name, expandedText, labelX, labelY, labelWidth, fullHeight, colors.Text, true);
+                    }
                 }
             }
             float maximum = layout.MaximumScroll(items.Count, height);
@@ -337,6 +345,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             icons.Remove(stale);
         }
     }
+
+    private static float ListMetadataWidth(float labelWidth) => labelWidth >= 150 ? 70 : 0;
 
     private ID2D1Bitmap* Icon(FenceItem item, IReadOnlyDictionary<FenceItem, FenceIconPixels?> pixels)
     {
