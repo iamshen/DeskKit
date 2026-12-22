@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <tlhelp32.h>
 #include <msiquery.h>
 #include <shlobj.h>
 #include <wchar.h>
@@ -228,4 +229,83 @@ __declspec(dllexport) UINT __stdcall RemoveOwnedShellRegistration(MSIHANDLE inst
         return ERROR_INSTALL_FAILURE;
     }
     return ERROR_SUCCESS;
+}
+
+typedef struct {
+    DWORD pid;
+    HWND host;
+    BOOL busy;
+} UpgradeWindows;
+
+static BOOL CALLBACK FindUpgradeWindows(HWND window, LPARAM context)
+{
+    UpgradeWindows *state = (UpgradeWindows *)context;
+    DWORD pid = 0;
+    WCHAR name[64];
+    GetWindowThreadProcessId(window, &pid);
+    if (pid != state->pid || !GetClassNameW(window, name, ARRAYSIZE(name))) return TRUE;
+
+    // The display observer shares this class. Only the mounted child handles WM_CLOSE.
+    if (GetWindowLongPtrW(window, GWL_STYLE) & WS_CHILD) {
+        if (!wcscmp(name, L"DeskKit.DesktopHost")) state->host = window;
+    } else if ((!wcscmp(name, L"DeskKit.Tray") && !IsWindowEnabled(window)) ||
+               (!wcscmp(name, L"#32770") && IsWindowVisible(window))) {
+        state->busy = TRUE;
+    }
+    return TRUE;
+}
+
+static UINT StopHost(MSIHANDLE install, HANDLE process, DWORD pid)
+{
+    UpgradeWindows state = { pid, NULL, FALSE };
+    EnumChildWindows(GetDesktopWindow(), FindUpgradeWindows, (LPARAM)&state);
+    DWORD owner = 0;
+    if (!state.busy && state.host && GetWindowThreadProcessId(state.host, &owner) && owner == pid &&
+        PostMessageW(state.host, WM_CLOSE, 0, 0) && WaitForSingleObject(process, 15000) == WAIT_OBJECT_0)
+        return MsiSetPropertyW(install, L"ResumeAfterUpgrade", L"1");
+
+    MSIHANDLE message = MsiCreateRecord(0);
+    if (message) {
+        MsiRecordSetStringW(message, 0, L"请先保存编辑内容并退出 DeskKit，再重新安装。");
+        MsiProcessMessage(install, INSTALLMESSAGE_ERROR, message);
+        MsiCloseHandle(message);
+    }
+    return ERROR_INSTALL_FAILURE;
+}
+
+__declspec(dllexport) UINT __stdcall StopInstalledDeskKit(MSIHANDLE install)
+{
+    WCHAR target[32768], path[32768];
+    DWORD length = ARRAYSIZE(target), session;
+    if (MsiGetTargetPathW(install, L"InstallDir", target, &length) != ERROR_SUCCESS ||
+        wcscat_s(target, ARRAYSIZE(target), L"DeskKit.exe") ||
+        !ProcessIdToSessionId(GetCurrentProcessId(), &session)) return ERROR_INSTALL_FAILURE;
+
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return ERROR_INSTALL_FAILURE;
+    PROCESSENTRY32W item = { 0 };
+    item.dwSize = sizeof(item);
+    UINT result = ERROR_SUCCESS;
+    BOOL found = Process32FirstW(snapshot, &item);
+    for (; found; found = Process32NextW(snapshot, &item)) {
+        DWORD id;
+        if (_wcsicmp(item.szExeFile, L"DeskKit.exe") ||
+            !ProcessIdToSessionId(item.th32ProcessID, &id) || id != session) continue;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, item.th32ProcessID);
+        if (!process) {
+            if (GetLastError() == ERROR_INVALID_PARAMETER) continue;
+            result = ERROR_INSTALL_FAILURE;
+            break;
+        }
+        length = ARRAYSIZE(path);
+        if (!QueryFullProcessImageNameW(process, 0, path, &length))
+            result = ERROR_INSTALL_FAILURE;
+        else if (!_wcsicmp(path, target))
+            result = StopHost(install, process, item.th32ProcessID);
+        CloseHandle(process);
+        if (result != ERROR_SUCCESS) break;
+    }
+    if (!found && GetLastError() != ERROR_NO_MORE_FILES) result = ERROR_INSTALL_FAILURE;
+    CloseHandle(snapshot);
+    return result;
 }

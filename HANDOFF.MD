@@ -1,5 +1,10 @@
 # 工程交接
 
+## 2026-12-22 运行中升级 MSI
+
+- 发现安装成功但桌面菜单设置返回 2、托盘消失时，查 RestartManager 10006 的 Pid 与安装前进程。磁盘版本不代表仍在运行的旧映像。MSI 在 InstallValidate 前按当前会话、安装路径和 PID 对挂载的 DeskKit.DesktopHost 子窗口发 WM_CLOSE，等待进程退出；同类顶层窗口只是显示观察器。不要单独关闭托盘。
+- 回归用 tests/smoke/live-msi-upgrade.ps1，沙盒只读 C:\Input 映射 old.msi、new.msi 和脚本，独立空 C:\Output。检查 result.txt 和 live.log 的 UILevel=5、退出先于 InstallValidate、重启晚于 InstallFinalize。先等旧实例 WaitForInputIdle 再测试设置打开时拒绝升级。
+
 ## 2026-12-22 首页桌面实拍
 
 - 沙盒复用 calendar_window.py 时放在 C:\fixture\scene 等至少两层的目录，避免 parents[2] 越界。用 ctypes 向便签和待办发送中文时，将 create_unicode_buffer 保存在局部变量中直到 SendMessageW 返回，否则指针可能失效导致乱码。最终以屏幕实拍核对文字，不能只看发送结果。

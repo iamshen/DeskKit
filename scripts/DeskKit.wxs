@@ -19,7 +19,11 @@
                   Execute="commit" Impersonate="yes" Return="ignore" />
     <CustomAction Id="UpdateDesktopMenu" FileRef="App" ExeCommand="--upgrade-desktop-menu"
                   Execute="commit" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="StopInstalledDeskKit" BinaryRef="ShellCleanup" DllEntry="StopInstalledDeskKit" Return="check" />
+    <CustomAction Id="ResumeDeskKit" FileRef="App" ExeCommand="" Return="asyncNoWait" />
     <InstallExecuteSequence>
+      <Custom Action="StopInstalledDeskKit" Before="InstallValidate" Condition="WIX_UPGRADE_DETECTED AND NOT Installed AND NOT REMOVE" />
+      <Custom Action="ResumeDeskKit" After="InstallFinalize" Condition="ResumeAfterUpgrade = 1" />
       <Custom Action="UpdateDesktopMenu" Before="InstallFinalize" Condition="NOT REMOVE AND (Installed OR WIX_UPGRADE_DETECTED)" />
       <Custom Action="EnableNewDesktopMenu" Before="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
       <Custom Action="RemoveOwnedShellRegistration" Before="InstallFinalize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
