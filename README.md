@@ -10,7 +10,7 @@ DeskKit 是一款轻量的 **WPS 桌面复刻版**，只做桌面整理和桌面
 
 **Windows x64 公测版 v1.0.22-beta.3** · [下载 MSI](https://github.com/iamshen/DeskKit/releases/download/v1.0.22-beta.3/DeskKit-win-x64.msi) · [下载 ZIP](https://github.com/iamshen/DeskKit/releases/download/v1.0.22-beta.3/DeskKit-win-x64-portable.zip)
 
-[查看所有公测版本及校验文件](https://github.com/iamshen/DeskKit/releases) · [从源码构建](docs/build.md)
+[查看所有公测版本及校验文件](https://github.com/iamshen/DeskKit/releases) · [从源码构建](docs/build.md) · [MIT 许可证](LICENSE) · [Code signing policy](docs/code-signing.md)
 
 WinGet、Scoop 和 Chocolatey 暂未上架。
 

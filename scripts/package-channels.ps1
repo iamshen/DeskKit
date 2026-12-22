@@ -51,7 +51,8 @@ Publisher: DeskKit
 PublisherUrl: https://github.com/iamshen
 PackageName: DeskKit
 PackageUrl: $homePage
-License: Proprietary
+License: MIT
+LicenseUrl: $homePage/blob/$Tag/LICENSE
 ShortDescription: Windows 桌面文件整理工具，提供便签、待办、日历和快速搜索。
 ReleaseNotesUrl: $homePage/releases/tag/$Tag
 ManifestType: defaultLocale
@@ -82,7 +83,7 @@ $schema
     version = $version
     description = 'Windows desktop organizer with notes, tasks and calendar'
     homepage = $homePage
-    license = 'Proprietary'
+    license = 'MIT'
     architecture = @{ '64bit' = @{ url = "$url/$zip"; hash = $hash[$zip] } }
     shortcuts = ,@('DeskKit.exe','DeskKit')
     persist = @('data','cache')
@@ -98,6 +99,7 @@ $schema
     <title>DeskKit</title>
     <authors>iamshen</authors>
     <projectUrl>$homePage</projectUrl>
+    <licenseUrl>$homePage/blob/$Tag/LICENSE</licenseUrl>
     <packageSourceUrl>$homePage/blob/$Tag/scripts/package-channels.ps1</packageSourceUrl>
     <bugTrackerUrl>$homePage/issues</bugTrackerUrl>
     <releaseNotes>$homePage/releases/tag/$Tag</releaseNotes>

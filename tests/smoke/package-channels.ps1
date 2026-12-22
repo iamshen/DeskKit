@@ -10,6 +10,11 @@ $sha = (Get-FileHash "$Publish/$msi").Hash.ToLowerInvariant()
 if (Get-Command winget -ErrorAction SilentlyContinue) {
     winget validate --manifest "$out/winget" --disable-interactivity
 }
+$licenseUrl = "https://github.com/iamshen/DeskKit/blob/$Tag/LICENSE"
+$locale = Get-Content "$out/winget/*.locale.zh-CN.yaml"
+if ($locale -cnotcontains 'License: MIT' -or $locale -cnotcontains "LicenseUrl: $licenseUrl") {
+    throw 'WinGet license mismatch'
+}
 $yaml = Get-Content "$out/winget/*.installer.yaml" -Raw
 if (!$yaml.Contains("InstallerUrl: $url/$msi") -or !$yaml.Contains("InstallerSha256: $sha") -or
     !$yaml.Contains('DESKKIT_MANAGER=winget') -or $yaml -notmatch "ProductCode: '(\{[A-F0-9-]{36}\})'") {
@@ -18,7 +23,7 @@ if (!$yaml.Contains("InstallerUrl: $url/$msi") -or !$yaml.Contains("InstallerSha
 $product = $Matches[1]
 $scoop = Get-Content "$out/scoop/deskkit.json" -Raw | ConvertFrom-Json
 $arch = $scoop.architecture.'64bit'
-if ($scoop.version -cne $version -or $arch.url -cne "$url/$zip" -or
+if ($scoop.license -cne 'MIT' -or $scoop.version -cne $version -or $arch.url -cne "$url/$zip" -or
     $arch.hash -ne (Get-FileHash "$Publish/$zip").Hash -or $scoop.persist -notcontains 'data' -or
     $scoop.shortcuts[0][0] -ne 'DeskKit.exe' -or !$scoop.post_install.Contains('scoop.flag')) {
     throw 'Scoop metadata mismatch'
@@ -27,6 +32,9 @@ $base, $beta = $version -split '-beta\.'
 $package = "$out/deskkit.$base-beta$($beta.PadLeft(2,'0')).nupkg"
 $archive = [IO.Compression.ZipFile]::OpenRead($package)
 try {
+    $reader = [IO.StreamReader]::new($archive.GetEntry('deskkit.nuspec').Open())
+    try { $spec = [xml]$reader.ReadToEnd() } finally { $reader.Dispose() }
+    if ($spec.package.metadata.licenseUrl -cne $licenseUrl) { throw 'Chocolatey license mismatch' }
     foreach ($action in 'install','uninstall') {
         $entry = $archive.GetEntry("tools/chocolatey$action.ps1")
         $reader = [IO.StreamReader]::new($entry.Open())
