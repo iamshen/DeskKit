@@ -1,0 +1,29 @@
+param([Parameter(Mandatory)][string]$Tag, [string]$Wix = 'wix', [switch]$ValidateOnly)
+$ErrorActionPreference = 'Stop'
+if ($Tag -cnotmatch '\Av(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})-beta\.([1-9][0-9]?)\z' -or
+    [int]$Matches[1] -gt 255 -or [int]$Matches[2] -gt 255 -or [int]$Matches[3] -gt 654) {
+    throw "Invalid beta release tag: $Tag"
+}
+if ($ValidateOnly) { return }
+$env:Version = $Tag.Substring(1)
+$build = 100 * [int]$Matches[3] + [int]$Matches[4]
+$msiVersion = "$($Matches[1]).$($Matches[2]).$build"
+$env:FileVersion = "$msiVersion.0"
+$PSNativeCommandUseErrorActionPreference = $true
+Set-Location "$PSScriptRoot/.."
+$zip = 'publish/DeskKit-win-x64-portable.zip'
+$msi = 'publish/DeskKit-win-x64.msi'
+python scripts/package-portable.py --output $zip
+$stage = [IO.Directory]::CreateTempSubdirectory()
+try {
+    Expand-Archive -LiteralPath $zip -DestinationPath $stage.FullName
+    foreach ($file in 'DeskKit.exe','deskkit-cli.exe') {
+        $info = (Get-Item (Join-Path $stage.FullName $file)).VersionInfo
+        if ($info.FileVersionRaw -ne [version]$env:FileVersion -or $info.ProductVersion.Split("+")[0] -cne $env:Version) { throw "Version mismatch in $file" }
+    }
+} finally {
+    $stage.Delete($true)
+}
+python scripts/package-installer.py --version $msiVersion --portable $zip --wix $Wix --output $msi
+Get-FileHash $zip,$msi | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path $_.Path -Leaf)" } |
+    Set-Content publish/SHA256SUMS.txt -Encoding ascii

@@ -21,3 +21,16 @@ dotnet publish src/DeskKit.App -c Release -r win-x64
 Windows 11 桌面空白处的一级菜单需要随 MSI 提供已签名且受目标系统信任的身份包。构建时同时传入 `--identity-msix`、`--identity-dll` 和 `--identity-assets`，分别指向与 MSI 同版本的签名 MSIX、配套 x64 菜单 DLL 和图标目录。三段版本的第四位按 0 匹配。直接构建时应用继承 `--version`，使用 `--portable` 时请提供同版本 ZIP。普通 MSI 或身份注册失败时使用经典菜单，可在「显示更多选项」中找到。菜单注册与 DeskKit 功能均无需登录。
 
 应用图标保存在 `src/DeskKit.App/Assets`。修改矢量绘制脚本后运行 `pwsh -NoProfile -File scripts/draw-app-icon.ps1` 重建 ICO 和标识包 PNG。执行 `python tests/smoke/app-icon.py <发布目录>/DeskKit.exe` 核对成品资源。
+
+## GitHub 公测发布
+
+分支推送和 PR 执行构建、测试与 AOT 检查。在 Actions 手动运行 DeskKit 可下载试打包产物，不会创建 Release。发版前把 README 中的公测版本及两个直链一起改为目标标签并提交。确认 main 已推送后，在对应提交上创建并推送标签，例如：
+
+~~~powershell
+git tag -a v1.0.22-beta.1 -m "DeskKit 1.0.22 公测 1"
+git push origin refs/tags/v1.0.22-beta.1
+~~~
+
+仅接受 vX.Y.Z-beta.N，X、Y 为 0–255，Z 为 0–654，N 为 1–99，各段无多余前导零。标签不可复用，修订时递增 N。Actions 用自带 GITHUB_TOKEN 创建预发布版，上传 MSI、便携 ZIP 和 SHA256SUMS.txt。建议限制公测标签的创建与修改权限。公测不使用 latest 下载链接。
+
+本地复验用 PowerShell 7.4 以上执行 `./scripts/release.ps1 -Tag v1.0.22-beta.1`，需要 Python 3、WiX 4.0.6 及上述工具链。EXE 产品版本保留公测后缀，文件和 MSI 版本用 X.Y.(100×Z+N)，例如 1.0.2201，确保连续公测可升级。将来开放正式通道前需沿用单调递增的数字映射。

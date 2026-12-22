@@ -1,13 +1,63 @@
-name: Stage 0
-on: [push, pull_request]
+name: DeskKit
+on:
+  push:
+    branches: ['**']
+    tags: ['v*.*.*-beta.*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  verify:
+  build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - run: dotnet build
-      - run: dotnet test
-      - run: dotnet publish src/DeskKit.App -c Release -r win-x64
+      - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-build
+      - name: Build release packages
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v0.0.0-beta.1' }
+          ./scripts/release.ps1 -Tag $tag -ValidateOnly
+          dotnet tool install wix --tool-path "$env:RUNNER_TEMP/wix" --version 4.0.6
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/release.ps1 -Tag $tag -Wix "$env:RUNNER_TEMP/wix/wix.exe"
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        with:
+          name: DeskKit-win-x64
+          if-no-files-found: error
+          path: |
+            publish/DeskKit-win-x64.msi
+            publish/DeskKit-win-x64-portable.zip
+            publish/SHA256SUMS.txt
+      - name: Check Native AOT
+        if: github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
+        run: dotnet publish src/DeskKit.App -c Release -r win-x64
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeskKit-win-x64
+      - run: sha256sum -c SHA256SUMS.txt
+      - name: Publish tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false --generate-notes \
+            --title "DeskKit $GITHUB_REF_NAME" DeskKit-win-x64.msi DeskKit-win-x64-portable.zip SHA256SUMS.txt
