@@ -13,10 +13,10 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet build -c Release
@@ -45,13 +45,13 @@ jobs:
           ./scripts/release.ps1 -Tag $tag -Wix "$env:RUNNER_TEMP/wix/wix.exe"
           ./scripts/package-channels.ps1 -Tag $tag
           ./tests/smoke/package-channels.ps1 -Tag $tag
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
           name: DeskKit-channels
           if-no-files-found: error
           path: publish/channels/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
           name: DeskKit-win-x64
@@ -71,7 +71,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: DeskKit-win-x64
       - run: sha256sum -c SHA256SUMS.txt
@@ -111,7 +111,7 @@ jobs:
           } else {
             "ready=true" >> $env:GITHUB_OUTPUT
           }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.config.outputs.ready == 'true'
         with:
           name: DeskKit-channels
@@ -126,7 +126,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: ./wingetcreate.exe submit --no-open --token "$env:TOKEN" channels/winget
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.config.outputs.ready == 'true' && matrix.channel == 'scoop'
         with:
           repository: iamshen/scoop-bucket

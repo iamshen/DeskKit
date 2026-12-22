@@ -6,6 +6,8 @@
 
 ## 2026-12-22 签名准备
 
+- 运行器能强制将 Node.js 20 操作切换到 24，成功状态仍可能带弃用注释。升级时核对上游 action.yml 的 runs.using，演练后查每个作业的 check-runs 注释和日志。下载校验使用独立目录，避免源文件掩盖漏传。
+
 - 申请与获批分开，见 [接入清单](docs/signpath.md)。对实际 ZIP 解压后逐个读取 VersionInfo 和 Get-AuthenticodeSignature。CLI 的 Product 须显式指定，否则沿用程序集名。Guard 在 App 发布时从 FileVersion 和 InformationalVersion 生成原生版本资源。release.ps1 校验三个 EXE 的完整产品版本（含源码提交）、产品名和数字文件版本。身份包 Publisher 由 build-primary-menu.ps1 参数传入，须匹配实际证书主体。
 
 - 签名演练只上传新目录下的 request，不能上传整份暂存目录。打包必须显式传入 --cleanup-dll，否则 package-installer.py 会重编清理 DLL。用 tests/smoke/signing-inputs.ps1 解开 MSI，比较 Binary/ShellCleanup 与输入的 SHA256。

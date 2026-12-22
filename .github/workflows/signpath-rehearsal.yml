@@ -10,10 +10,10 @@ jobs:
     if: github.repository == 'iamshen/DeskKit' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Build and check unsigned inputs
@@ -32,9 +32,29 @@ jobs:
           dotnet test -c Release --no-build
           ./scripts/release.ps1 -Tag v0.0.0-beta.1 -SigningDirectory publish/rehearsal -SdkBin $sdk -Publisher 'CN=DeskKit Test'
           ./tests/smoke/signing-inputs.ps1 -Stage publish/rehearsal -SdkBin $sdk -Publisher 'CN=DeskKit Test' -Wix "$env:RUNNER_TEMP/wix/wix.exe"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: DeskKit-unsigned-rehearsal
           path: publish/rehearsal/request/
           if-no-files-found: error
           retention-days: 3
+      - uses: actions/download-artifact@v8
+        with:
+          name: DeskKit-unsigned-rehearsal
+          path: publish/downloaded
+      - name: Verify downloaded signing inputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = 'publish/rehearsal/request'
+          $download = 'publish/downloaded'
+          $names = @(Get-ChildItem $source -Force -Name)
+          if (Compare-Object $names @(Get-ChildItem $download -Force -Name) -CaseSensitive) {
+            throw 'Downloaded signing input list differs'
+          }
+          foreach ($name in $names) {
+            if ((Get-FileHash -LiteralPath "$source/$name").Hash -ne (Get-FileHash -LiteralPath "$download/$name").Hash) {
+              throw "Downloaded SHA256 mismatch: $name"
+            }
+          }
+          Write-Output "PASS: $($names.Count) downloaded signing inputs match by name and SHA256"
