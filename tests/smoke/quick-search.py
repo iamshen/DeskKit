@@ -231,7 +231,7 @@ def verify_apps(search_dialog, tray, personal_programs, marker, shadow_marker):
 
 
 def capture_panel(panel, state):
-    if not args.recent or os.environ.get("USERNAME") != "WDAGUtilityAccount" or not os.environ.get("DESKKIT_SEARCH_SHOTS"):
+    if os.environ.get("USERNAME") != "WDAGUtilityAccount" or not os.environ.get("DESKKIT_SEARCH_SHOTS"):
         return
     bounds = w.RECT()
     assert window_rect(panel, c.byref(bounds))
@@ -551,6 +551,18 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         edit = get_item(panel, 202)
         assert msaa_names(edit) == "搜索 DeskKit 与文件", "Missing accessible search input name"
         listing = get_item(panel, 205)
+        if not (args.recent or args.mounted or args.apps or args.files):
+            for _ in range(5):
+                key(edit, 9)
+            status = get_item(panel, 204)
+            wait_for(lambda: visible(status) and text(status, 0x0D) == "暂无最近文档", "Empty history was blank")
+            capture_panel(panel, "no-history")
+            set_text(edit, "no-such-document")
+            wait_for(lambda: text(status, 0x0D) == "没有匹配结果", "Filtering was confused with empty history")
+            set_text(edit, "")
+            key(edit, 9)
+            wait_for(lambda: window_rect(panel, c.byref(bounds)) and bounds.bottom - bounds.top == round(48 * dpi / 96),
+                     "Leaving empty history did not restore the compact bar")
         set_text(edit, "核对部署")
         wait_for(lambda: len(rows(listing)) == 3, "FTS did not include both stores or retained a hidden record")
         assert window_rect(panel, c.byref(bounds)) and (bounds.left, bounds.top) == anchor

@@ -32,6 +32,10 @@ internal sealed unsafe partial class QuickSearchWindow
     [DllImport("user32")] private static extern int SetWindowRgn(nint window, nint region, bool redraw);
     [DllImport("user32")] private static extern bool ShowWindow(nint window, int command);
     [DllImport("user32")] private static extern bool SetForegroundWindow(nint window);
+    [DllImport("user32")] private static extern bool DrawFocusRect(nint dc, in Rect rect);
+    [DllImport("user32")] private static extern nint GetDC(nint window);
+    [DllImport("user32")] private static extern int ReleaseDC(nint window, nint dc);
+    [DllImport("gdi32")] private static extern nint SelectObject(nint dc, nint obj);
     [DllImport("user32")] private static extern nint SetFocus(nint window);
     [DllImport("user32")] private static extern bool DestroyWindow(nint window);
     [DllImport("user32")] private static extern bool InvalidateRect(nint window, nint bounds, bool erase);

@@ -124,8 +124,9 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
                 !SetWindowSubclass(list, &KeyboardProc, 1, state))
                 throw new Win32Exception();
             SendMessageW(input, 0x00C5, QueryLimit, 0); // EM_SETLIMITTEXT
-            fixed (char* cue = "搜索文件、应用、便签和待办")
-                SendMessageW(input, 0x1501, 1, (nint)cue); // EM_SETCUEBANNER
+            if (!CustomCue)
+                fixed (char* cue = InputCue)
+                    SendMessageW(input, 0x1501, 1, (nint)cue); // EM_SETCUEBANNER
             Place();
             ReloadWidgets();
         }
@@ -306,6 +307,33 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         SendMessageW(list, LbSetItemHeight, 0, Dip(32));
     }
 
+    private const string InputCue = "搜索文件、应用、便签和待办";
+    // The system EDIT cue uses gray text even on a dark custom background.
+    private bool CustomCue => renderer.Foreground > renderer.Background;
+
+    private void DrawInputCue()
+    {
+        if (composing || font == 0 || SendMessageW(input, 0x000E, 0, 0) != 0) // WM_GETTEXTLENGTH
+            return;
+        Rect bounds = default;
+        SendMessageW(input, 0x00B2, 0, (nint)(&bounds)); // EM_GETRECT
+        nint dc = GetDC(input);
+        if (dc == 0)
+            return;
+        nint previous = SelectObject(dc, font);
+        try
+        {
+            SetTextColor(dc, renderer.Foreground);
+            SetBkColor(dc, renderer.Background);
+            DrawTextW(dc, InputCue, InputCue.Length, ref bounds, 0x8820);
+        }
+        finally
+        {
+            SelectObject(dc, previous);
+            ReleaseDC(input, dc);
+        }
+    }
+
     private void FinishLoading()
     {
         bool updatedWidgets = Complete(ref building, ref search, ref widgetSearchFailed);
@@ -362,7 +390,7 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         }
         bool pending = includeWidgets && building is not null || includeFiles && (queryingFiles is not null || scanning is not null);
         bool failed = includeWidgets && widgetSearchFailed || includeFiles && fileSearchFailed && everythingResults is null;
-        string emptyMessage = pending ? "正在加载…" : failed ? "无法读取部分搜索数据" : length == 0 ? string.Empty : "没有匹配结果";
+        string emptyMessage = pending ? "正在加载…" : failed ? "无法读取部分搜索数据" : string.IsNullOrWhiteSpace(query) ? "暂无最近文档" : "没有匹配结果";
         UpdateResults(Merge(widgets, paths), emptyMessage, keepSelection);
     }
 
@@ -531,6 +559,8 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
             SetBkColor(item.Dc, renderer.Background);
             DrawTextW(item.Dc, text, text.Length, ref rect, 0x8824);
         }
+        if (item.Control == list && (item.State & 0x10) != 0) // ODS_FOCUS
+            DrawFocusRect(item.Dc, in rect);
         return true;
     }
 
@@ -614,12 +644,26 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
     private static nint KeyboardProc(nint window, uint message, nuint key, nint parameter, nuint id, nuint reference)
     {
         var panel = (QuickSearchWindow)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (window == panel.input && message == 0x000F && panel.CustomCue) // WM_PAINT
+        {
+            nint result = DefSubclassProc(window, message, key, parameter);
+            panel.DrawInputCue();
+            return result;
+        }
         if (message == 0x0008 && panel.hwnd != 0) // WM_KILLFOCUS
             PostMessageW(panel.hwnd, WmCheckFocus, 0, 0);
         if (message == 0x10D) // WM_IME_STARTCOMPOSITION
+        {
             panel.composing = true;
+            if (panel.CustomCue)
+                InvalidateRect(panel.input, 0, true);
+        }
         else if (message == 0x10E)
+        {
             panel.composing = false;
+            if (panel.CustomCue)
+                InvalidateRect(panel.input, 0, true);
+        }
         if (!panel.composing && message == 0x100)
         {
             switch (key)
