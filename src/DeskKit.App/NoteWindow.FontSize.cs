@@ -35,6 +35,7 @@ internal sealed unsafe partial class NoteWindow
         if (note.FontSize == size || !store.SetFontSize(note.Id, size)) return;
         note = note with { FontSize = size };
         ApplyBodyFont();
+        if (ActiveBody == editor) SendMessageW(editor, 0xB7, 0, 0); // EM_SCROLLCARET after reflow.
     }
 
     private void ApplyBodyFont()

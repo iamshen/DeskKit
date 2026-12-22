@@ -12,6 +12,27 @@ namespace DeskKit.App;
 
 internal sealed unsafe partial class NoteWindow : IDisposable
 {
+    private int wheelRemainder;
+
+    [DllImport("user32")]
+    private static extern bool SystemParametersInfoW(uint action, uint size, out uint lines, uint flags);
+
+    private void ScrollEditor(short delta)
+    {
+        wheelRemainder += delta;
+        int steps = wheelRemainder / 120;
+        wheelRemainder %= 120;
+        if (steps == 0) return;
+        if (!SystemParametersInfoW(0x68, 0, out uint lines, 0)) lines = 3; // SPI_GETWHEELSCROLLLINES
+        if (lines == uint.MaxValue)
+        {
+            for (int i = 0; i < Math.Abs(steps); i++)
+                SendMessageW(editor, 0xB5, steps > 0 ? 2u : 3u, 0); // EM_SCROLL by page
+        }
+        else if (lines != 0)
+            SendMessageW(editor, 0xB6, 0, -(nint)steps * (nint)lines); // EM_LINESCROLL
+    }
+
     private const string WindowClass = "DeskKit.Note";
     private const int BodyId = 302, ImageId = 303, PreviousId = 304, NextId = 305, SaveImageId = 306, ColorPresetId = 307;
     private const int NoteActionsId = 309;
@@ -98,7 +119,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             AddLayerMenu();
             AddMonitorMenu();
             label = Child("STATIC", "便签正文", VisibleChild, 301);
-            editor = Child("EDIT", note.Markdown, VisibleChild | 0x210044, BodyId);
+            editor = Child("EDIT", note.Markdown, VisibleChild | 0x10044, BodyId); // Tab, multiline, auto-scroll without a visible scrollbar.
             // The accessibility proxy labels standard controls from the preceding static sibling.
             SetWindowPos(editor, label, 0, 0, 0, 0, 0x13);
             image = Child("BUTTON", "查看图片", 0x4001000B, ImageId);
@@ -373,6 +394,7 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             images.Add(relative);
             imageIndex = images.Count - 1;
             Layout();
+            if (ActiveBody == editor) SendMessageW(editor, 0xB7, 0, 0); // Pasting an image shrinks the editor.
             ReadPicture();
         });
         return handled;
@@ -641,6 +663,11 @@ internal sealed unsafe partial class NoteWindow : IDisposable
     private static nint ControlProc(nint hwnd, uint message, nuint wp, nint lp, nuint id, nuint reference)
     {
         var note = (NoteWindow)GCHandle.FromIntPtr((nint)reference).Target!;
+        if (hwnd == note.editor && message == 0x20A) // EDIT without WS_VSCROLL ignores the wheel.
+        {
+            note.ScrollEditor(unchecked((short)(wp >> 16)));
+            return 0;
+        }
         if (hwnd == note.editor && message is 0x010D or 0x010E)
             note.composing = message == 0x010D; // WM_IME_STARTCOMPOSITION / WM_IME_ENDCOMPOSITION.
         if (note.embedded && ((message == 0x104 && wp == 32) ||

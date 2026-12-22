@@ -1,5 +1,10 @@
 # 工程交接
 
+## 2026-12-22 桌面组件截图验收
+
+- 便签 EDIT 去掉 WS_VSCROLL 后，ES_AUTOVSCROLL 仍能翻页，但沙盒实测滚轮不再移动。按系统滚轮设置发送 EM_LINESCROLL 或 EM_SCROLL，换字号和贴图缩小编辑区后用 EM_SCROLLCARET 保持插入点可见。用 80 行长文核对滚轮首行、20 px 字号贴图后的末行及预览右缘。
+- 日历整行高度以 LB_GETITEMHEIGHT 的物理像素为准。用 tests/smoke/calendar-desktop-style.py 验证空、单条、溢出与删空。Python sqlite3 连接上下文只结束事务，清理 Windows 临时目录前须显式关闭连接。
+
 ## 2026-12-22 公测更新
 
 - 仅通过 scripts/release.ps1 打包公测，脚本同时设置 DeskKitBeta、Version、FileVersion。MSI 第三段为修订号 × 100 + 公测序号，不能只变第四段。升级验收需将更新进程放在产品目录外，否则自身 CLI 被占用。断网沙盒用同源代码替换两处 HTTP 读取为本地夹具，向标题 DeskKit 的 DeskKit.Tray 发送命令 61，确认后核对新进程、产品版本与数据标记。PowerShell 传空标题可能找不到该窗口，来宾 ZIP 解压用 System.IO.Compression.ZipFile。

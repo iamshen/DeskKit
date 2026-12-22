@@ -27,7 +27,7 @@ internal sealed unsafe partial class NoteWindow
         {
             if (previewBody == 0)
             {
-                previewBody = Child("STATIC", "", 0x40210100, PreviewBodyId); // Child, vertical scrollbar, Tab, SS_NOTIFY.
+                previewBody = Child("STATIC", "", 0x40010100, PreviewBodyId); // Child, Tab, SS_NOTIFY.
                 if (!SetWindowSubclass(previewBody, &ControlProc, 1, (nuint)GCHandle.ToIntPtr(self)))
                 {
                     DestroyWindow(previewBody);
@@ -85,9 +85,6 @@ internal sealed unsafe partial class NoteWindow
                 darkPalette, checklistBounds);
             previewOffset = offset;
             previewLimit = Math.Max(0, contentHeight - bounds.Bottom);
-            ScrollInfo info = new() { Size = (uint)sizeof(ScrollInfo), Mask = 0xF, Maximum = Math.Max(0, contentHeight - 1),
-                Page = (uint)bounds.Bottom, Position = offset };
-            SetScrollInfo(previewBody, 1, in info, true); // SB_VERT
         }
         catch (Exception error) when (error is COMException or Win32Exception or ArgumentException)
         {
@@ -247,17 +244,10 @@ internal sealed unsafe partial class NoteWindow
             1 => previewOffset + line,
             2 => previewOffset - page,
             3 => previewOffset + page,
-            4 or 5 => ScrollThumb(),
             6 => 0,
             7 => previewLimit,
             _ => previewOffset
         });
-    }
-
-    private int ScrollThumb()
-    {
-        ScrollInfo info = new() { Size = (uint)sizeof(ScrollInfo), Mask = 0x10 };
-        return GetScrollInfo(previewBody, 1, ref info) ? info.Track : previewOffset;
     }
 
     private void ScrollPreview(int offset)
@@ -268,16 +258,5 @@ internal sealed unsafe partial class NoteWindow
         InvalidateRect(previewBody, 0, false);
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ScrollInfo
-    {
-        public uint Size, Mask;
-        public int Minimum, Maximum;
-        public uint Page;
-        public int Position, Track;
-    }
-
-    [DllImport("user32")] private static extern int SetScrollInfo(nint window, int bar, in ScrollInfo information, bool redraw);
-    [DllImport("user32")] private static extern bool GetScrollInfo(nint window, int bar, ref ScrollInfo information);
     [DllImport("user32")] private static extern nint GetFocus();
 }
