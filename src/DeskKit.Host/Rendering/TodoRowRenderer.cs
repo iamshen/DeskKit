@@ -24,18 +24,18 @@ public sealed class TodoRowRenderer : IDisposable
     public void Dispose() => rows.Dispose();
 
     public void DrawControl(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool button, bool combo, bool highlighted, bool focused, bool disabled)
+        bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title)
     {
         if (right <= left || bottom <= top) return;
         var colors = palette ??= FenceTokens.Resolve(new FenceAppearance(), false);
-        rows.Drawing.DrawTodoControl(dc, left, top, right, bottom, dpi, text, button, combo, highlighted, focused, disabled, colors);
+        rows.Drawing.DrawTodoControl(dc, left, top, right, bottom, dpi, text, button, combo, highlighted, focused, disabled, title, colors);
     }
 }
 
 internal sealed unsafe partial class FenceDrawing
 {
     internal void DrawTodoControl(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool button, bool combo, bool highlighted, bool focused, bool disabled, in FenceTokens.Colors colors)
+        bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title, in FenceTokens.Colors colors)
     {
         int width = right - left, height = bottom - top;
         Prepare(dc, width, height, dpi);
@@ -66,7 +66,8 @@ internal sealed unsafe partial class FenceDrawing
             if (disabled) foreground.a = .45f;
             float padding = combo ? 8 : button ? 4 : 0;
             if (button) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
-            try { Text(text, listText, padding, 0, w - 2 * padding - (combo ? 16 : 0), h, foreground, false); }
+            if (title && titleText == null) titleText = CreateFormat(westernFamily, 13, 600, false, false);
+            try { Text(text, title ? titleText : listText, padding, 0, w - 2 * padding - (combo ? 16 : 0), h, foreground, false); }
             finally { if (button) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING); }
             if (combo && w >= 24)
             {
@@ -86,6 +87,8 @@ internal sealed unsafe partial class FenceDrawing
             }
         }
     }
+
+    private IDWriteTextFormat* todoBody;
 
     internal void DrawTodoRow(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
         bool completed, bool selected, int priority, string deadline, in FenceTokens.Colors colors)
@@ -121,7 +124,8 @@ internal sealed unsafe partial class FenceDrawing
             var foreground = colors.Text;
             if (completed) foreground.a = .55f;
             float deadlineWidth = deadline.Length == 0 ? 0 : Math.Min(logicalWidth / 2, 114);
-            Text(text, listText, 32, 0, logicalWidth - 40 - deadlineWidth, logicalHeight, foreground, false, completed);
+            if (todoBody == null) todoBody = CreateFormat(westernFamily, 14, 400, false, false);
+            Text(text, todoBody, 32, 0, logicalWidth - 40 - deadlineWidth, logicalHeight, foreground, false, completed);
             if (deadlineWidth > 0)
                 Text(deadline, listText, logicalWidth - deadlineWidth, 0, deadlineWidth - 8, logicalHeight, foreground, false);
         }

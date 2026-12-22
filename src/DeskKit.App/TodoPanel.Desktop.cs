@@ -123,17 +123,17 @@ internal sealed unsafe partial class TodoPanel
         var bounds = item.Bounds;
         string text = choice ? FilterText((int)item.Index) : ControlText(item.Control);
         DrawDesktopText(item.Dc, bounds, text, !label && !choice, false, (item.State & (1u | 0x40)) != 0,
-            !label && (item.State & 0x10) != 0, !label && (item.State & 4) != 0);
+            !label && (item.State & 0x10) != 0, !label && (item.State & 4) != 0, id == DesktopTitleId);
         return true;
     }
 
-    private void DrawDesktopText(nint dc, Rect bounds, string text, bool button, bool combo, bool highlighted, bool focused, bool disabled)
+    private void DrawDesktopText(nint dc, Rect bounds, string text, bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title = false)
     {
         try
         {
             drawingIdle.Mark(window);
             (renderer ??= new()).DrawControl(dc, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom, GetDpiForWindow(window),
-                text, button, combo, highlighted, focused, disabled);
+                text, button, combo, highlighted, focused, disabled, title);
         }
         catch (Exception error) when (error is COMException or Win32Exception)
         {

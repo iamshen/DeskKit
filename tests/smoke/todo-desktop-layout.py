@@ -96,6 +96,7 @@ def main():
             send(field, 0x102, 13, 0)
             assert send(listing, 0x18B, 0, 0) == 1
             check_layout(panel, False)
+            assert send(listing, 0x186, 0, 0) == 0  # Select the row before pressing Space.
             send(listing, 0x100, 32, 0)
             assert visible(fold) and send(listing, 0x18B, 0, 0) == 0
             assert text(fold) == "展开已完成（1）"
