@@ -4,7 +4,7 @@ DeskKit 是一款轻量的 **WPS 桌面复刻版**，只做桌面整理和桌面
 
 **公测便携包约 8 MB**。此前版本同时打开格子、便签、待办和日历后，[实测静置内存约 24.6 MB](openspec/changes/archive/2026-12-22-deskkit-app-icon/evidence/performance-summary.json)。
 
-![DeskKit 桌面实拍，展示分类格子、周历、便签和待办](openspec/changes/archive/2026-12-21-align-local-desktop/evidence/accepted-widgets-desktop.png)
+![DeskKit 桌面实拍，展示影展项目的应用快捷方式、文件夹、文档、照片、视频、音频，以及 Alt + X 快捷搜索、周历、待办和便签](docs/images/deskkit-desktop-beta3.png)
 
 ## 下载
 

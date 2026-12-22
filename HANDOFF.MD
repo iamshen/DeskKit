@@ -1,5 +1,9 @@
 # 工程交接
 
+## 2026-12-22 首页桌面实拍
+
+- 沙盒复用 calendar_window.py 时放在 C:\fixture\scene 等至少两层的目录，避免 parents[2] 越界。用 ctypes 向便签和待办发送中文时，将 create_unicode_buffer 保存在局部变量中直到 SendMessageW 返回，否则指针可能失效导致乱码。最终以屏幕实拍核对文字，不能只看发送结果。
+
 ## 2026-12-22 签名准备
 
 - 申请与获批分开，见 [接入清单](docs/signpath.md)。对实际 ZIP 解压后逐个读取 VersionInfo 和 Get-AuthenticodeSignature。CLI 的 Product 须显式指定，否则沿用程序集名。Guard 在 App 发布时从 FileVersion 和 InformationalVersion 生成原生版本资源。release.ps1 校验三个 EXE 的完整产品版本（含源码提交）、产品名和数字文件版本。身份包 Publisher 由 build-primary-menu.ps1 参数传入，须匹配实际证书主体。
