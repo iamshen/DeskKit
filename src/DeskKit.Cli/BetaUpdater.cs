@@ -42,7 +42,7 @@ internal static class BetaUpdater
             if (host.HasExited || !OwnsTray()) return 0;
             if (update == null)
             {
-                if (manual) Show($"当前版本 {current}，未发现更新的公测版。");
+                if (manual) WindowIcon.Message(0, $"当前版本 {current}，未发现更新的公测版。", "DeskKit 更新", 0x10040);
                 return 0;
             }
             if (WindowIcon.Message(0, $"发现公测版 {update.Tag}（当前 {current}）。\n\n现在下载并升级吗？校验通过后 DeskKit 将自动重启。",
@@ -96,7 +96,7 @@ internal static class BetaUpdater
         }
         catch (Exception)
         {
-            if (interactive) Show(error);
+            if (interactive) WindowIcon.Message(0, error, "DeskKit 更新", 0x10030);
             return 2;
         }
         finally
@@ -122,5 +122,4 @@ internal static class BetaUpdater
         }
     }
 
-    private static void Show(string text) => WindowIcon.Message(0, text, "DeskKit 更新", 0x10040);
 }

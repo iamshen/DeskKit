@@ -4,6 +4,7 @@
     <OutputType>Exe</OutputType>
     <Product>DeskKit</Product>
     <AssemblyName>deskkit-cli</AssemblyName>
+    <ApplicationManifest>../DeskKit.App/app.manifest</ApplicationManifest>
     <ApplicationIcon>../DeskKit.App/Assets/DeskKit.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PublishAot>true</PublishAot>
