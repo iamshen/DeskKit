@@ -42,7 +42,7 @@
 
 ## 验收边界
 
-- Release 构建无警告，Core 73 项、Engine 1 项通过。应用和 CLI 均完成 win-x64 Native AOT 发布。最终同一来宾内 23 次冒烟均退出 0，状态 PASS，启动器与客户端退出。夹具见 [tests/smoke](../tests/smoke/)。
+- Release 构建无警告，Core 73 项、Engine 1 项通过。应用和 CLI 均完成 win-x64 Native AOT 发布。最终同一来宾内 23 次冒烟均退出 0，状态 PASS，启动器与客户端退出。当时使用的夹具可在提交 `f8423b5` 中查阅。
 - 实拍切换了 Windows 应用明暗设置。设置中心使用系统原生控件，两个场景均为浅色。桌面组件按各自色板和透明层规则绘制。尚未制定设置中心专属暗色色板。
 - 沙盒显示驱动只允许 100%。125%、150%、真实混合 DPI、跨屏热插拔、高对比度、中文输入法候选窗和完整读屏语音仍待验证。已测 MSAA 名称和焦点不能替代读屏语音测试。
 - 继续保留[便签滚动](../openspec/changes/2026-12-22-hide-note-scrollbar/tasks.md)、[待办布局](../openspec/changes/2026-12-22-unify-todo-panel/tasks.md)、[日历布局](../openspec/changes/2026-12-22-align-calendar-agenda/tasks.md)三项原验收清单。另需在 16 DIP 字号下实测列表日期列宽，并核对极窄多标签格的读屏导航。两项均为风险，尚无完整复现证据。

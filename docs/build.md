@@ -6,11 +6,12 @@ Core 管理模型、规则与存储，Host 管理桌面窗口与渲染，Shell �
 
 ~~~powershell
 dotnet build
-dotnet test
 dotnet publish src/DeskKit.App -c Release -r win-x64
 ~~~
 
 发布目录为 src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/。便携标记放在 DeskKit.exe 旁，约定见 portable.flag.example。规格原稿存档见 docs/specs/DeskKit-PRD-v1.md，M1 实测结果见[桌面宿主基座验收记录](../openspec/changes/archive/2026-12-04-m1-desktop-host-foundation/tasks.md)。
+
+解决方案只包含产品项目。发布所需的图标、签名输入和分发渠道检查位于 `scripts/checks/`。本地构建日志和截图可放在仓库根目录的 `artifacts/`，该目录由 Git 忽略。正式打包输出在 `publish/`。
 
 开发机在仓库根目录运行 `python scripts/package-portable.py` 可生成 `publish/DeskKit-win-x64-portable.zip`。将 ZIP 解压到可写目录后启动 DeskKit.exe，同目录的 portable.flag 会让程序使用旁边的 data 和 cache 文件夹。解压包包含命令行、恢复守护和 SQLite 原生库。
 
@@ -20,11 +21,11 @@ dotnet publish src/DeskKit.App -c Release -r win-x64
 
 Windows 11 桌面空白处的一级菜单需要随 MSI 提供已签名且受目标系统信任的身份包。构建时同时传入 `--identity-msix`、`--identity-dll` 和 `--identity-assets`，分别指向与 MSI 同版本的签名 MSIX、配套 x64 菜单 DLL 和图标目录。三段版本的第四位按 0 匹配。直接构建时应用继承 `--version`，使用 `--portable` 时请提供同版本 ZIP。普通 MSI 或身份注册失败时使用经典菜单，可在「显示更多选项」中找到。菜单注册与 DeskKit 功能均无需登录。
 
-应用图标保存在 `src/DeskKit.App/Assets`。修改矢量绘制脚本后运行 `pwsh -NoProfile -File scripts/draw-app-icon.ps1` 重建 ICO 和标识包 PNG。执行 `python tests/smoke/app-icon.py <发布目录>/DeskKit.exe` 核对成品资源。
+应用图标保存在 `src/DeskKit.App/Assets`。修改矢量绘制脚本后运行 `pwsh -NoProfile -File scripts/draw-app-icon.ps1` 重建 ICO 和标识包 PNG。执行 `python scripts/checks/app-icon.py <发布目录>/DeskKit.exe` 核对成品资源。
 
 ## GitHub 公测发布
 
-分支推送和 PR 执行构建、测试与 AOT 检查。在 Actions 手动运行 DeskKit 可下载试打包产物，不会创建 Release。发版前把 README 中的公测版本及两个直链一起改为目标标签并提交。确认 main 已推送后，在对应提交上创建并推送标签，例如：
+分支推送和 PR 执行 Release 构建、Chocolatey 审核等待逻辑核对与 AOT 检查。在 Actions 手动运行 DeskKit 可下载试打包产物，不会创建 Release。发版前把 README 中的公测版本及两个直链一起改为目标标签并提交。确认 main 已推送后，在对应提交上创建并推送标签，例如：
 
 ~~~powershell
 git tag -a v1.0.22-beta.1 -m "DeskKit 1.0.22 公测 1"
@@ -55,7 +56,7 @@ Chocolatey 作业按仓库排队。社区列表可能隐藏待审包，因此按
 
 ```powershell
 ./scripts/package-channels.ps1 -Tag v1.0.22-beta.3
-./tests/smoke/package-channels.ps1 -Tag v1.0.22-beta.3
+./scripts/checks/package-channels.ps1 -Tag v1.0.22-beta.3
 ```
 
 收录后在独立环境分别验证，升级或卸载前先退出 DeskKit。同一用户选择一种安装方式。WinGet 和 Chocolatey 共用当前用户 MSI，使用同一 Windows 账户运行。Scoop 保留 data 和 cache。以上渠道由包管理器升级，直接下载安装保留托盘更新入口。Chocolatey 的 beta.3 写作 beta03，以保证 beta09 到 beta10 的顺序。

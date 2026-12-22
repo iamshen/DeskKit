@@ -46,7 +46,7 @@ $sdk = Get-ChildItem "$kits/bin/*/x64/makeappx.exe" |
     Select-Object -First 1 -ExpandProperty DirectoryName
 $stage = 'publish/rehearsal'
 ./scripts/release.ps1 -Tag v0.0.0-beta.1 -SigningDirectory $stage -SdkBin $sdk -Publisher 'CN=DeskKit Test'
-./tests/smoke/signing-inputs.ps1 -Stage $stage -SdkBin $sdk -Publisher 'CN=DeskKit Test'
+./scripts/checks/signing-inputs.ps1 -Stage $stage -SdkBin $sdk -Publisher 'CN=DeskKit Test'
 ~~~
 
 出现一次 SignTool 的 No signature found 是预期负例。以最后的 PASS 和退出码 0 为准。也可在合入远端 main 后手动运行 [SignPath input rehearsal](../.github/workflows/signpath-rehearsal.yml)。它只读仓库，只上传 request 目录，保留三天。它不创建签名请求，不需要凭据，也不触发发布。

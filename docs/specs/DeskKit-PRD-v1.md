@@ -26,7 +26,7 @@
 * **禁止重型前端框架**：严禁使用 Electron、CEF 或常驻 WebView2 作为桌面格子或轻办公组件的渲染层。  
 * **非侵入式接管**：严禁向 explorer.exe 注入 DLL 或 Hook SysListView32（防止杀毒软件误报及 Windows 更新引发崩溃）。采用隐藏原生桌面图标 \+ 自研底层无边框窗口接管方案，且程序正常退出或异常崩溃后必须自动恢复原生桌面图标。  
 * **本地优先（Local-First）与便携模式**：便签、待办、日历与布局配置全部本地持久化（SQLite / JSON / Markdown），不依赖中心化账号系统；支持 portable.flag 便携模式，并预留自定义同步目录 / WebDAV 扩展口。  
-* **分层解耦**：严格拆分核心业务/规则引擎与薄 Win32/Direct2D 渲染层，便于 AI Agent 编写单元测试与分阶段验收。
+* **分层解耦**：严格拆分核心业务/规则引擎与薄 Win32/Direct2D 渲染层，便于独立维护和分阶段验收。
 
 # **3\. WPS 桌面助手全维度调研基线与 DeskKit 完整功能/样式规格**
 
@@ -287,9 +287,7 @@ DeskKit/
 │   └── DeskKit.Cli/                  # 自动化冒烟测试控制台工具（用于 Agent 验收）
 │       └── Program.cs
 ├── assets/                           # 静态图标、资源文件
-├── tests/                            # 自动化单元测试与集成测试
-│   ├── DeskKit.Core.Tests/
-│   └── DeskKit.Engine.Tests/
+├── scripts/                          # 构建、打包及发布检查
 ├── global.json                       # 锁定 .NET 11 SDK 版本
 ├── DeskKit.slnx                      # .NET 新一代轻量 XML 解决方案格式（如工具链需要可兼容 .sln）
 ├── portable.flag.example

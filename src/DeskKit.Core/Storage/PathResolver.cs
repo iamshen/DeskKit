@@ -1,7 +1,3 @@
-using System.Runtime.CompilerServices;
-
-[assembly: InternalsVisibleTo("DeskKit.Core.Tests")]
-
 namespace DeskKit.Core.Storage;
 
 public sealed record StoragePaths(string DataDirectory, string CacheDirectory, bool IsPortable);

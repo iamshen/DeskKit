@@ -28,7 +28,7 @@ try {
     $productVersion = (Get-Item (Join-Path $stage.FullName 'DeskKit.exe')).VersionInfo.ProductVersion
     foreach ($file in 'DeskKit.exe','deskkit-cli.exe','DeskKit.Guard.exe') {
         $binary = Join-Path $stage.FullName $file
-        if ($file -ne 'DeskKit.Guard.exe') { python tests/smoke/app-icon.py $binary }
+        if ($file -ne 'DeskKit.Guard.exe') { python scripts/checks/app-icon.py $binary }
         $info = (Get-Item $binary).VersionInfo
         if ($info.ProductName -cne 'DeskKit' -or $info.ProductVersion -cne $productVersion -or
             $info.FileVersionRaw -ne [version]$env:FileVersion -or $info.ProductVersion.Split("+")[0] -cne $env:Version) { throw "Version mismatch in $file" }

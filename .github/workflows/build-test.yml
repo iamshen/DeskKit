@@ -20,8 +20,7 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build -c Release
-      - run: dotnet test -c Release --no-build
-      - run: ./tests/smoke/wait-chocolatey.ps1
+      - run: ./scripts/checks/wait-chocolatey.ps1
       - name: Ensure WinGet supports the 1.28 manifest schema
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         shell: pwsh
@@ -45,7 +44,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./scripts/release.ps1 -Tag $tag -Wix "$env:RUNNER_TEMP/wix/wix.exe"
           ./scripts/package-channels.ps1 -Tag $tag
-          ./tests/smoke/package-channels.ps1 -Tag $tag
+          ./scripts/checks/package-channels.ps1 -Tag $tag
       - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:

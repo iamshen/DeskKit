@@ -1,5 +1,9 @@
 # 工程交接
 
+## 2026-12-22 发布检查
+
+- 发布检查位于 scripts/checks。先运行 scripts/release.ps1，再用同一标签执行 scripts/package-channels.ps1 和 scripts/checks/package-channels.ps1。下文已移除的测试夹具仅供历史追溯，可用 git show f8423b5:<路径> 查看。
+
 ## 2026-12-22 界面验收
 
 - 调整格子大小后 SaveBounds 会重建窗口。拖动结束须按 PID 和标题重新取得格子及按钮句柄再读 MSAA，见 tests/smoke/fence-category-narrow.py。跨进程 EDIT 用 WM_GETTEXT，等子控件初始化完成再检查日历错误焦点。
@@ -7,7 +11,7 @@
 
 ## 2026-12-22 Chocolatey 公测推送
 
-- beta05 在审时 beta07 返回 403，前者转为 Exempted 后原包重推成功。FindPackagesById 会漏掉待审的 beta07，须按标签查询精确版本。运行 tests/smoke/wait-chocolatey.ps1 验证跳号、轮询与失败保护。Submitted 仅表示已提交。
+- beta05 在审时 beta07 返回 403，前者转为 Exempted 后原包重推成功。FindPackagesById 会漏掉待审的 beta07，须按标签查询精确版本。运行 scripts/checks/wait-chocolatey.ps1 验证跳号、轮询与失败保护。Submitted 仅表示已提交。
 
 ## 2026-12-22 网格选中名称
 
@@ -37,13 +41,13 @@
 
 - 申请与获批分开，见 [接入清单](docs/signpath.md)。对实际 ZIP 解压后逐个读取 VersionInfo 和 Get-AuthenticodeSignature。CLI 的 Product 须显式指定，否则沿用程序集名。Guard 在 App 发布时从 FileVersion 和 InformationalVersion 生成原生版本资源。release.ps1 校验三个 EXE 的完整产品版本（含源码提交）、产品名和数字文件版本。身份包 Publisher 由 build-primary-menu.ps1 参数传入，须匹配实际证书主体。
 
-- 签名演练只上传新目录下的 request，不能上传整份暂存目录。打包必须显式传入 --cleanup-dll，否则 package-installer.py 会重编清理 DLL。用 tests/smoke/signing-inputs.ps1 解开 MSI，比较 Binary/ShellCleanup 与输入的 SHA256。
+- 签名演练只上传新目录下的 request，不能上传整份暂存目录。打包必须显式传入 --cleanup-dll，否则 package-installer.py 会重编清理 DLL。用 scripts/checks/signing-inputs.ps1 解开 MSI，比较 Binary/ShellCleanup 与输入的 SHA256。
 
 ## 2026-12-22 包管理器
 
 - 托管运行器曾预装 WinGet 1.11.510，对三份 1.28 清单均报 schema header URL 警告并返回 0x8A150028。打包前用 Microsoft.WinGet.Client 的 Repair-WinGetPackageManager 更新旧客户端，1.30.320 严格校验、安装和卸载通过。未发布的失败标签保留原提交，恢复发布使用原始标签检出，禁止移动标签。
 
-- 每次 WiX 构建的 ProductCode 可能不同，必须从同一发布 MSI 读取并用于 WinGet 识别和 Chocolatey 卸载。PowerShell 调用 MSI 视图 Execute 时要丢弃返回值，否则产品码可能混入空格。用 tests/smoke/package-channels.ps1 校验实际 nupkg、产品码与哈希，补交渠道复用原始工件。
+- 每次 WiX 构建的 ProductCode 可能不同，必须从同一发布 MSI 读取并用于 WinGet 识别和 Chocolatey 卸载。PowerShell 调用 MSI 视图 Execute 时要丢弃返回值，否则产品码可能混入空格。用 scripts/checks/package-channels.ps1 校验实际 nupkg、产品码与哈希，补交渠道复用原始工件。
 
 ## 2026-12-22 待办紧凑布局
 
@@ -66,7 +70,7 @@
 
 - 排查图标先比较进程启动与安装时间。磁盘 EXE 有图标不代表旧进程已重载。经典菜单还须检查自有注册的 Icon 值。MSI 文件外观和安装列表的 ProductIcon 分开验证。
 - 沙盒中隐藏图标收起时位置查询会失败。用 tray.ps1 -OpenOverflowInSandbox 展开后验证重建与清理。
-- 产品只显示 DeskKit。图标资源由 scripts/draw-app-icon.ps1 生成，tests/smoke/app-icon.py 对照发布 EXE。小尺寸不能全部用 PNG，实测会额外驻留 windowscodecs.dll 和 iconcodecservice.dll。改用 32 位 DIB 后两者不再驻留，新装 MSI 从 25,071,616 降至 24,522,752 B。验收菜单时应核对截图与实际点击记录，工作区尺寸不匹配可能跳过点击。
+- 产品只显示 DeskKit。图标资源由 scripts/draw-app-icon.ps1 生成，scripts/checks/app-icon.py 对照发布 EXE。小尺寸不能全部用 PNG，实测会额外驻留 windowscodecs.dll 和 iconcodecservice.dll。改用 32 位 DIB 后两者不再驻留，新装 MSI 从 25,071,616 降至 24,522,752 B。验收菜单时应核对截图与实际点击记录，工作区尺寸不匹配可能跳过点击。
 - 本地对照案依次为搜索 8ef627d、外观 5a8bf57、交互 1bf5421、轻办公 6de6e14、四页免登录设置 a66472c 和一级菜单 6e850cf。正式发行仍为 1.0.21。一级菜单已在沙盒实测。发布带一级菜单的安装包需受信签名，普通包保留经典入口。
 - 原生窗口出现时 WM_INITDIALOG 可能仍在填充控件。等待可见、选中项与按钮就绪，操作后回读。重启后还须等置顶恢复。OLE 复制要在 Explorer 收到鼠标释放后再松 Ctrl，并核对两端哈希。四页设置的提醒开关由常用页 392 打开。
 - Native AOT 复训用 SDK 的 `-p:_InstrumentReachability=true` 加临时 `--codegenopt:JitNoInline=1`。仅传 `--reachabilityinstrument` 无法生成 reach.mprof。分阶段排序用 SymEnumSymbols 批量取 RVA，与逐方法查询结果一致。复训保留原 3,937 项前缀作为输入，完整顺序 19,148 项。见 [排序复验](openspec/changes/2026-12-21-align-local-desktop/native-layout.md)，性能只测非插桩成品。

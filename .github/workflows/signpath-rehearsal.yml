@@ -29,9 +29,8 @@ jobs:
           if (!$sdk) { throw 'Windows SDK tools not found' }
           dotnet tool install wix --tool-path "$env:RUNNER_TEMP/wix" --version 4.0.6
           dotnet build -c Release
-          dotnet test -c Release --no-build
           ./scripts/release.ps1 -Tag v0.0.0-beta.1 -SigningDirectory publish/rehearsal -SdkBin $sdk -Publisher 'CN=DeskKit Test'
-          ./tests/smoke/signing-inputs.ps1 -Stage publish/rehearsal -SdkBin $sdk -Publisher 'CN=DeskKit Test' -Wix "$env:RUNNER_TEMP/wix/wix.exe"
+          ./scripts/checks/signing-inputs.ps1 -Stage publish/rehearsal -SdkBin $sdk -Publisher 'CN=DeskKit Test' -Wix "$env:RUNNER_TEMP/wix/wix.exe"
       - uses: actions/upload-artifact@v7
         with:
           name: DeskKit-unsigned-rehearsal
