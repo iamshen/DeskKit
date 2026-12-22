@@ -1,5 +1,6 @@
 param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe", [switch]$OfflineDisplay, [switch]$CursorFeedback)
 $ErrorActionPreference = 'Stop'
+if ($CursorFeedback -and $env:USERNAME -ne 'WDAGUtilityAccount') { throw 'Cursor feedback requires Windows Sandbox.' }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 Add-Type -AssemblyName System.Windows.Forms
 if (-not ('FenceMoveCheck' -as [type])) {
@@ -17,6 +18,7 @@ public static class FenceMoveCheck {
  [DllImport("user32")] public static extern uint GetDpiForWindow(IntPtr h);
  [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr mode);
  [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
+ [DllImport("user32")] public static extern void mouse_event(uint flags,uint dx,uint dy,uint data,UIntPtr extra);
  [DllImport("user32")] static extern bool GetCursorInfo(ref CursorInfo info);
  [DllImport("user32", ExactSpelling=true)] static extern IntPtr LoadCursorW(IntPtr module, IntPtr cursor);
  [DllImport("user32")] static extern IntPtr WindowFromPoint(Point p);
@@ -159,7 +161,8 @@ try {
     $window = Wait-Hwnd $proc 'DeskKit.DesktopFence'
     $before = [FenceMoveCheck]::Bounds($window)
     $scale = [FenceMoveCheck]::GetDpiForWindow($window) / 96.0
-    Drag-From $window (32 * $scale) (14 * $scale) (32 * $scale) (32 * $scale)
+    # The default placement touches the right edge. Leave room for three eastward resizes.
+    Drag-From $window (32 * $scale) (14 * $scale) (-96 * $scale) (48 * $scale)
     $window = Wait-Hwnd $proc 'DeskKit.DesktopFence' $window
     $after = [FenceMoveCheck]::Bounds($window)
     if ($after.Left -eq $before.Left -or $after.Top -eq $before.Top -or
@@ -199,12 +202,18 @@ try {
         $y = if ($dir.Contains('N')) { $inside } elseif ($dir.Contains('S')) { $r.Height - $inside - 1 } else { $r.Height / 2 }
         $dx = if ($dir.Contains('W')) { -16 * $scale } elseif ($dir.Contains('E')) { 16 * $scale } else { 0 }
         $dy = if ($dir.Contains('N')) { -16 * $scale } elseif ($dir.Contains('S')) { 16 * $scale } else { 0 }
-        if ($CursorFeedback) { Assert-Cursor $window $x $y $cursorIds[$dir] }
         if ($CursorFeedback) {
-            [FenceMoveCheck]::Mouse($window, 0x201, $x, $y)
-            [FenceMoveCheck]::Mouse($window, 0x200, ($x + $dx), ($y + $dy))
-            if (![FenceMoveCheck]::CursorMatches($cursorIds[$dir])) { throw "Captured resize cursor changed: $dir" }
-            [FenceMoveCheck]::Mouse($window, 0x202, $x, $y)
+            Assert-Cursor $window $x $y $cursorIds[$dir]
+            # Keep the actual pointer in sync with the captured window as it moves.
+            [FenceMoveCheck]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+            try {
+                Start-Sleep -Milliseconds 100
+                [void][FenceMoveCheck]::SetCursorPos(($r.Left+$x+$dx), ($r.Top+$y+$dy))
+                Start-Sleep -Milliseconds 180
+                if (![FenceMoveCheck]::CursorMatches($cursorIds[$dir])) { throw "Captured resize cursor changed: $dir" }
+            } finally {
+                [FenceMoveCheck]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+            }
         } else {
             Drag-From $window $x $y $dx $dy
         }
