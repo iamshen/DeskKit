@@ -31,6 +31,9 @@ internal static unsafe partial class NativeControls
             AttachSlider(hwnd);
             return;
         }
+        if (type.Equals("ListBox", StringComparison.OrdinalIgnoreCase) ||
+            type.Equals("Edit", StringComparison.OrdinalIgnoreCase))
+            AttachScrollbar(hwnd);
         nuint kind = 0;
         if (type.Equals("Button", StringComparison.OrdinalIgnoreCase))
             kind = (style & 15) switch { 0 => Secondary, 1 => emphasizeDefault ? Primary : Secondary, 3 => Check, _ => 0 };
