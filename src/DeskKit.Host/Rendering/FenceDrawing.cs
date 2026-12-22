@@ -145,6 +145,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
     private void DrawCategories(float width, float top, int selected, int focused, FenceTokens.Colors colors)
     {
+        const float underlineHeight = 2;
         float part = width / DesktopFenceWindow.CategoryNames.Length;
         for (int index = 0; index < DesktopFenceWindow.CategoryNames.Length; index++)
         {
@@ -155,7 +156,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 var fill = Rect(left, top, right, bottom);
                 SetColor(colors.Selection);
                 target->FillRectangle(&fill, (ID2D1Brush*)brush);
-                var underline = Rect(left + 4, bottom - 2, right - 4, bottom);
+                var underline = Rect(left + 4, bottom - underlineHeight, right - 4, bottom);
                 SetColor(colors.Text);
                 target->FillRectangle(&underline, (ID2D1Brush*)brush);
             }
@@ -165,7 +166,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 SetColor(colors.Text);
                 target->DrawRectangle(&focus, (ID2D1Brush*)brush, FenceTokens.Border, null);
             }
-            Text(DesktopFenceWindow.CategoryNames[index], tabText, left + 2, top, part - 4, DesktopFenceWindow.CategoryHeight, colors.Text, true);
+            Text(DesktopFenceWindow.CategoryNames[index], tabText, left + 2, top, part - 4,
+                DesktopFenceWindow.CategoryHeight - underlineHeight, colors.Text, true);
         }
     }
 
@@ -385,7 +387,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                     DWRITE_FONT_STRETCH.DWRITE_FONT_STRETCH_NORMAL, size, new PCWSTR(locale), &format);
             format->SetWordWrapping(wrap ? 0 : DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_NO_WRAP);
             format->SetTextAlignment(center ? DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER : 0);
-            format->SetParagraphAlignment(center ? 0 : DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            // Only wrapping grid captions start at the top. Single-line tabs center on both axes.
+            format->SetParagraphAlignment(wrap && center ? 0 : DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             if (wrap && uniformLineSpacing)
                 format->SetLineSpacing(DWRITE_LINE_SPACING_METHOD.DWRITE_LINE_SPACING_METHOD_UNIFORM, size * 1.25f, size);
             if (trim)

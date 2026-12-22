@@ -7,6 +7,7 @@
 - 产品 DeskKit，主程序 DeskKit.exe，互斥锁 Global\DeskKit_SingleInstance。数据在 %APPDATA%\DeskKit\，缓存与日志在 %LOCALAPPDATA%\DeskKit\。程序旁存在 portable.flag 时分别切换到 ./data/、./cache/。严格保持 Core / Host / Shell / Widgets / Search / App / Cli 七项目边界，职责见 README。
 - 代码改动前核对 openspec/ 基线和当前提案，只改当前 Task 涉及模块。每项完成后勾选 tasks.md 并附实际构建、测试或冒烟输出。失败项保持未勾选。Stage 0 由主控验收，AOT 通过后自主推进 M1 至 M5，无需逐里程碑人工审批。
 - 使用简体中文沟通。项目工作前阅读 HANDOFF.MD，记录可复用且已验证的经验。UI 保持简洁、一致和可访问，保留必要控件标签与可访问名称，重要状态不能仅依赖颜色。
+- 页面设计时明确容器内边距、控件间距和分组留白，实现时按设计规格对齐。重点检查格子标题栏与分类栏之间的垂直间隔、工具图标间距及两侧留白。验收时在不同窗口宽度和 DPI 缩放下对照实际截图，确保文字、图标和选中下划线不贴边、不拥挤、不重叠。
 
 - 一项可独立验收的成果一份 OpenSpec 提案，按 openspec/README.md 办理。主控可委派子 Agent 独立验收；主控复核证据及差异，通过后本地提交并快进合并 main，连续推进至产品交付指标达标。
 

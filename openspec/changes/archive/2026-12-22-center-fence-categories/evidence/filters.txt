@@ -1,0 +1,1 @@
+PASS: four category filters, actual other file activation, view/collapse/lock persistence and timestamp pixels, blank menu, mapped search Cancel/accept/navigation/listener
