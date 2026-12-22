@@ -5,5 +5,11 @@ for /f "usebackq delims=" %%V in (`"%vswhere%" -latest -products * -requires Mic
 if not defined toolchain exit /b 1
 call "%toolchain%\VC\Auxiliary\Build\vcvars64.bat" >nul
 if errorlevel 1 exit /b 1
-cl /nologo /W4 /WX /O1 /utf-8 /MT /LD /guard:cf /EHsc /FoDeskKit.DesktopPrimaryMenu.obj /FeDeskKit.DesktopPrimaryMenu.dll DesktopPrimaryMenu.cpp /link /EXPORT:DllGetClassObject,PRIVATE /EXPORT:DllCanUnloadNow,PRIVATE /guard:cf shlwapi.lib ole32.lib uuid.lib advapi32.lib
+set "resource="
+if exist SigningVersion.rc (
+    rc /nologo /fo SigningVersion.res SigningVersion.rc
+    if errorlevel 1 exit /b 1
+    set "resource=SigningVersion.res"
+)
+cl /nologo /W4 /WX /O1 /utf-8 /MT /LD /guard:cf /EHsc /FoDeskKit.DesktopPrimaryMenu.obj /FeDeskKit.DesktopPrimaryMenu.dll DesktopPrimaryMenu.cpp %resource% /link /EXPORT:DllGetClassObject,PRIVATE /EXPORT:DllCanUnloadNow,PRIVATE /guard:cf shlwapi.lib ole32.lib uuid.lib advapi32.lib
 exit /b %errorlevel%

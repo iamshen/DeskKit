@@ -1,8 +1,8 @@
 # Code signing policy
 
-DeskKit 正在准备申请免费签名。当前公测包未使用 SignPath 签名。下载后可对照同一 [GitHub Release](https://github.com/iamshen/DeskKit/releases) 的 SHA256SUMS.txt 核对文件完整性。校验和不能证明发布者身份。
+DeskKit 已提交免费签名申请，尚待审核。当前公测包未使用 SignPath 签名。下载后可对照同一 [GitHub Release](https://github.com/iamshen/DeskKit/releases) 的 SHA256SUMS.txt 核对文件完整性。校验和不能证明发布者身份。
 
-**Status — preparing an application.** No SignPath approval or signature is claimed. The following attribution will apply only to releases signed under the proposed arrangement.
+**Status — application submitted, pending review.** No SignPath approval or signature is claimed. The following attribution will apply only to releases signed under the proposed arrangement.
 
 > Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)
 

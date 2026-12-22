@@ -5,5 +5,11 @@ for /f "usebackq delims=" %%V in (`"%vswhere%" -latest -products * -requires Mic
 if not defined toolchain exit /b 1
 call "%toolchain%\VC\Auxiliary\Build\vcvars64.bat" >nul
 if errorlevel 1 exit /b 1
-cl /nologo /W4 /WX /O1 /MT /LD /guard:cf /FoInstallerShellCleanup.obj /FeDeskKit.InstallerCleanup.dll InstallerShellCleanup.c /link /guard:cf advapi32.lib msi.lib shell32.lib
+set "resource="
+if exist SigningVersion.rc (
+    rc /nologo /fo SigningVersion.res SigningVersion.rc
+    if errorlevel 1 exit /b 1
+    set "resource=SigningVersion.res"
+)
+cl /nologo /W4 /WX /O1 /MT /LD /guard:cf /FoInstallerShellCleanup.obj /FeDeskKit.InstallerCleanup.dll InstallerShellCleanup.c %resource% /link /guard:cf advapi32.lib msi.lib shell32.lib
 exit /b %errorlevel%
