@@ -239,6 +239,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
         if (message == 0x110)
         {
             WindowIcon.Apply(hwnd);
+            NativeControls.Attach(hwnd);
             active = hwnd;
             SetWindowLongPtrW(hwnd, offset, lp);
             var center = (SettingsCenter)GCHandle.FromIntPtr(lp).Target!;

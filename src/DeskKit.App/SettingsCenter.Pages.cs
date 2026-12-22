@@ -294,6 +294,7 @@ internal sealed partial class SettingsCenter
             SendMessageW(item, 0x30, (nuint)font, 0); // WM_SETFONT
             if (className == "ComboBox")
                 SetComboItemHeight(item);
+            NativeControls.AttachControl(item);
             // The native dialog finds labels and tab stops by child window order.
             const uint keepPositionSizeAndFocus = 0x13;
             if (!SetWindowPos(item, previous, 0, 0, 0, 0, keepPositionSizeAndFocus))
