@@ -26,6 +26,11 @@ internal static unsafe partial class NativeControls
         int count = GetClassNameW(hwnd, name, 32);
         var type = new ReadOnlySpan<char>(name, count);
         int style = GetWindowLongW(hwnd, -16);
+        if (type.Equals("msctls_trackbar32", StringComparison.OrdinalIgnoreCase))
+        {
+            AttachSlider(hwnd);
+            return;
+        }
         nuint kind = 0;
         if (type.Equals("Button", StringComparison.OrdinalIgnoreCase))
             kind = (style & 15) switch { 0 => Secondary, 1 => emphasizeDefault ? Primary : Secondary, 3 => Check, _ => 0 };
