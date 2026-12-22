@@ -110,11 +110,6 @@ internal sealed unsafe partial class SettingsCenter
                 SelectObject(dc, oldPen);
                 SelectObject(dc, oldBrush);
                 DeleteObject(fill);
-                var indicator = new DialogRect { Left = row.Left + Dip(3), Right = row.Left + Dip(6),
-                    Top = row.Top + Dip(8), Bottom = row.Bottom - Dip(8) };
-                nint accent = CreateSolidBrush(AccentColor);
-                FillRect(dc, in indicator, accent);
-                DeleteObject(accent);
             }
         }
         uint color = system ? GetSysColor(selected ? 14 : 8) : TextColor;
