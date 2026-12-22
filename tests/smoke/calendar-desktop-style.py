@@ -4,6 +4,7 @@ from contextlib import closing
 import ctypes as c
 from ctypes import wintypes as w
 from datetime import date, datetime, timedelta
+import math
 from pathlib import Path
 import re
 import sqlite3
@@ -36,7 +37,7 @@ delete = native("DeleteObject", w.BOOL, w.HANDLE)
 delete_dc = native("DeleteDC", w.BOOL, w.HDC)
 
 
-def capture(panel, path):
+def capture(panel, path, today=None):
     bounds = w.RECT()
     assert rect(panel, c.byref(bounds))
     width, height = bounds.right - bounds.left, bounds.bottom - bounds.top
@@ -54,6 +55,24 @@ def capture(panel, path):
         delete_dc(dc)
     shades = set(pixels)
     assert len(shades) > 16, f"Layered calendar bitmap is blank ({len(shades)} byte values)"
+    if today:
+        cell = w.RECT()
+        assert rect(today, c.byref(cell))
+        scale = dpi_for_window(panel) / 96
+        x = (cell.left + cell.right) / 2 - bounds.left
+        y = (cell.top + cell.bottom) / 2 - bounds.top - 11 * scale
+        blue, contrast = 0, 0
+        for py in range(max(0, math.floor(y - 12 * scale)), math.ceil(y - 3 * scale)):
+            for px in range(math.floor(x - 12 * scale), math.ceil(x + 12 * scale)):
+                radius = math.hypot(px + .5 - x, py + .5 - y) / scale
+                offset = (py * width + px) * 4
+                b, g, r = pixels[offset:offset + 3]
+                if 8 <= radius <= 10 and b > 195 and r < 115 and g < 180:
+                    blue += 1
+                if 9.7 <= radius <= 11.3 and min(r, g, b) > 175 and max(r, g, b) - min(r, g, b) < 55:
+                    contrast += 1
+        assert blue >= 4 and contrast >= 4, (text(today), blue, contrast)
+        print(f"today ring {text(today)}: blue pixels={blue}, contrast pixels={contrast}")
     if path:
         def chunk(tag, payload):
             return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", zlib.crc32(tag + payload) & 0xffffffff)
@@ -168,7 +187,15 @@ def main():
             assert abs(bounds(child(panel, 100)).top - bounds(child(panel, 20)).bottom - round(4 * dpi / 96)) <= 1
             assert abs(bounds(child(panel, 5)).top - bounds(child(panel, 106)).bottom - round(6 * dpi / 96)) <= 1
             verify_agenda(panel, 0)
-            width, week_height = capture(panel, args.png)
+            today, = (child(panel, i) for i in range(100, 107) if "今天" in text(child(panel, i)))
+            assert "已选择" in text(today)
+            width, week_height = capture(panel, args.png, today)
+            other = child(panel, 101) if today == child(panel, 100) else child(panel, 100)
+            send(other, 0xF5, 0, 0)
+            assert "已选择" not in text(today) and "已选择" in text(other)
+            time.sleep(.15)
+            capture(panel, None, today)
+            send(child(panel, 3), 0xF5, 0, 0)
             assert view(panel, 1) == 42
             assert abs(bounds(child(panel, 5)).top - bounds(child(panel, 141)).bottom - round(6 * dpi / 96)) <= 1
             verify_agenda(panel, 0)

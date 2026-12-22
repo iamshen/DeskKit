@@ -112,8 +112,16 @@ internal sealed unsafe partial class FenceDrawing
                 if (element.Today)
                 {
                     var ring = new D2D1_ELLIPSE { point = new() { x = x + ew / 2, y = dateTop + 10 }, radiusX = 9, radiusY = 9 };
+                    const float ringStroke = 1.5f;
+                    // A translucent desktop can expose wallpaper of the same color as the blue ring.
+                    // Keep its inner edge and date spacing, adding the existing 1 DIP border outside it.
+                    var contrastRing = ring;
+                    contrastRing.radiusX += (ringStroke + FenceTokens.Border) / 2;
+                    contrastRing.radiusY += (ringStroke + FenceTokens.Border) / 2;
+                    SetColor(colors.Text);
+                    target->DrawEllipse(&contrastRing, (ID2D1Brush*)brush, FenceTokens.Border, null);
                     SetColor(FenceTokens.Color(0x3B82F6, 1));
-                    target->DrawEllipse(&ring, (ID2D1Brush*)brush, 1.5f, null);
+                    target->DrawEllipse(&ring, (ID2D1Brush*)brush, ringStroke, null);
                 }
                 if (element.Focused)
                 {
