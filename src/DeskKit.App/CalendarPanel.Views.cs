@@ -87,9 +87,7 @@ internal sealed unsafe partial class CalendarPanel
     {
         if (modern)
         {
-            int desired = DesktopHeight(next, expanded);
-            if (!placement!.TryResize(desired, OccupiedWindows?.Invoke() ?? [], avoidOverlap: next == CalendarView.Month || expanded))
-                throw new InvalidOperationException("当前工作区没有足够空间展开日历，请先移动其他组件。");
+            ResizeDesktopView(next, expanded, dailyCount, avoidOverlap: next == CalendarView.Month || expanded);
             return;
         }
         var requested = new Rect { Bottom = (expanded ? CalendarExpandedHeight : CalendarCollapsedHeight) + ViewOffset(next) };

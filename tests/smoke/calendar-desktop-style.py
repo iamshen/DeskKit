@@ -1,9 +1,12 @@
 """Verify the desktop-style calendar in its non-mounting native preview."""
 import argparse
+from contextlib import closing
 import ctypes as c
 from ctypes import wintypes as w
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import re
+import sqlite3
 import struct
 import subprocess
 import tempfile
@@ -16,6 +19,7 @@ visible = api("IsWindowVisible", w.BOOL, w.HWND)
 rect = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
 style = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)
 print_window = api("PrintWindow", w.BOOL, w.HWND, w.HDC, w.UINT)
+dpi_for_window = api("GetDpiForWindow", w.UINT, w.HWND)
 gdi = c.WinDLL("gdi32")
 
 
@@ -69,6 +73,80 @@ def view(panel, mode):
     return sum(bool(visible(child(panel, i))) for i in range(100, 142))
 
 
+def bounds(control):
+    result = w.RECT()
+    assert rect(control, c.byref(result))
+    return result
+
+
+def verify_agenda(panel, count, expanded=False):
+    dpi = dpi_for_window(panel)
+    dip = lambda value: round(value * dpi / 96)
+    listbox = child(panel, 6)
+    title = bounds(child(panel, 5))
+    new = bounds(child(panel, 7))
+    footer = bounds(child(panel, 8))
+    bottom = bounds(child(panel, 15)).bottom
+    outer = bounds(panel)
+    assert (title.top, title.bottom) == (new.top, new.bottom)
+    assert send(listbox, 0x18B, 0, 0) == count
+    assert bool(visible(listbox)) == bool(count)
+    if count:
+        daily = bounds(listbox)
+        row_height = send(listbox, 0x1A1, 0, 0)
+        height = daily.bottom - daily.top
+        assert height > 0 and height % row_height == 0
+        assert height <= dip(120) and height <= count * row_height
+        if count == 1:
+            assert height == row_height
+        assert abs(daily.top - title.bottom) <= 1
+        assert abs(footer.top - daily.bottom - dip(6)) <= 1
+    else:
+        assert abs(footer.top - title.bottom - dip(6)) <= 1
+    assert bounds(child(panel, 11)).top == footer.top
+    assert abs(bounds(child(panel, 13)).top - footer.bottom - dip(4)) <= 1
+    if expanded:
+        assert visible(child(panel, 10))
+        assert bounds(child(panel, 9)).top > bottom
+        assert bounds(child(panel, 10)).bottom <= outer.bottom
+    else:
+        assert abs(outer.bottom - bottom - dip(6)) <= 1
+    return outer.bottom - outer.top
+
+
+def exercise_dynamic_agenda(panel, data):
+    assert view(panel, 2) == 0
+    empty = verify_agenda(panel, 0)
+    with closing(sqlite3.connect(Path(data) / "deskkit.db")) as db, db:
+        for offset, count in [(1, 1), (2, 24)]:
+            start = int(datetime.combine(date.today() + timedelta(days=offset), datetime.min.time()).timestamp()) + 43200
+            db.executemany("INSERT INTO calendar_events (id,title,start_at,end_at,created_at) VALUES (?,?,?,?,?)",
+                           [(f"probe-{offset}-{i:02d}", f"Agenda {i:02d}", start + i * 60, start + i * 60 + 30, start)
+                            for i in range(count)])
+    next_day = child(panel, 2)
+    send(next_day, 0xF5, 0, 0)
+    assert verify_agenda(panel, 1) > empty
+    send(next_day, 0xF5, 0, 0)
+    assert verify_agenda(panel, 24) > empty
+    daily = child(panel, 6)
+    assert send(daily, 0x186, 23, 0) == 23  # LB_SETCURSEL scrolls to the last row
+    last = w.RECT()
+    assert send(daily, 0x198, 23, c.addressof(last)) >= 0
+    assert 0 <= last.top < last.bottom <= bounds(daily).bottom - bounds(daily).top
+    send(child(panel, 8), 0xF5, 0, 0)
+    verify_agenda(panel, 24, expanded=True)
+    with closing(sqlite3.connect(Path(data) / "deskkit.db")) as db, db:
+        db.execute("DELETE FROM calendar_events WHERE id LIKE 'probe-%'")
+    send(child(panel, 3), 0xF5, 0, 0)
+    send(next_day, 0xF5, 0, 0)
+    send(next_day, 0xF5, 0, 0)
+    verify_agenda(panel, 0, expanded=True)
+    send(child(panel, 8), 0xF5, 0, 0)
+    assert verify_agenda(panel, 0) == empty
+    send(child(panel, 3), 0xF5, 0, 0)
+    time.sleep(.15)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, required=True)
@@ -84,11 +162,17 @@ def main():
             assert not style(panel, -16) & 0xC00000 and style(panel, -20) & 0x80000
             assert re.fullmatch(r"\d\d:\d\d", text(child(panel, 19)))
             assert sum(bool(visible(child(panel, i))) for i in range(100, 142)) == 7
+            dpi = dpi_for_window(panel)
+            assert abs(bounds(child(panel, 100)).top - bounds(child(panel, 20)).bottom - round(4 * dpi / 96)) <= 1
+            assert abs(bounds(child(panel, 5)).top - bounds(child(panel, 106)).bottom - round(6 * dpi / 96)) <= 1
+            verify_agenda(panel, 0)
             width, week_height = capture(panel, args.png)
             assert view(panel, 1) == 42
+            assert abs(bounds(child(panel, 5)).top - bounds(child(panel, 141)).bottom - round(6 * dpi / 96)) <= 1
+            verify_agenda(panel, 0)
             _, month_height = capture(panel, None)
             assert month_height > week_height
-            assert view(panel, 2) == 0
+            exercise_dynamic_agenda(panel, data)
             capture(panel, None)
             assert view(panel, 0) == 7
             assert capture(panel, None) == (width, week_height)
@@ -103,7 +187,7 @@ def main():
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(5)
-    print(f"PASS frameless layered calendar, clock, initial week, dimensions={width}x{week_height}, month={month_height}, agenda and native close")
+    print(f"PASS clock, weekday/date separation, agenda alignment and empty/one/overflow/deleted rows, expanded footer, dimensions={width}x{week_height}, month={month_height}, native close")
 
 
 if __name__ == "__main__":

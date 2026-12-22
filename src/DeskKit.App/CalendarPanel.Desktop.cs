@@ -12,11 +12,49 @@ internal sealed unsafe partial class CalendarPanel
     private const nuint ClockTimer = 0xD403;
     private CalendarDesktopRenderer? surface;
     private bool surfacePending, surfaceReady;
+    private int dailyCount, dailyHeight;
 
     private int DesktopDip(int dip) => (int)Math.Round(dip * GetDpiForWindow(window) / 96d);
-    private static int DayTop(CalendarView mode) => mode == CalendarView.Agenda ? 114 : 124 + (mode == CalendarView.Month ? 216 : 36);
-    private static int FooterTop(CalendarView mode) => DayTop(mode) + 154;
-    private int DesktopHeight(CalendarView mode, bool expanded) => DesktopDip(FooterTop(mode) + 70 + (expanded ? 104 : 0));
+    private const int CalendarGridTop = 128, CalendarDayHeight = 36;
+    private static int DayTop(CalendarView mode) => mode == CalendarView.Agenda ? 106 :
+        CalendarGridTop + (mode == CalendarView.Month ? 6 : 1) * CalendarDayHeight + 6;
+    private int FooterTop(CalendarView mode, int listHeight) => DesktopDip(DayTop(mode) + 34) + listHeight;
+    private int DesktopHeight(CalendarView mode, bool expanded, int listHeight) =>
+        FooterTop(mode, listHeight) + DesktopDip(expanded ? 174 : 70);
+
+    private int DailyRowHeight()
+    {
+        int height = (int)SendMessageW(GetDlgItem(window, DayListId), 0x1A1, 0, 0); // LB_GETITEMHEIGHT
+        return height > 0 ? height : throw new InvalidOperationException("无法读取日程列表行高。");
+    }
+
+    private int DesiredListHeight(int count, int rowHeight) => Math.Min(count, Math.Max(1, DesktopDip(120) / rowHeight)) * rowHeight;
+
+    private void ResizeDesktopView(CalendarView mode, bool expanded, int count, bool avoidOverlap)
+    {
+        int rowHeight = DailyRowHeight();
+        int minimum = count == 0 ? 0 : rowHeight;
+        for (int height = DesiredListHeight(count, rowHeight); height >= minimum; height -= rowHeight)
+        {
+            if (!placement!.TryResize(DesktopHeight(mode, expanded, height), OccupiedWindows?.Invoke() ?? [], avoidOverlap))
+                continue;
+            dailyHeight = height;
+            return;
+        }
+        throw new InvalidOperationException("当前工作区没有足够空间展开日历，请先移动其他组件。");
+    }
+
+    private void ResizeDailyList(int count)
+    {
+        int height = DesiredListHeight(count, DailyRowHeight());
+        if (count == dailyCount && height == dailyHeight) return;
+        if (surfaceReady && height != dailyHeight)
+            ResizeDesktopView(view, upcomingExpanded, count, avoidOverlap: height > dailyHeight);
+        else if (!surfaceReady)
+            dailyHeight = height;
+        dailyCount = count;
+        if (surfaceReady) LayoutDesktopView();
+    }
 
     private void InitializeDesktopSurface()
     {
@@ -27,7 +65,8 @@ internal sealed unsafe partial class CalendarPanel
         SetWindowLongPtrW(window, -16, style & ~0x00C40000); // preserve the system menu, remove the native frame
         nint extended = GetWindowLongPtrW(window, -20);
         SetWindowLongPtrW(window, -20, extended | 0x00080000); // WS_EX_LAYERED
-        if (!SetWindowPos(window, 0, 0, 0, DesktopDip(308), DesktopHeight(view, false), 0x36)) throw new Win32Exception();
+        if (!SetWindowPos(window, 0, 0, 0, DesktopDip(308), DesktopHeight(view, false, dailyHeight), 0x36)) throw new Win32Exception();
+        ResizeDesktopView(view, false, dailyCount, avoidOverlap: false);
         SetWindowTextW(GetDlgItem(window, 1), "上周");
         SetWindowTextW(GetDlgItem(window, 2), "下周");
         LayoutDesktopView();
@@ -58,20 +97,31 @@ internal sealed unsafe partial class CalendarPanel
         }
         for (int i = 0; i < 42; i++)
         {
-            Move(100 + i, 14 + i % 7 * 40, 124 + i / 7 * 36, 40, 36);
+            Move(100 + i, 14 + i % 7 * 40, CalendarGridTop + i / 7 * CalendarDayHeight, 40, CalendarDayHeight);
             ShowWindow(GetDlgItem(window, 100 + i), i < VisibleDays ? 8 : 0);
         }
-        int day = DayTop(view), footer = FooterTop(view);
+        int day = DayTop(view), footer = FooterTop(view, dailyHeight);
         Move(5, 14, day, 198, 28);
         Move(7, 218, day, 76, 28);
-        Move(DayListId, 14, day + 30, 280, 120);
-        Move(UpcomingToggleId, 14, footer, 154, 30);
-        Move(MilestoneButtonId, 174, footer, 120, 30);
-        Move(OrganizeId, 14, footer + 34, 90, 30);
-        Move(NewNoteId, 109, footer + 34, 90, 30);
-        Move(SearchId, 204, footer + 34, 90, 30);
-        Move(UpcomingLabelId, 14, footer + 70, 280, 24);
-        Move(UpcomingListId, 14, footer + 94, 280, 68);
+        nint list = GetDlgItem(window, DayListId);
+        if (dailyHeight == 0 && GetFocus() == list) SetFocus(GetDlgItem(window, 7));
+        if (!SetWindowPos(list, 0, DesktopDip(14), DesktopDip(day + 28), DesktopDip(280), dailyHeight, 0x14))
+            throw new Win32Exception();
+        ShowWindow(list, dailyHeight > 0 ? 8 : 0);
+
+        // Use the actual native list height, so every footer offset includes complete rows at any DPI.
+        void MoveFooter(int id, int x, int y, int width, int height)
+        {
+            if (!SetWindowPos(GetDlgItem(window, id), 0, DesktopDip(x), footer + DesktopDip(y), DesktopDip(width), DesktopDip(height), 0x14))
+                throw new Win32Exception();
+        }
+        MoveFooter(UpcomingToggleId, 14, 0, 154, 30);
+        MoveFooter(MilestoneButtonId, 174, 0, 120, 30);
+        MoveFooter(OrganizeId, 14, 34, 90, 30);
+        MoveFooter(NewNoteId, 109, 34, 90, 30);
+        MoveFooter(SearchId, 204, 34, 90, 30);
+        MoveFooter(UpcomingLabelId, 14, 70, 280, 24);
+        MoveFooter(UpcomingListId, 14, 94, 280, 68);
         QueueSurface();
     }
 

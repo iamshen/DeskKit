@@ -119,6 +119,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         if (self.IsAllocated) self.Free();
         ReleaseDrawing();
         upcomingExpanded = false;
+        dailyCount = dailyHeight = 0;
         milestone = null;
     }
 
@@ -142,7 +143,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
     private void SelectDate(DateTime date, bool refreshGrid = false)
     {
         if (date.Year is < 2 or > 9998) return;
-        UpdateDateGrid(date, DateTime.Today, refreshGrid);
+        if (!modern) UpdateDateGrid(date, DateTime.Today, refreshGrid);
         string dayTitle = $"{date:M月d日}日程";
         IReadOnlyList<CalendarEvent> events;
         try
@@ -152,10 +153,18 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         }
         catch
         {
-            CancelDailyRows();
-            SendMessageW(GetDlgItem(window, DayListId), ResetRows, 0, 0);
-            SetWindowTextW(GetDlgItem(window, 5), dayTitle);
+            if (!modern)
+            {
+                CancelDailyRows();
+                SendMessageW(GetDlgItem(window, DayListId), ResetRows, 0, 0);
+                SetWindowTextW(GetDlgItem(window, 5), dayTitle);
+            }
             throw;
+        }
+        if (modern)
+        {
+            ResizeDailyList(events.Count);
+            UpdateDateGrid(date, DateTime.Today, refreshGrid);
         }
         UpdateList(DayListId, 5, dayTitle, events.Count,
             events.Select(static item => new CalendarRow(RowKind.Day, item.StartAt, item.EndAt, item.Title)));

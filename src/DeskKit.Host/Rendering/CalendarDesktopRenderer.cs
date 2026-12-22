@@ -79,6 +79,10 @@ internal sealed unsafe partial class FenceDrawing
         target->BindDC(new HDC(dc), &pixelBounds);
         var colors = FenceTokens.Resolve(new FenceAppearance(FenceTheme.Desktop), false);
         float scale = 96f / dpi, w = width * scale, h = height * scale;
+        // Calendar controls are single lines. Wrapped file captions use another drawing instance.
+        gridText->SetWordWrapping(DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_NO_WRAP);
+        gridText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+        gridText->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         IDWriteTextFormat* clock = CreateFormat(westernFamily, 42, 400, false, false);
         target->BeginDraw();
         try
@@ -103,7 +107,7 @@ internal sealed unsafe partial class FenceDrawing
                 }
                 if (element.Today)
                 {
-                    var ring = new D2D1_ELLIPSE { point = new() { x = x + ew / 2, y = y + eh * .29f }, radiusX = 10, radiusY = 10 };
+                    var ring = new D2D1_ELLIPSE { point = new() { x = x + ew / 2, y = y + 10 }, radiusX = 9, radiusY = 9 };
                     SetColor(FenceTokens.Color(0x3B82F6, 1));
                     target->DrawEllipse(&ring, (ID2D1Brush*)brush, 1.5f, null);
                 }
@@ -117,17 +121,21 @@ internal sealed unsafe partial class FenceDrawing
                 if (element.Dimmed) foreground.a = .5f;
                 if (element.Kind == CalendarElementKind.Day)
                 {
-                    Text(element.Text, gridText, x, y, ew, eh * .6f, foreground, true);
-                    foreground.a = .65f;
-                    Text(element.Subtitle, gridText, x, y + eh * .52f, ew, eh * .48f, foreground, true);
+                    Text(element.Text, gridText, x, y, ew, 20, foreground, true);
+                    foreground.a = .5f;
+                    Text(element.Subtitle, gridText, x, y + 20, ew, eh - 20, foreground, true);
                     if (element.Holiday.Length != 0)
-                        Text(element.Holiday, gridText, x + ew - 14, y, 14, eh * .55f,
+                        Text(element.Holiday, gridText, x + ew - 13, y, 13, 20,
                             FenceTokens.Color(element.Holiday == "休" ? 0x10B981u : 0xEF4444u, 1), true);
                 }
                 else
                 {
-                    var format = element.Kind switch { CalendarElementKind.Clock => clock, CalendarElementKind.Button => gridText, _ => listText };
+                    var format = element.Kind switch { CalendarElementKind.Clock => clock, CalendarElementKind.ListRow => listText, _ => gridText };
+                    if (element.Kind == CalendarElementKind.Text)
+                        gridText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING);
                     Text(element.Text, format, x, y, ew, eh, foreground, true);
+                    if (element.Kind == CalendarElementKind.Text)
+                        gridText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
             }
         }

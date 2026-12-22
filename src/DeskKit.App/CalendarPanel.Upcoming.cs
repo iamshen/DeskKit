@@ -93,7 +93,7 @@ internal sealed unsafe partial class CalendarPanel
             order[count++] = ViewId;
             if (panel.VisibleDays > 0) order[count++] = panel.DateFocusId;
             order[count++] = 7;
-            order[count++] = DayListId;
+            if (!panel.modern || panel.dailyHeight > 0) order[count++] = DayListId;
             order[count++] = UpcomingToggleId;
             order[count++] = MilestoneButtonId;
             if (panel.OrganizeDesktop is not null) order[count++] = OrganizeId;
