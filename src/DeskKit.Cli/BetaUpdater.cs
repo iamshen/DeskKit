@@ -42,11 +42,11 @@ internal static class BetaUpdater
             if (host.HasExited || !OwnsTray()) return 0;
             if (update == null)
             {
-                if (manual) WindowIcon.Message(0, $"当前版本 {current}，未发现更新的公测版。", "DeskKit 更新", 0x10040);
+                if (manual) WindowIcon.Prompt(0, "DeskKit 更新", "已是最新公测版", $"当前版本 {current}");
                 return 0;
             }
-            if (WindowIcon.Message(0, $"发现公测版 {update.Tag}（当前 {current}）。\n\n现在下载并升级吗？校验通过后 DeskKit 将自动重启。",
-                "DeskKit 更新", 0x10024 | 0x100) != 6) return 0;
+            if (!WindowIcon.Prompt(0, "DeskKit 更新", $"升级到 {update.Tag}？",
+                $"当前版本 {current}。下载并校验通过后，DeskKit 将自动重启。", "下载并升级")) return 0;
 
             interactive = true;
             error = "下载或校验失败，未安装更新。请稍后重试。";
@@ -96,7 +96,7 @@ internal static class BetaUpdater
         }
         catch (Exception)
         {
-            if (interactive) WindowIcon.Message(0, error, "DeskKit 更新", 0x10030);
+            if (interactive) WindowIcon.Prompt(0, "DeskKit 更新", "更新未完成", error, warning: true);
             return 2;
         }
         finally

@@ -112,10 +112,10 @@ internal static partial class FenceMenu
     }
 
     public static bool ConfirmDissolve(nint owner, string title) =>
-        WindowIcon.Message(owner, $"解散“{title}”及其中的标签？文件将保留在原目录。", "解散格子", 0x124) == 6;
+        WindowIcon.Prompt(owner, "解散格子", $"解散“{title}”？", "格子和其中的标签会移除，文件仍保留在原目录。", "解散格子");
 
     public static bool ConfirmUnmap(nint owner) =>
-        WindowIcon.Message(owner, "取消映射后，原文件夹和其中的文件会保留。", "取消映射", 0x0124) == 6;
+        WindowIcon.Prompt(owner, "取消映射", "停止映射此文件夹？", "原文件夹和其中的文件都会保留。", "停止映射");
 
     public static void ShowError(nint owner, string message) => WindowIcon.Message(owner, message, "格子操作失败", 0x10);
 

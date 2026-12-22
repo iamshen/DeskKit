@@ -440,8 +440,8 @@ internal static partial class StartupDialog
 
     public static void ShowConflicts(string[] products)
     {
-        string message = $"检测到正在运行的桌面整理工具。请退出以下工具后重新打开 DeskKit。{Environment.NewLine}{Environment.NewLine}{string.Join(Environment.NewLine, products)}";
-        WindowIcon.Message(0, message, "DeskKit · 桌面工具冲突", 0x30);
+        string message = $"请先退出以下工具，再重新打开 DeskKit。{Environment.NewLine}{Environment.NewLine}{string.Join(Environment.NewLine, products)}";
+        WindowIcon.Prompt(0, "DeskKit · 桌面工具冲突", "其他桌面整理工具正在运行", message, warning: true);
     }
 
 }

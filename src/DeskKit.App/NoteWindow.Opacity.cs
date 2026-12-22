@@ -114,7 +114,7 @@ internal sealed unsafe partial class NoteWindow
             }
         }
 
-        WindowIcon.Message(hwnd, "请输入 0 至 100 的整数。", "便签不透明度", 0x30);
+        WindowIcon.Prompt(hwnd, "便签不透明度", "请检查不透明度", "请输入 0 至 100 的整数。", warning: true);
         SetFocus(edit);
         return 1;
     }

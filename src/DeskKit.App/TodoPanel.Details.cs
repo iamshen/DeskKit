@@ -101,7 +101,7 @@ internal sealed unsafe partial class TodoPanel
         {
             if (!TryParseDue(dueText, out DateTimeOffset parsed))
             {
-                WindowIcon.Message(hwnd, "请按年-月-日 时:分填写有效的本地时间。", "编辑待办", 0x30);
+                WindowIcon.Prompt(hwnd, "编辑待办", "请检查截止时间", "请填写本地时间，例如 2027-01-18 10:30。", warning: true);
                 SetFocus(dueInput);
                 return 1;
             }
