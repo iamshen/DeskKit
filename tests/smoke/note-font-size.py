@@ -56,11 +56,11 @@ with tempfile.TemporaryDirectory() as folder:
                         break
                     time.sleep(.03)
                 else:
-                    raise AssertionError("Missing restored 14 and 20 px notes")
+                    raise AssertionError("Missing restored 14 and 20 DIP notes")
             send(tray, 0x111, 2, 0)
             assert p.wait(timeout=5) == 0
         finally:
             if p.poll() is None:
                 p.kill()
                 p.wait()
-print("Native size menu, 12-20 px, independent notes and restart passed")
+print("Native size menu, 12-20 DIP, independent notes and restart passed")

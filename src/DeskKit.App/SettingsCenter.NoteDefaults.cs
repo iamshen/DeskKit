@@ -17,7 +17,7 @@ internal sealed partial class SettingsCenter
         foreach (string preset in NoteColorPresets.All)
             SendListText(colors, 0x143, 0, NoteColorPresets.Name(preset, dark)); // CB_ADDSTRING
         for (int size = NoteFontSizes.Minimum; size <= NoteFontSizes.Maximum; size++)
-            SendListText(sizes, 0x143, 0, $"{size} px");
+            SendListText(sizes, 0x143, 0, $"{size} DIP");
         int presetIndex = NoteColorPresets.All.IndexOf(noteDefaults.ColorPreset);
         SendMessageW(colors, 0x14e, (nuint)presetIndex, 0); // CB_SETCURSEL
         SendMessageW(sizes, 0x14e, (nuint)(noteDefaults.FontSize - NoteFontSizes.Minimum), 0);

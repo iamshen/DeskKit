@@ -80,7 +80,7 @@ def choose(colors, sizes):
     assert send(colors, 0x14e, 2, 0) == 2
     assert send(sizes, 0x14e, 7, 0) == 7
     assert read_text(colors) == "晴空蓝"
-    assert read_text(sizes) == "19 px"
+    assert read_text(sizes) == "19 DIP"
 
 
 def check_note(note, name, size):
@@ -147,7 +147,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-note-defaults-") as name:
             else:
                 check_note(item, "晴空蓝", 16)
         settings, colors, sizes = open_settings(process, tray)
-        assert read_text(colors) == "晴空蓝" and read_text(sizes) == "19 px"
+        assert read_text(colors) == "晴空蓝" and read_text(sizes) == "19 DIP"
         assert post(settings, 0x111, 2, 0)
         wait_for(lambda: not visible(settings))
         check_note(new_note(process, tray), "晴空蓝", 19)

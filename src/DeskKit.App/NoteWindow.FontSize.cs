@@ -15,7 +15,7 @@ internal sealed unsafe partial class NoteWindow
         try
         {
             for (int size = NoteFontSizes.Minimum; size <= NoteFontSizes.Maximum; size++)
-                if (!AppendMenuW(menu, 0, (nuint)(FirstFontSize + (size - NoteFontSizes.Minimum) * 16), $"{size} px"))
+                if (!AppendMenuW(menu, 0, (nuint)(FirstFontSize + (size - NoteFontSizes.Minimum) * 16), $"{size} DIP"))
                     throw new Win32Exception();
             if (!AppendMenuW(GetSystemMenu(window, false), 0x10, (nuint)menu, "正文字号"))
                 throw new Win32Exception();
