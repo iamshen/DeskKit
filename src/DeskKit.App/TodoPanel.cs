@@ -88,12 +88,14 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             edit = GetDlgItem(window, EditId);
             completedGroup = GetDlgItem(window, FoldCompletedId);
             nint state = GCHandle.ToIntPtr(self);
-            foreach (nint control in new[] { input, list, filter, move, edit, completedGroup, GetDlgItem(window, NewListId) })
+            nint[] controls = modern ? [input, list, filter, completedGroup] :
+                [input, list, filter, move, edit, completedGroup, GetDlgItem(window, NewListId)];
+            foreach (nint control in controls)
             {
                 if (!SetWindowSubclass(control, &ControlProc, 1, state))
                     throw new Win32Exception();
             }
-            SendText(input, 0x1501, 0, "输入后按 Enter"); // EM_SETCUEBANNER
+            if (!modern) SendText(input, 0x1501, 0, "输入后按 Enter"); // EM_SETCUEBANNER
             Layout();
             LoadFilters();
             Reload();
@@ -210,7 +212,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
 
         writer.Write(mode == DialogMode.Panel ? 0x80CC0840u : 0x80C80840u);
         writer.Write(0x80u); // WS_EX_TOOLWINDOW
-        writer.Write((ushort)(mode switch { DialogMode.Panel => desktop ? 13 : 10, DialogMode.Details => 12, _ => 4 }));
+        writer.Write((ushort)(mode switch { DialogMode.Panel => desktop ? 11 : 10, DialogMode.Details => 12, _ => 4 }));
         writer.Write(0); // x/y
         writer.Write((short)216);
         writer.Write((short)(mode switch { DialogMode.Panel => 224, DialogMode.Details => 196, _ => 70 }));
@@ -248,16 +250,17 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         uint buttonStyle = desktop ? 0xBu : 0u; // BS_OWNERDRAW
         Item(6, 6, 200, 10, FilterLabelId, 0x82, "筛选待办", visibleChild | labelStyle);
         Item(6, 17, 138, 110, FilterId, 0x85, "", visibleChild | tabStop | 0x200003 | (desktop ? 0x210u : 0u)); // CBS_HASSTRINGS | CBS_OWNERDRAWFIXED
-        Item(152, 17, 54, 15, NewListId, 0x80, "新建清单…", visibleChild | tabStop | buttonStyle);
+        if (!desktop) Item(152, 17, 54, 15, NewListId, 0x80, "新建清单…", visibleChild | tabStop);
         Item(6, 39, 200, 10, InputLabelId, 0x82, "新建待办", visibleChild | labelStyle);
-        Item(6, 50, 200, 15, InputId, 0x81, "", visibleChild | tabStop | 0x80 | (desktop ? 0x800000u : 0u), desktop ? 0u : 0x200u);
+        Item(6, 50, 200, 15, InputId, 0x81, "", visibleChild | tabStop | 0x80, desktop ? 0u : 0x200u);
         Item(6, 72, 132, 10, ListLabelId, 0x82, "待办清单", visibleChild | labelStyle);
         Item(6, 85, 200, 130, ListId, 0x83, "", visibleChild | tabStop | 0x200000 | 0x0151, desktop ? 0u : 0x200u);
-        Item(102, 68, 38, 15, EditId, 0x80, "编辑…", visibleChild | tabStop | buttonStyle);
-        Item(144, 68, 62, 15, MoveId, 0x80, "移到清单…", visibleChild | tabStop | buttonStyle);
+        if (!desktop) Item(102, 68, 38, 15, EditId, 0x80, "编辑…", visibleChild | tabStop);
+        if (!desktop) Item(144, 68, 62, 15, MoveId, 0x80, "移到清单…", visibleChild | tabStop);
         Item(6, 199, 200, 15, FoldCompletedId, 0x80, "展开已完成", 0x40000000 | tabStop | buttonStyle);
         if (desktop)
         {
+            Item(6, 6, 20, 16, AddId, 0x80, "添加待办", visibleChild | tabStop | buttonStyle);
             Item(6, 6, 90, 16, DesktopTitleId, 0x82, "待办", visibleChild | labelStyle);
             Item(168, 5, 18, 16, DesktopMenuId, 0x80, "待办菜单", visibleChild | tabStop | 0xB);
             Item(188, 5, 18, 16, DesktopCloseId, 0x80, "关闭待办", visibleChild | tabStop | 0xB);
@@ -378,8 +381,17 @@ internal sealed unsafe partial class TodoPanel : IDisposable
     private void UpdateRowCommands()
     {
         bool selected = SelectedTask() >= 0;
-        EnableWindow(edit, selected);
-        EnableWindow(move, names.Length > 1 && selected);
+        if (modern && desktopBrush != 0)
+        {
+            nint menu = GetSystemMenu(window, false);
+            EnableMenuItem(menu, EditCommand, selected ? 0u : 1u);
+            EnableMenuItem(menu, MoveCommand, names.Length > 1 && selected ? 0u : 1u);
+        }
+        if (!modern)
+        {
+            EnableWindow(edit, selected);
+            EnableWindow(move, names.Length > 1 && selected);
+        }
     }
 
     internal static bool IsOperationError(Exception error) => error is SqliteException or IOException or
@@ -445,7 +457,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         {
             drawingIdle.Mark(window);
             (renderer ??= new()).Draw(item.Dc, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom,
-                GetDpiForWindow(window), row.Content, row.Completed, (item.State & 1) != 0, row.Priority, DeadlineLabel(row, false));
+                GetDpiForWindow(window), row.Content, row.Completed, (item.State & 1) != 0, row.Priority, DeadlineLabel(row, false), modern);
         }
         catch (Exception error) when (error is COMException or Win32Exception)
         {
@@ -475,6 +487,12 @@ internal sealed unsafe partial class TodoPanel : IDisposable
             return 1;
         switch (message)
         {
+            case 0x112 when panel.modern && wParam is CreateListCommand or EditCommand or MoveCommand:
+                panel.HandleCommand(wParam == CreateListCommand ? NewListId : wParam == EditCommand ? EditId : MoveId, 0);
+                return 1;
+            case 0x14 when panel.modern && panel.desktopBrush != 0: // WM_ERASEBKGND
+                panel.PaintDesktopBackground((nint)wParam);
+                return 1;
             case 0x0084 when panel.modern:
                 SetWindowLongPtrW(hwnd, 0, panel.DesktopHit(lParam)); // DWLP_MSGRESULT: modeless dialog hit-test result
                 return 1;
@@ -499,6 +517,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
                 if (panel.modern && panel.DrawDesktopControl((int)wParam, in *(DrawItem*)lParam)) return 1;
                 return panel.Draw(in *(DrawItem*)lParam) ? 1 : 0;
             case 0x111:
+                if (panel.modern && wParam == AddId) { panel.Add(); SetFocus(panel.input); return 1; }
                 if (panel.modern && wParam == DesktopMenuId) { panel.placement?.ShowMenu(GetDlgItem(hwnd, DesktopMenuId)); return 1; }
                 if (panel.modern && wParam == DesktopCloseId) { panel.Dispose(); return 1; }
                 if (panel.modern && (int)(wParam & 0xffff) == FilterId && (wParam >> 16) is 1 or 7 or 8)
@@ -538,6 +557,24 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         {
             if ((lParam & (1 << 30)) == 0)
                 panel.Toggle((int)SendMessageW(hwnd, LbGetCurSel, 0, 0));
+            return 0;
+        }
+        if (panel.modern && isList && message == 0x7B) // WM_CONTEXTMENU, including Shift+F10
+        {
+            if (lParam != -1 && GetWindowRect(hwnd, out Rect rect))
+            {
+                int x = (short)(long)lParam - rect.Left, y = (short)((long)lParam >> 16) - rect.Top;
+                int hit = (int)SendMessageW(hwnd, LbItemFromPoint, 0, (y << 16) | (x & 0xffff));
+                int index = hit & 0xffff;
+                Rect row;
+                if ((hit >> 16) == 0 && SendMessageW(hwnd, LbGetItemRect, (nuint)index, (nint)(&row)) != -1 &&
+                    y >= row.Top && y < row.Bottom)
+                    SendMessageW(hwnd, LbSetCurSel, (nuint)index, 0);
+                else
+                    SendMessageW(hwnd, LbSetCurSel, unchecked((nuint)(-1)), 0);
+                panel.UpdateRowCommands();
+            }
+            panel.placement?.ShowSystemMenu(lParam);
             return 0;
         }
         if (isList && message == WmKeyDown && wParam == 0x71) // F2

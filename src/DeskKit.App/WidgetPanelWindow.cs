@@ -328,7 +328,7 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
             throw new Win32Exception();
     }
 
-    private void ShowSystemMenu(nint parameter)
+    public void ShowSystemMenu(nint parameter)
     {
         var bounds = GetBounds();
         int x = parameter == -1 ? bounds.Left + 8 : unchecked((short)parameter);

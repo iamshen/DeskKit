@@ -6,8 +6,10 @@ namespace DeskKit.App;
 
 internal sealed unsafe partial class TodoPanel
 {
-    private const int DesktopTitleId = 111, DesktopMenuId = 112, DesktopCloseId = 113;
+    private const int DesktopTitleId = 111, DesktopMenuId = 112, DesktopCloseId = 113, AddId = 114;
+    private const uint CreateListCommand = 0x1210, EditCommand = 0x1220, MoveCommand = 0x1230;
     private nint desktopBrush;
+    private int headerLine, inputLine;
     private NoteHeader? desktopHeader;
     private NoteColors desktopColors;
 
@@ -15,11 +17,20 @@ internal sealed unsafe partial class TodoPanel
 
     private void InitializeDesktop()
     {
-        foreach (int id in new[] { DesktopMenuId, DesktopCloseId })
+        foreach (int id in new[] { DesktopMenuId, DesktopCloseId, AddId })
             if (!SetWindowSubclass(GetDlgItem(window, id), &ControlProc, 1, GCHandle.ToIntPtr(self))) throw new Win32Exception();
         SetWindowLongPtrW(window, -16, GetWindowLongPtrW(window, -16) & ~0x00C40000);
         if (!SetWindowPos(window, 0, 0, 0, DesktopDip(340), DesktopDip(410), 0x36)) throw new Win32Exception();
+        nint menu = GetSystemMenu(window, false);
+        if (!InsertMenuW(menu, 0, 0x400, CreateListCommand, "新建清单…") ||
+            !InsertMenuW(menu, 1, 0x400, EditCommand, "编辑待办…\tF2") ||
+            !InsertMenuW(menu, 2, 0x400, MoveCommand, "移到清单…") ||
+            !InsertMenuW(menu, 3, 0xC00, 0, ""))
+            throw new Win32Exception();
+        SetWindowLongPtrW(window, -20, GetWindowLongPtrW(window, -20) | 0x80000);
+        if (!SetLayeredWindowAttributes(window, 0, 179, 2)) throw new Win32Exception();
         RefreshDesktopPalette();
+        UpdateRowCommands();
         Layout();
     }
 
@@ -28,77 +39,72 @@ internal sealed unsafe partial class TodoPanel
         int D(int value) => DesktopDip(value);
         GetClientRect(window, out Rect bounds);
         int left = D(12), gap = D(8), width = Math.Max(1, bounds.Right - 2 * left);
-        int buttonHeight = D(24), labelHeight = D(18), labelGap = D(2), groupGap = D(10);
-        int newListWidth = Math.Min(width, D(100)), editWidth = D(68), moveWidth = D(100);
         int right = left + width;
-        void Place(int id, int x, int y, int w, int h) => MoveWindow(GetDlgItem(window, id), x, y, Math.Max(1, w), Math.Max(1, h), true);
+        void Place(int id, int x, int y, int w, int h) =>
+            MoveWindow(GetDlgItem(window, id), x, y, Math.Max(0, w), Math.Max(0, h), true);
 
-        Place(DesktopTitleId, left, D(6), width - D(64), D(20));
-        Place(DesktopMenuId, right - D(50), D(2), D(28), D(28));
-        Place(DesktopCloseId, right - D(20), D(2), D(28), D(28));
-
-        int y = D(32) + groupGap;
-        Place(FilterLabelId, left, y, width, labelHeight);
-        y += labelHeight + labelGap;
-        bool newListWrapped = width < D(80) + gap + newListWidth;
-        int fieldWidth = newListWrapped ? width : width - newListWidth - gap;
-        SendMessageW(filter, 0x153, unchecked((nuint)(nint)(-1)), D(18)); // CB_SETITEMHEIGHT: selection field
-        SendMessageW(filter, 0x153, 0, buttonHeight); // dropdown rows
-        Place(FilterId, left, y, fieldWidth, D(180));
-        GetWindowRect(filter, out Rect filterBounds);
-        int filterHeight = Math.Max(1, filterBounds.Bottom - filterBounds.Top);
-        if (newListWrapped)
-        {
-            y += filterHeight + gap;
-            Place(NewListId, right - newListWidth, y, newListWidth, buttonHeight);
-            y += buttonHeight;
-        }
-        else
-        {
-            // The combo box has a system-managed closed height independent of MoveWindow's drop-down height.
-            Place(NewListId, right - newListWidth, y, newListWidth, filterHeight);
-            y += filterHeight;
-        }
-
-        y += groupGap;
-        Place(InputLabelId, left, y, width, labelHeight);
-        y += labelHeight + labelGap;
-        Place(InputId, left, y, width, buttonHeight);
-        y += buttonHeight + groupGap;
-
-        bool actionsWrapped = width < D(80) + editWidth + moveWidth + 2 * gap;
-        Place(ListLabelId, left, y + (actionsWrapped ? 0 : (buttonHeight - labelHeight) / 2),
-            actionsWrapped ? width : width - editWidth - moveWidth - 2 * gap, labelHeight);
-        if (actionsWrapped) y += labelHeight + labelGap;
-        if (width < editWidth + moveWidth + gap)
-        {
-            // Shrink the shorter action first on exceptionally narrow work areas.
-            moveWidth = Math.Min(moveWidth, Math.Max(1, (width - gap) * 3 / 5));
-            editWidth = Math.Max(1, width - gap - moveWidth);
-        }
-        Place(EditId, right - moveWidth - gap - editWidth, y, editWidth, buttonHeight);
-        Place(MoveId, right - moveWidth, y, moveWidth, buttonHeight);
-        y += buttonHeight + labelGap;
-
-        int bottom = Math.Max(y, bounds.Bottom - D(12));
-        int foldTop = Math.Max(y, bottom - buttonHeight);
-        Place(ListId, left, y, width, (showCompletedGroup ? foldTop - gap : bottom) - y);
-        Place(FoldCompletedId, left, foldTop, width, buttonHeight);
+        // Keep native label associations for MSAA without reserving visible rows.
+        Place(FilterLabelId, left, 0, 0, 0);
+        Place(InputLabelId, left, 0, 0, 0);
+        Place(ListLabelId, left, 0, 0, 0);
+        Place(DesktopTitleId, left, D(8), D(52), D(28));
+        Place(DesktopMenuId, right - D(56), D(8), D(28), D(28));
+        Place(DesktopCloseId, right - D(28), D(8), D(28), D(28));
+        bool wrap = width < D(204);
+        int fieldWidth = wrap ? width : Math.Min(D(120), width - D(124));
+        int filterTop = D(wrap ? 38 : 10);
+        SendMessageW(filter, 0x153, unchecked((nuint)(nint)(-1)), D(18));
+        SendMessageW(filter, 0x153, 0, D(28));
+        Place(FilterId, wrap ? left : right - D(64) - fieldWidth, filterTop, fieldWidth, D(180));
+        GetWindowRect(filter, out Rect closed);
+        int top = Math.Max(D(36), filterTop + closed.Bottom - closed.Top) + gap;
+        int bottom = Math.Max(top + D(32), bounds.Bottom - D(12) - D(32));
+        Place(InputId, left, bottom + D(6), width - D(32) - gap, D(20));
+        Place(AddId, right - D(32), bottom, D(32), D(32));
+        headerLine = top - D(4);
+        inputLine = bottom - D(4);
+        int foldTop = bottom - gap - D(24);
+        Place(FoldCompletedId, left, foldTop, width, D(24));
+        Place(ListId, left, top, width, (showCompletedGroup ? foldTop : bottom) - gap - top);
         SendMessageW(list, LbSetItemHeight, 0, D(32));
+        InvalidateRect(window, 0, true);
     }
+
+    private void PaintDesktopBackground(nint dc)
+    {
+        GetClientRect(window, out Rect bounds);
+        FillRect(dc, in bounds, desktopBrush);
+        int inset = DesktopDip(12);
+        nint brush = CreateSolidBrush(ColorRef(0x33353A /* white at 12% on the dark body */));
+        if (brush == 0) return;
+        try
+        {
+            var line = new Rect { Left = inset, Right = bounds.Right - inset, Top = headerLine, Bottom = headerLine + 1 };
+            FillRect(dc, in line, brush);
+            line.Top = inputLine;
+            line.Bottom = inputLine + 1;
+            FillRect(dc, in line, brush);
+        }
+        finally { DeleteObject(brush); }
+    }
+
+    [DllImport("user32")] private static extern nint GetSystemMenu(nint hwnd, bool revert);
+    [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool InsertMenuW(nint menu, uint position, uint flags, nuint id, string text);
+    [DllImport("user32")] private static extern int EnableMenuItem(nint menu, uint id, uint flags);
+    [DllImport("user32", SetLastError = true)] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
 
     private static uint ColorRef(uint rgb) => (rgb >> 16) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16);
 
     private void RefreshDesktopPalette()
     {
-        desktopColors = NoteColors.UsesDarkTheme ? new(0x181A1F, 0x181A1F, 0xF3F4F6) : new(0xF7F9FC, 0xF7F9FC, 0x1F2937);
+        desktopColors = new(0x181A1F, 0x181A1F, 0xFFFFFF);
         if (desktopBrush != 0) DeleteObject(desktopBrush);
         desktopBrush = CreateSolidBrush(ColorRef(desktopColors.Body));
         InvalidateRect(window, 0, true);
-        foreach (int id in new[] { FilterLabelId, FilterId, NewListId, InputLabelId, InputId, ListLabelId,
-                     ListId, EditId, MoveId, FoldCompletedId, DesktopTitleId, DesktopMenuId, DesktopCloseId })
+        foreach (int id in new[] { FilterLabelId, FilterId, AddId, InputLabelId, InputId, ListLabelId,
+                     ListId, FoldCompletedId, DesktopTitleId, DesktopMenuId, DesktopCloseId })
             InvalidateRect(GetDlgItem(window, id), 0, true);
-        PaintInputFrame(input, 0);
     }
 
     private string ControlText(nint control)
@@ -119,21 +125,21 @@ internal sealed unsafe partial class TodoPanel
         if (desktopBrush == 0) return false;
         bool label = id is DesktopTitleId or FilterLabelId or InputLabelId or ListLabelId;
         bool choice = id == FilterId;
-        if (!label && !choice && id is not (NewListId or EditId or MoveId or FoldCompletedId)) return false;
+        if (!label && !choice && id is not (AddId or FoldCompletedId)) return false;
         var bounds = item.Bounds;
         string text = choice ? FilterText((int)item.Index) : ControlText(item.Control);
         DrawDesktopText(item.Dc, bounds, text, !label && !choice, false, (item.State & (1u | 0x40)) != 0,
-            !label && (item.State & 0x10) != 0, !label && (item.State & 4) != 0, id == DesktopTitleId);
+            !label && (item.State & 0x10) != 0, !label && (item.State & 4) != 0, id == DesktopTitleId, id == AddId);
         return true;
     }
 
-    private void DrawDesktopText(nint dc, Rect bounds, string text, bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title = false)
+    private void DrawDesktopText(nint dc, Rect bounds, string text, bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title = false, bool add = false)
     {
         try
         {
             drawingIdle.Mark(window);
             (renderer ??= new()).DrawControl(dc, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom, GetDpiForWindow(window),
-                text, button, combo, highlighted, focused, disabled, title);
+                text, button, combo, highlighted, focused, disabled, title, add);
         }
         catch (Exception error) when (error is COMException or Win32Exception)
         {
@@ -149,25 +155,21 @@ internal sealed unsafe partial class TodoPanel
     {
         result = 0;
         if (desktopBrush == 0) return false;
-        if (control == input)
+        if (control == input && message == 0xF && GetWindowTextLengthW(input) == 0 && !composing)
         {
-            if (message == 0x85) // WM_NCPAINT: keep the native edit, replace its system-drawn frame.
+            result = DefSubclassProc(control, message, key, parameter);
+            nint dc = GetDC(control);
+            if (dc != 0)
             {
-                PaintInputFrame(control, 0);
-                return true;
+                try
+                {
+                    GetClientRect(control, out Rect field);
+                    field.Left += DesktopDip(6);
+                    DrawDesktopText(dc, field, "添加待办", false, false, false, false, false);
+                }
+                finally { ReleaseDC(control, dc); }
             }
-            if (message is 0x7 or 0x8) // WM_SETFOCUS / WM_KILLFOCUS
-            {
-                result = DefSubclassProc(control, message, key, parameter);
-                PaintInputFrame(control, 0);
-                return true;
-            }
-            if (message == 0x317 && (parameter & 2) != 0) // WM_PRINT | PRF_NONCLIENT
-            {
-                result = DefSubclassProc(control, message, key, parameter);
-                PaintInputFrame(control, (nint)key);
-                return true;
-            }
+            return true;
         }
         if (control != filter) return false;
         if (message is 0x0F or 0x318) // WM_PAINT / WM_PRINTCLIENT
@@ -195,47 +197,6 @@ internal sealed unsafe partial class TodoPanel
         return false;
     }
 
-    private void PaintInputFrame(nint control, nint printDc)
-    {
-        if (!GetWindowRect(control, out Rect windowBounds) || !GetClientRect(control, out Rect client)) return;
-        Point origin = default;
-        if (!ClientToScreen(control, ref origin)) return;
-        int width = windowBounds.Right - windowBounds.Left, height = windowBounds.Bottom - windowBounds.Top;
-        int clientLeft = origin.X - windowBounds.Left, clientTop = origin.Y - windowBounds.Top;
-        int clientRight = clientLeft + client.Right, clientBottom = clientTop + client.Bottom;
-        bool focused = GetFocus() == control;
-        // Match the Direct2D combo outline against the same opaque body color.
-        uint border = focused ? desktopColors.Text : BlendColor(desktopColors.Body, desktopColors.Text, .45);
-        nint brush = CreateSolidBrush(ColorRef(border));
-        nint dc = printDc != 0 ? printDc : GetWindowDC(control);
-        try
-        {
-            if (dc == 0 || brush == 0) return;
-            Fill(0, 0, width, clientTop);
-            Fill(0, clientBottom, width, height);
-            Fill(0, clientTop, clientLeft, clientBottom);
-            Fill(clientRight, clientTop, width, clientBottom);
-            void Fill(int left, int top, int right, int bottom)
-            {
-                var bounds = new Rect { Left = left, Top = top, Right = right, Bottom = bottom };
-                FillRect(dc, in bounds, desktopBrush);
-            }
-            var outline = new Rect { Right = width, Bottom = height };
-            FrameRect(dc, in outline, brush);
-        }
-        finally
-        {
-            if (printDc == 0 && dc != 0) ReleaseDC(control, dc);
-            if (brush != 0) DeleteObject(brush);
-        }
-    }
-
-    private static uint BlendColor(uint from, uint to, double amount)
-    {
-        uint Channel(int shift) => (uint)Math.Round((from >> shift & 255) * (1 - amount) + (to >> shift & 255) * amount);
-        return Channel(16) << 16 | Channel(8) << 8 | Channel(0);
-    }
-
     private nint ColorDesktopControl(nint dc)
     {
         if (desktopBrush == 0) return 0;
@@ -250,7 +211,7 @@ internal sealed unsafe partial class TodoPanel
         int x = unchecked((short)parameter) - bounds.Left, y = unchecked((short)(parameter >> 16)) - bounds.Top;
         int edge = DesktopDip(5);
         if (y >= bounds.Bottom - bounds.Top - edge) return x < edge ? 16 : x >= bounds.Right - bounds.Left - edge ? 17 : 15;
-        if (y < DesktopDip(32)) return 2;
+        if (y < DesktopDip(40)) return 2;
         if (x < edge) return 10;
         if (x >= bounds.Right - bounds.Left - edge) return 11;
         return 1;
@@ -266,12 +227,8 @@ internal sealed unsafe partial class TodoPanel
 
     [DllImport("user32")] private static extern bool GetWindowRect(nint window, out Rect bounds);
     [DllImport("user32")] private static extern nint GetDC(nint window);
-    [DllImport("user32")] private static extern nint GetWindowDC(nint window);
     [DllImport("user32")] private static extern int ReleaseDC(nint window, nint dc);
     [DllImport("user32")] private static extern nint GetFocus();
-    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
-    [DllImport("user32")] private static extern bool ClientToScreen(nint window, ref Point point);
-    [DllImport("user32")] private static extern int FrameRect(nint dc, in Rect bounds, nint brush);
     [DllImport("user32", SetLastError = true)] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
     [DllImport("gdi32")] private static extern nint CreateSolidBrush(uint color);
     [DllImport("gdi32")] private static extern bool DeleteObject(nint handle);

@@ -35,7 +35,7 @@ def check_layout(panel, folded):
     scale = get_dpi(panel) / 96
     margin = round(12 * scale)
     gap = round(8 * scale)
-    ids = [105, 106, 107, 101, 102, 103, 109, 108, 104] + ([110] if folded else [])
+    ids = [111, 106, 112, 113, 102, 114, 104] + ([110] if folded else [])
     rectangles = {i: bounds(child(panel, i), origin) for i in ids}
     for i, (left, top, right, bottom) in rectangles.items():
         assert margin - 1 <= left < right <= client.right - margin + 1, (i, rectangles)
@@ -45,20 +45,12 @@ def check_layout(panel, folded):
             if i != j:
                 assert (first[2] <= second[0] or second[2] <= first[0] or
                         first[3] <= second[1] or second[3] <= first[1]), (i, j, rectangles)
-    for i in (105, 106, 101, 102, 103, 104):
-        assert rectangles[i][0] == margin, (i, rectangles)
-    combo, create = rectangles[106], rectangles[107]
-    if combo[1] == create[1]:
-        assert combo[3] == create[3] and create[0] - combo[2] == gap, rectangles
-    else:
-        assert combo[3] + gap <= create[1], rectangles
-    label, edit, move = (rectangles[i] for i in (103, 109, 108))
-    assert edit[1] == move[1] and edit[3] == move[3], rectangles
-    if label[2] <= edit[0] and label[3] > edit[1]:
-        assert abs((label[1] + label[3]) - (edit[1] + edit[3])) <= 1, rectangles
-    else:
-        assert label[3] <= edit[1], rectangles
-    assert edit[3] <= rectangles[104][1]
+    assert all(not child(panel, i) for i in (107, 108, 109))
+    assert all(bounds(child(panel, i), origin)[2] == margin for i in (101, 103, 105))
+    assert rectangles[104][0] == rectangles[102][0] == margin
+    assert rectangles[106][3] + gap <= rectangles[104][1] <= round(72 * scale)
+    assert rectangles[104][3] < rectangles[102][1]
+    assert rectangles[114][0] - rectangles[102][2] == gap
     print(json.dumps(dict(dpi=get_dpi(panel), width=client.right, folded=folded, controls=rectangles)))
 
 
@@ -82,19 +74,24 @@ def main():
             listing, field, combo = (child(panel, i) for i in (104, 102, 106))
             fold = child(panel, 110)
             assert not get_style(listing, -20) & 0x200 and not get_style(listing, -16) & 0x800000
+            menu = api("GetSystemMenu", w.HMENU, w.HWND, w.BOOL)(panel, False)
+            menu_state = api("GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
+            assert menu_state(menu, 0x1210, 0) == 0
+            assert all(menu_state(menu, command, 0) in (1, 3) for command in (0x1220, 0x1230))
             assert not visible(fold) and send(listing, 0x18B, 0, 0) == 0
             assert import_module("calendar-redraw-accessibility").msaa_names([combo, field, listing]) == ["筛选待办", "新建待办", "待办清单"]
             check_layout(panel, False)
 
-            assert post(panel, 0x111, 107, child(panel, 107))
+            assert post(panel, 0x112, 0x1210, 0)
             prompt = owned(proc, "#32770", "新建清单", descendants=True)
             name = c.create_unicode_buffer("清单名称需要完整保存即使窄空间只显示部分" * 2)
             send(child(prompt, 102), 0xC, 0, c.addressof(name))
             send(prompt, 0x111, 1, 0)
             title = c.create_unicode_buffer("长待办正文需要自动截断但保存完整内容" * 10)
             send(field, 0xC, 0, c.addressof(title))
-            send(field, 0x102, 13, 0)
+            send(child(panel, 114), 0xF5, 0, 0)
             assert send(listing, 0x18B, 0, 0) == 1
+            assert all(menu_state(menu, command, 0) == 0 for command in (0x1220, 0x1230))
             check_layout(panel, False)
             assert send(listing, 0x186, 0, 0) == 0  # Select the row before pressing Space.
             send(listing, 0x100, 32, 0)

@@ -1,5 +1,9 @@
 # 工程交接
 
+## 2026-12-22 待办紧凑布局
+
+- 待办标题栏菜单复用系统命令。桌面模式移除三个管理按钮，保留紧邻筛选、输入及列表的零尺寸标签以维持 MSAA 名称。用 tests/smoke/todo-desktop-layout.py 在隔离沙盒内核对三个名称、菜单禁用状态、折叠组及 180/260/340 宽度。不要用桌面模式下已移除的按钮句柄驱动操作。
+
 ## 2026-12-22 窗口图标
 
 - EXE 和托盘资源正确仍可能出现默认任务栏图标。窗口类须注册 Icon 与 SmallIcon，原生对话框在 WM_INITDIALOG 调用 WindowIcon.Apply，提示框通过 WindowIcon.Message 保留警告符号。更新进程来自 CLI，打包时两个 EXE 都须通过 app-icon.py。验收时用 WM_GETICON 读大小句柄，为空再查 GCLP_HICONSM、GCLP_HICON。96 DPI 实测为 16、32 像素。

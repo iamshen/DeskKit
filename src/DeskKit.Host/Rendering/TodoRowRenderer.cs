@@ -13,29 +13,32 @@ public sealed class TodoRowRenderer : IDisposable
     private FenceTokens.Colors? palette;
 
     public void Draw(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool completed, bool selected, int priority, string deadline = "")
+        bool completed, bool selected, int priority, string deadline = "", bool desktop = false)
     {
         if (right <= left || bottom <= top) return;
-        var colors = palette ??= FenceTokens.Resolve(new FenceAppearance(), false);
-        rows.Drawing.DrawTodoRow(dc, left, top, right, bottom, dpi, text, completed, selected, priority, deadline, in colors);
+        var colors = desktop ? DesktopColors : palette ??= FenceTokens.Resolve(new FenceAppearance(), false);
+        rows.Drawing.DrawTodoRow(dc, left, top, right, bottom, dpi, text, completed, selected, priority, deadline, desktop, in colors);
     }
+
+    private static FenceTokens.Colors DesktopColors => FenceTokens.Resolve(new FenceAppearance(FenceTheme.Desktop), false)
+        with { Body = FenceTokens.Color(0x181A1F, 1) };
 
     public void InvalidatePalette() => palette = null;
     public void Dispose() => rows.Dispose();
 
     public void DrawControl(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title)
+        bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title, bool add)
     {
         if (right <= left || bottom <= top) return;
-        var colors = palette ??= FenceTokens.Resolve(new FenceAppearance(), false);
-        rows.Drawing.DrawTodoControl(dc, left, top, right, bottom, dpi, text, button, combo, highlighted, focused, disabled, title, colors);
+        var colors = DesktopColors;
+        rows.Drawing.DrawTodoControl(dc, left, top, right, bottom, dpi, text, button, combo, highlighted, focused, disabled, title, add, colors);
     }
 }
 
 internal sealed unsafe partial class FenceDrawing
 {
     internal void DrawTodoControl(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title, in FenceTokens.Colors colors)
+        bool button, bool combo, bool highlighted, bool focused, bool disabled, bool title, bool add, in FenceTokens.Colors colors)
     {
         int width = right - left, height = bottom - top;
         Prepare(dc, width, height, dpi);
@@ -48,27 +51,38 @@ internal sealed unsafe partial class FenceDrawing
         try
         {
             target->Clear(&background);
-            if ((button || highlighted) && w > 2 && h > 2)
+            if (add)
+            {
+                var circle = new D2D1_ELLIPSE { point = new() { x = w / 2, y = h / 2 }, radiusX = 15, radiusY = 15 };
+                SetColor(FenceTokens.Color(highlighted ? 0x2563EBu : 0x3B82F6u, 1));
+                target->FillEllipse(&circle, (ID2D1Brush*)brush);
+                SetColor(colors.Text);
+                target->DrawLine(new D2D_POINT_2F { x = w / 2 - 7, y = h / 2 }, new D2D_POINT_2F { x = w / 2 + 7, y = h / 2 }, (ID2D1Brush*)brush, 1.5f, null);
+                target->DrawLine(new D2D_POINT_2F { x = w / 2, y = h / 2 - 7 }, new D2D_POINT_2F { x = w / 2, y = h / 2 + 7 }, (ID2D1Brush*)brush, 1.5f, null);
+                if (focused) target->DrawEllipse(&circle, (ID2D1Brush*)brush, 1, null);
+                return;
+            }
+            if (highlighted && w > 2 && h > 2)
             {
                 var fill = Rounded(1, 1, w - 1, h - 1, 3);
-                SetColor(highlighted && !disabled ? colors.Selection : colors.Border);
+                SetColor(colors.Selection);
                 target->FillRoundedRectangle(&fill, (ID2D1Brush*)brush);
             }
-            if ((combo || focused) && w > 2 && h > 2)
+            if (focused && w > 2 && h > 2)
             {
                 var outline = Rounded(.5f, .5f, w - .5f, h - .5f, 3);
                 var border = colors.Text;
-                if (!focused) border.a = .45f;
                 SetColor(border);
                 target->DrawRoundedRectangle(&outline, (ID2D1Brush*)brush, 1, null);
             }
             var foreground = colors.Text;
             if (disabled) foreground.a = .45f;
             float padding = combo ? 8 : button ? 4 : 0;
-            if (button) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
-            if (title && titleText == null) titleText = CreateFormat(westernFamily, 13, 600, false, false);
+            if (combo) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_TRAILING);
+            else if (button) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (title && titleText == null) titleText = CreateFormat(westernFamily, 16, 600, false, false);
             try { Text(text, title ? titleText : listText, padding, 0, w - 2 * padding - (combo ? 16 : 0), h, foreground, false); }
-            finally { if (button) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING); }
+            finally { if (button || combo) listText->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING); }
             if (combo && w >= 24)
             {
                 float x = w - 12, y = h / 2;
@@ -91,7 +105,7 @@ internal sealed unsafe partial class FenceDrawing
     private IDWriteTextFormat* todoBody;
 
     internal void DrawTodoRow(nint dc, int left, int top, int right, int bottom, uint dpi, string text,
-        bool completed, bool selected, int priority, string deadline, in FenceTokens.Colors colors)
+        bool completed, bool selected, int priority, string deadline, bool desktop, in FenceTokens.Colors colors)
     {
         int width = right - left, height = bottom - top;
         Prepare(dc, width, height, dpi);
@@ -114,6 +128,7 @@ internal sealed unsafe partial class FenceDrawing
             float middle = logicalHeight / 2;
             var check = Rounded(8, middle - 7, 22, middle + 7, 3);
             var accent = FenceTokens.Color(completed ? 0x10B981u : priority switch { 3 => 0xEF4444u, 2 => 0xF59E0Bu, _ => 0x6B7280u }, 1);
+            if (priority is not (2 or 3) && !completed && desktop) accent = colors.Text;
             SetColor(accent);
             target->DrawRoundedRectangle(&check, (ID2D1Brush*)brush, 1.5f, null);
             if (completed)
