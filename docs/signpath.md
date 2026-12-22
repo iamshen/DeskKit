@@ -29,7 +29,7 @@ We also plan to ship our own Windows 11 desktop context menu DLL and an external
 ## 接入前检查
 
 - **依赖**。当前 NuGet 元数据中 Microsoft.Data.Sqlite 及 Core 11.0.0 使用 MIT，SQLitePCLRaw 3.0.5 使用 Apache-2.0，SQLite 3.53.4 为公有领域。另核对 .NET 运行时、构建生成代码及相应许可和通知随包分发要求。正式打包从校验过的 SQLite 源码构建 e_sqlite3.dll，不使用基金会证书单独签它。Everything 仅通过本机 IPC 对接。
-- **产品信息**。签名前逐个核对自有 PE 的 ProductName 为 DeskKit，ProductVersion 在同一构建中一致。核查 DeskKit.exe、deskkit-cli.exe、DeskKit.Guard.exe、DeskKit.DesktopPrimaryMenu.dll 和 DeskKit.InstallerCleanup.dll，按基金会要求配置元数据限制。本地 beta.3 样包中 CLI 的产品名为 deskkit-cli，Guard 缺产品名和版本，须在提交签名请求前修正。保留公测版本与 MSI 数字版本的映射。
+- **产品信息**。签名前逐个核对自有 PE 的 ProductName 为 DeskKit，ProductVersion 在同一构建中一致。核查 DeskKit.exe、deskkit-cli.exe、DeskKit.Guard.exe、DeskKit.DesktopPrimaryMenu.dll 和 DeskKit.InstallerCleanup.dll，按基金会要求配置元数据限制。scripts/release.ps1 已对三个 EXE 强制检查产品名、完整产品版本和文件版本。菜单及安装清理 DLL 仍需在纳入签名前单独核验。保留公测版本与 MSI 数字版本的映射。
 - **构建顺序**。现有 scripts/release.ps1 未接入签名。获批后先签自有 PE，再用签后文件组装便携 ZIP。安装清理 DLL 当前在 package-installer.py 内编译，需要在 WiX 嵌入前完成签名。不要在签名后重新编译覆盖文件。
 - **菜单身份包**。通过 scripts/build-primary-menu.ps1 的 -Publisher 传入证书实际主体，不能猜测或沿用测试值。按 [SignPath 格式说明](https://docs.signpath.io/artifact-configuration/reference) 签名 MSIX，再使用同版本身份包、菜单 DLL 和图标生成 MSI，最后签 MSI。未获确认前保留普通包和经典入口。
 - **发布**。在受保护的发布环境配置审批与服务凭据，拒绝来自 PR 的签名请求。核验签名链、时间戳、发布者、版本及最终 SHA256SUMS，使用最终文件生成渠道清单。在无测试证书的干净来宾验证一级菜单、升级和卸载。确认成功后再更新公开政策的状态。

@@ -1,0 +1,23 @@
+#include "GuardVersion.h"
+
+1 VERSIONINFO
+FILEVERSION GUARD_NUMERIC
+PRODUCTVERSION GUARD_NUMERIC
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductName", "DeskKit"
+            VALUE "ProductVersion", GUARD_PRODUCT
+            VALUE "FileVersion", GUARD_FILE
+            VALUE "OriginalFilename", "DeskKit.Guard.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

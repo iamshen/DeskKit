@@ -2,7 +2,7 @@
 
 ## 2026-12-22 签名准备
 
-- 申请与获批分开，见 [接入清单](docs/signpath.md)。对实际 ZIP 解压后逐个读取 VersionInfo 和 Get-AuthenticodeSignature。beta.3 本地样包中 CLI 产品名为 deskkit-cli，Guard 缺产品名及版本，现有 release.ps1 的版本检查无法覆盖两项。身份包 Publisher 由 build-primary-menu.ps1 参数传入，须匹配实际证书主体。
+- 申请与获批分开，见 [接入清单](docs/signpath.md)。对实际 ZIP 解压后逐个读取 VersionInfo 和 Get-AuthenticodeSignature。CLI 的 Product 须显式指定，否则沿用程序集名。Guard 在 App 发布时从 FileVersion 和 InformationalVersion 生成原生版本资源。release.ps1 校验三个 EXE 的完整产品版本（含源码提交）、产品名和数字文件版本。身份包 Publisher 由 build-primary-menu.ps1 参数传入，须匹配实际证书主体。
 
 ## 2026-12-22 包管理器
 

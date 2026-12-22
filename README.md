@@ -12,7 +12,7 @@ DeskKit 是一款轻量的 **WPS 桌面复刻版**，只做桌面整理和桌面
 
 [查看所有公测版本及校验文件](https://github.com/iamshen/DeskKit/releases) · [从源码构建](docs/build.md) · [MIT 许可证](LICENSE) · [Code signing policy](docs/code-signing.md)
 
-WinGet、Scoop 和 Chocolatey 暂未上架。
+DeskKit 正在申请 SignPath Foundation 免费代码签名，当前公测包尚未签名。WinGet、Scoop 和 Chocolatey 暂未上架。
 
 ## 使用
 

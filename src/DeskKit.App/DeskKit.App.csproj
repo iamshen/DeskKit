@@ -23,6 +23,8 @@
   </ItemGroup>
   <Target Name="PublishIconWatchdog" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
     <MakeDir Directories="$(IntermediateOutputPath)watchdog" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)watchdog/GuardVersion.h" Overwrite="true"
+                      Lines="#define GUARD_NUMERIC $(FileVersion.Replace('.', ','));#define GUARD_FILE &quot;$(FileVersion)&quot;;#define GUARD_PRODUCT &quot;$(InformationalVersion)&quot;" />
     <Exec Command="&quot;$(MSBuildProjectDirectory)\..\DeskKit.Host\Native\build-watchdog.cmd&quot; &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)watchdog&quot;" />
     <Copy SourceFiles="$(IntermediateOutputPath)watchdog/DeskKit.Guard.exe" DestinationFolder="$(PublishDir)" />
   </Target>
