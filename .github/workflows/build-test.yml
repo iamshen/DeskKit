@@ -31,8 +31,9 @@ jobs:
           }
           winget --version
           winget validate --manifest packages/winget --disable-interactivity
+          winget source remove --name msstore
           winget settings --enable LocalManifestFiles
-          winget install --manifest packages/winget --silent --disable-interactivity --accept-source-agreements
+          winget install --manifest packages/winget --silent --disable-interactivity
       - name: Install the packaged Chocolatey prerelease
         if: matrix.source == 'chocolatey'
         run: choco install deskkit --pre --source "$pwd/packages" -y --no-progress
