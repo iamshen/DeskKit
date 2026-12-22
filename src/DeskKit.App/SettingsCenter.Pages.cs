@@ -23,30 +23,32 @@ internal sealed partial class SettingsCenter
     {
         int count = 19 + (tray?.HasDesktopMenu == true ? 1 : 0) + (tray?.HasDesktopHost == true ? 1 : 0);
         var template = new NativeDialogTemplate("设置中心", 350, 242, (ushort)count);
-        template.Item(8, 9, 98, 12, NavigationLabelId, 0x82, "设置类别", Child | Visible);
+        template.Item(8, 9, 0, 0, NavigationLabelId, 0x82, "设置类别", Child | Visible);
         // LBS_OWNERDRAWFIXED | LBS_HASSTRINGS keeps the native list's accessible item names.
-        template.Item(8, 23, 98, 185, NavigationId, 0x83, "", Child | Visible | Tab | 1 | 0x10 | 0x40);
+        template.Item(8, 9, 98, 199, NavigationId, 0x83, "", Child | Visible | Tab | 1 | 0x10 | 0x40);
         template.Item(111, 9, 1, 199, DividerId, 0x82, "", Child | Visible | 0x11); // SS_ETCHEDVERT
-        template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", Child | Visible);
+        template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", Child);
 
-        template.Item(122, 29, 218, 16, 104, 0x80, "登录 Windows 时启动 DeskKit", Child | Tab | 3);
-        template.Item(224, 49, 116, 13, PortableModeId, 0x82,
-            portableMode switch { true => "便携模式已启用", false => "便携模式已关闭", _ => "" }, Child | 2);
-        template.Item(122, 49, 90, 13, DataDirectoryLabelId, 0x82, "数据目录", Child);
-        template.Item(122, 63, 151, 15, DataDirectoryId, 0x81, directory, Child | Tab | 0x880, 0x200);
-        template.Item(279, 62, 61, 17, OpenDataDirectoryId, 0x80, "打开目录", Child | Tab);
-        template.Item(122, 82, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", Child | Tab | 3);
-        template.Item(133, 100, 207, 16, DoubleClickWidgetsId, 0x80, "同时隐藏便签、待办和月历", Child | Tab | 3);
+        // Native dialog units. Keep child order identical to the visual reading order.
+        template.Item(122, 10, 218, 16, 104, 0x80, "登录 Windows 时启动 DeskKit", Child | Tab | 3);
+        template.Item(122, 29, 218, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", Child | Tab | 3);
         if (tray?.HasDesktopMenu == true)
-            template.Item(122, 120, 115, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", Child | Tab | 3);
-        template.Item(239, 120, 101, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", Child | Tab | 3);
-        template.Item(122, 145, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", Child | Tab);
-        template.Item(236, 145, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", Child | Tab);
+            template.Item(122, 48, 218, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", Child | Tab | 3);
+        template.Item(122, 67, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", Child | Tab | 3);
+        template.Item(133, 85, 207, 16, DoubleClickWidgetsId, 0x80, "同时隐藏便签、待办和月历", Child | Tab | 3);
+        template.Item(122, 109, 104, 17, AppearanceButtonId, 0x80, PageNames[AppearancePage], Child | Tab);
+        template.Item(236, 109, 104, 17, WidgetsButtonId, 0x80, PageNames[WidgetsPage], Child | Tab);
+
+        template.Item(224, 137, 116, 13, PortableModeId, 0x82,
+            portableMode switch { true => "便携模式已启用", false => "便携模式已关闭", _ => "" }, Child | 2);
+        template.Item(122, 137, 90, 13, DataDirectoryLabelId, 0x82, "数据目录", Child);
+        template.Item(122, 151, 151, 15, DataDirectoryId, 0x81, directory, Child | Tab | 0x880, 0x200);
+        template.Item(279, 150, 61, 17, OpenDataDirectoryId, 0x80, "打开目录", Child | Tab);
+        template.Item(122, 173, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", Child | Tab);
+        template.Item(236, 173, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", Child | Tab);
+        template.Item(122, 193, 218, 13, LayoutBackupStatusId, 0x82, "", Child);
         if (tray?.HasDesktopHost == true)
-            template.Item(122, 168, 104, 17, RestoreNativeDesktopId, 0x80, DesktopMenuActions.ExitLabel, Child | Tab);
-        template.Item(236, 171, 104, 13, LayoutBackupStatusId, 0x82, "", Child);
-        template.Item(122, 190, 104, 17, AppearanceButtonId, 0x80, PageNames[AppearancePage], Child | Tab);
-        template.Item(236, 190, 104, 17, WidgetsButtonId, 0x80, PageNames[WidgetsPage], Child | Tab);
+            template.Item(8, 215, 98, 18, RestoreNativeDesktopId, 0x80, DesktopMenuActions.ExitLabel, Child | Tab);
         template.Item(236, 215, 49, 18, 1, 0x80, "保存", Child | Visible | Tab | 1);
         template.Item(291, 215, 49, 18, 2, 0x80, "取消", Child | Visible | Tab);
         return template;
@@ -194,7 +196,9 @@ internal sealed partial class SettingsCenter
             SendMessageW(navigation, 0x186, nuint.MaxValue, 0);
             SendMessageW(hwnd, 0x28, (nuint)navigation, 1); // WM_NEXTDLGCTL
         }
-        SetWindowTextW(GetDlgItem(hwnd, PageTitleId), PageNames[page]);
+        nint title = GetDlgItem(hwnd, PageTitleId);
+        SetWindowTextW(title, PageNames[page]);
+        ShowWindow(title, page > AboutPage ? 8 : 0);
         if (page == GeneralPage)
         {
             InitializeDesktopDoubleClick(hwnd);
@@ -219,7 +223,7 @@ internal sealed partial class SettingsCenter
         if (HasPage(page))
             return;
 
-        var controls = new PageItems(hwnd, GetDlgItem(hwnd, PageTitleId));
+        var controls = new PageItems(hwnd, GetDlgItem(hwnd, PageTitleId), page <= AboutPage ? 20 : 0);
         try
         {
             switch (page)
@@ -259,14 +263,14 @@ internal sealed partial class SettingsCenter
         createdPages |= 1 << page;
     }
 
-    private ref struct PageItems(nint dialog, nint previous)
+    private ref struct PageItems(nint dialog, nint previous, int titleOffset)
     {
         private readonly nint font = SendMessageW(dialog, 0x31, 0, 0); // WM_GETFONT
 
         internal void Item(short x, short y, short width, short height, ushort id, string className, string title,
             uint style, uint extended = 0)
         {
-            var rect = new DialogRect { Left = x, Top = y, Right = width, Bottom = height };
+            var rect = new DialogRect { Left = x, Top = y - titleOffset, Right = width, Bottom = height };
             if (!MapDialogRect(dialog, ref rect))
                 throw new Win32Exception();
 
