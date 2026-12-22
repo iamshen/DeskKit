@@ -165,7 +165,7 @@ def measure(app, cli, cache, data, scenario, terminate):
                         samples.append(snapshot(process, guard, "note_passive", delay=5))
 
                         if scenario == "search_first":
-                            dialog = probe.show_panel(process, tray, 11, "桌匣快捷搜索")
+                            dialog = probe.show_panel(process, tray, 11, "DeskKit 快捷搜索")
                             edit = child(dialog, 202)
                             results = child(dialog, 205)
                             exercise_editor(process, guard, dialog, edit, sink, "search", samples, lambda: probe.wait_for(

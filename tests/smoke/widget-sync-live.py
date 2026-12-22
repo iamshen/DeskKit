@@ -182,7 +182,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-live-") as temporar
         publish_revision(source)
         set_text(todo_input, "unsaved todo draft")
         assert post(tray, 0x111, 11, 0)
-        search = owned(process, "#32770", "桌匣快捷搜索")
+        search = owned(process, "#32770", "DeskKit 快捷搜索")
         set_text(child(search, 202), "third incoming todo")
         assert not list_items(child(search, 205))
         note_body = child(updated_note, 302)

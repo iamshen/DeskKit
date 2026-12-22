@@ -36,7 +36,7 @@ def query(database, sql, params=()):
 
 
 def dialog_at(process, title, due):
-    matches = lambda: process_windows(process.pid, "#32770", "桌匣 · " + title)
+    matches = lambda: process_windows(process.pid, "#32770", "DeskKit · " + title)
     while time.time() < due - .1:
         assert not matches(), "The reminder was delivered before its deadline"
         time.sleep(.04)
@@ -76,7 +76,7 @@ def exercise(app, cli, data):
             seen = "SELECT instance_start FROM calendar_reminder_receipts WHERE event_id=?"
             mounted.wait_for(lambda: query(database, seen, (first,)) == [(due,)], "Calendar receipt missing")
             time.sleep(5.25)
-            assert not process_windows(process.pid, "#32770", "桌匣 · 日程提醒"), "Duplicate calendar reminder"
+            assert not process_windows(process.pid, "#32770", "DeskKit · 日程提醒"), "Duplicate calendar reminder"
 
             todo = cli_call(cli, data, "--todo", "add", "default", "外部未来待办")
             todo_due = int(time.time()) + 7
@@ -90,7 +90,7 @@ def exercise(app, cli, data):
                 "SELECT due_at FROM todo_reminder_receipts WHERE task_id=?", (todo,)) == [(todo_due,)],
                 "Todo receipt missing")
             time.sleep(5.25)
-            assert not process_windows(process.pid, "#32770", "桌匣 · 待办提醒"), "Duplicate todo reminder"
+            assert not process_windows(process.pid, "#32770", "DeskKit · 待办提醒"), "Duplicate todo reminder"
 
             with closing(sqlite3.connect(database)) as external:
                 external.execute("DELETE FROM calendar_events")

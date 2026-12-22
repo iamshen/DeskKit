@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-reminder-sound-") as temp:
             deadline = int(time.time()) - 2
             db.execute("UPDATE todos SET due_date=? WHERE id IN (?,?)", (deadline, *tasks))
             db.execute("INSERT INTO todo_dialog_reminders(task_id) VALUES (?)", (tasks[0],))
-        assert_quiet_dialog(process, "桌匣 · 待办提醒", "Quiet todo popup", data, "todo_reminder_receipts")
+        assert_quiet_dialog(process, "DeskKit · 待办提醒", "Quiet todo popup", data, "todo_reminder_receipts")
 
     with preview("calendar", data) as (process, tray):
         dialog, option = sound_option(process, tray)
@@ -114,6 +114,6 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-reminder-sound-") as temp:
         for mode in ("dialog", "toast"):
             subprocess.run([cli, "--event", data, "add", f"Quiet calendar {mode}", str(now + 61),
                             str(now + 121), "1", mode, "-", "meeting"], check=True, capture_output=True)
-        assert_quiet_dialog(process, "桌匣 · 日程提醒", "Quiet calendar dialog", data, "calendar_reminder_receipts")
+        assert_quiet_dialog(process, "DeskKit · 日程提醒", "Quiet calendar dialog", data, "calendar_reminder_receipts")
 
 print("PASS: native sound setting defaults on, applies live, persists; quiet todo/calendar dialogs, Shell receipts, unrelated setting preserved")

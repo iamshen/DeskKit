@@ -38,7 +38,7 @@ def check(payload):
                     for focus_list in (False, True):
                         print(f"Opening search, focus_list={focus_list}", flush=True)
                         probe.hotkey()
-                        panel = probe.owned(host, "#32770", "桌匣快捷搜索")
+                        panel = probe.owned(host, "#32770", "DeskKit 快捷搜索")
                         probe.mounted.wait_for(lambda: probe.actual_focus(panel), "Missing initial edit focus")
                         probe.fixture.lookup(panel, "focus-fixture", ".txt")
                         if focus_list:
@@ -55,7 +55,7 @@ def check(payload):
                         probe.mounted.wait_for(lambda: probe.foreground() == external, "External window never activated")
                         probe.mounted.wait_for(lambda: not probe.is_window(panel), "Search survived focus loss")
                     probe.hotkey()
-                    panel = probe.owned(host, "#32770", "桌匣快捷搜索")
+                    panel = probe.owned(host, "#32770", "DeskKit 快捷搜索")
                     probe.mounted.wait_for(lambda: probe.actual_focus(panel), "Reopened search has no edit focus")
                     probe.key(probe.VK_ESCAPE)
                     probe.mounted.wait_for(lambda: not probe.is_window(panel), "Search survived Escape")

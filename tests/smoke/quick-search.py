@@ -447,14 +447,14 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         make_shortcut(common_programs / "个人检索应用.lnk", executable, marker_args(shadow_marker))
         make_shortcut(common_programs / "公用检索应用.lnk", executable, marker_args(app_marker))
         (personal_programs / "检索应用排除.txt").touch()
-    app_history = Path(path) / "桌匣文档.md"
+    app_history = Path(path) / "示例文档.md"
     system_history = Path(path) / "系统文档.txt"
     if args.recent:
         app_history.touch()
         system_history.touch()
         shortcuts = data / "Recent"
         make_shortcut(shortcuts / "不同的系统链接标题.lnk", system_history)
-        make_shortcut(shortcuts / "与桌匣重复.lnk", app_history)
+        make_shortcut(shortcuts / "与示例重复.lnk", app_history)
         make_shortcut(shortcuts / "不存在.lnk", Path(path) / "失效文档.docx")
         cache = data / "cache"
         cache.mkdir()
@@ -513,7 +513,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
 
             wait_for(app_owns_hotkey, "DeskKit did not reserve Alt+X")
             print("Windows confirmed DeskKit owns Alt+X")
-        assert not owned(process.pid, "#32770", "桌匣快捷搜索"), "Search opened eagerly"
+        assert not owned(process.pid, "#32770", "DeskKit 快捷搜索"), "Search opened eagerly"
         if args.measure_rendering or not verify_registration:
             if not verify_registration:
                 print("Alt+X occupied: using preview tray command; hotkey not tested")
@@ -523,7 +523,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         else:
             assert post(tray, 0x0312, 1, 0x00580001)  # WM_HOTKEY, Alt+X
         def current_search():
-            window = owned(process.pid, "#32770", "桌匣快捷搜索")
+            window = owned(process.pid, "#32770", "DeskKit 快捷搜索")
             return window if window and visible(window) else None
 
         if args.everything:
@@ -549,7 +549,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-search-", dir=root if args.ever
         finally:
             delete_object(region)
         edit = get_item(panel, 202)
-        assert msaa_names(edit) == "搜索桌匣与文件", "Missing accessible search input name"
+        assert msaa_names(edit) == "搜索 DeskKit 与文件", "Missing accessible search input name"
         listing = get_item(panel, 205)
         set_text(edit, "核对部署")
         wait_for(lambda: len(rows(listing)) == 3, "FTS did not include both stores or retained a hidden record")

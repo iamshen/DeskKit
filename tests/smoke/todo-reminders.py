@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-todo-reminders-") as temp:
         db.execute("INSERT INTO todo_dialog_reminders(task_id) VALUES (?)", (popup_task,))
     with preview(data) as (process, hwnd):
         time.sleep(.4)
-        dialog = owned(process, "#32770", "桌匣 · 待办提醒")
+        dialog = owned(process, "#32770", "DeskKit · 待办提醒")
         assert read_receipts(database) == saved
         assert post(find(dialog, None, "Button", None), 0xf5, 0, 0)
         wait_for_receipts(database, saved | {(popup_task, popup_deadline)})

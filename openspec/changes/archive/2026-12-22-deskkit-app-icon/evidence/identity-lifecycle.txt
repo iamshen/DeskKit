@@ -1,0 +1,99 @@
+Guest build=22621.3296 release=22H2
+PASS MSI signed-install exit 0 in 3.9908235s
+PASS identity version 1.0.22.0 registered
+PASS identity and legacy suppression owned by installed executable
+handler owners: dllhost:6800
+PASS module sampled only in COM surrogate
+DeskKit PID=6968 command="C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe" --desktop-menu-action new-note package=DeskKit.PrimaryMenu_1.0.22.0_x64__t59dwjvmvwmmp
+Note windows: HWND=197316 visible=True rect=80,80,400,320 center=240,200 hitHWND=131786 hitWithinNote=True screenRGB=#FAF8EA PrintWindowRGB=#F2EEDF warmYellowBodyPixel=True;
+PASS native note HWND and center hit-tested
+PASS default blank note body pixel visible on the desktop
+Cold clicked note rows [{"Id":"d469263a96964f5ea1d280094256642b","Title":"\u4FBF\u7B7E","Markdown":"","Images":[],"Bounds":{"Display":"\\\\.\\DISPLAY1","X":80,"Y":80,"Width":320,"Height":240},"ColorPreset":"warm_yellow","FontSize":14,"Opacity":0.95,"Topmost":false,"Collapsed":false,"EdgeAutoHide":false,"Deleted":false}]
+PASS clicked cold note persisted
+PASS host tray exists
+PASS settings menu and save controls available
+PASS settings initial state 1
+PASS checkbox screen bounds
+PASS save screen bounds
+Checkbox changed to 0
+Settings closed in 0.3279923s
+
+
+DeskKitRegistration    : 1
+MUIVerb                : DeskKit
+ExtendedSubCommandsKey : DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSu
+                         bCommandsKey
+ModernEnabled          : 0
+LegacyDisable          :
+PSPath                 : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\
+                         Software\Classes\DesktopBackground\Shell\DeskKit.Deskt
+                         opMenu
+PSParentPath           : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\
+                         Software\Classes\DesktopBackground\Shell
+PSChildName            : DeskKit.DesktopMenu
+PSDrive                : HKCU
+PSProvider             : Microsoft.PowerShell.Core\Registry
+
+
+
+
+PASS modern and legacy commands hidden by owned registration
+PASS identity 1.0.22.0 retained while commands hidden
+PASS MSI signed-upgrade-disabled exit 0 in 3.7319425s
+
+
+DeskKitRegistration    : 1
+MUIVerb                : DeskKit
+ExtendedSubCommandsKey : DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSu
+                         bCommandsKey
+ModernEnabled          : 0
+LegacyDisable          :
+PSPath                 : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\
+                         Software\Classes\DesktopBackground\Shell\DeskKit.Deskt
+                         opMenu
+PSParentPath           : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\
+                         Software\Classes\DesktopBackground\Shell
+PSChildName            : DeskKit.DesktopMenu
+PSDrive                : HKCU
+PSProvider             : Microsoft.PowerShell.Core\Registry
+
+
+
+
+PASS modern and legacy commands hidden by owned registration
+PASS identity 1.0.23.0 retained while commands hidden
+PASS host tray exists
+PASS settings menu and save controls available
+PASS settings initial state 0
+PASS checkbox screen bounds
+PASS save screen bounds
+Checkbox changed to 1
+Settings closed in 0.3276219s
+PASS identity version 1.0.23.0 registered
+PASS identity and legacy suppression owned by installed executable
+PASS MSI signed-uninstall exit 0 in 2.3549118s
+PASS menu registration absent
+PASS identity package absent
+PASS identity ownership marker cleared
+PASS identity files removed
+PASS installed executable removed
+PASS signed MSI lifecycle
+PASS MSI signed-enabled-reinstall exit 0 in 1.8135032s
+PASS identity version 1.0.22.0 registered
+PASS identity and legacy suppression owned by installed executable
+PASS MSI signed-upgrade-enabled exit 0 in 2.5116762s
+PASS identity version 1.0.23.0 registered
+PASS identity and legacy suppression owned by installed executable
+PASS MSI signed-enabled-uninstall exit 0 in 2.5634073s
+PASS menu registration absent
+PASS identity package absent
+PASS identity ownership marker cleared
+PASS identity files removed
+PASS MSI untrusted-install exit 0 in 7.1036559s
+PASS untrusted MSIX falls back to the classic menu
+PASS untrusted MSIX not registered
+PASS MSI untrusted-uninstall exit 0 in 0.7351657s
+PASS menu registration absent
+PASS identity package absent
+PASS identity ownership marker cleared
+PASS identity files removed

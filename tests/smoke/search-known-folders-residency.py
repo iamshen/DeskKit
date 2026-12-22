@@ -45,7 +45,7 @@ def measure(app, sandbox, cache=None):
             mounted.close_panel(mounted.show_panel(process, tray, command, caption, cls))
             time.sleep(1.35)
         before, before_modules = snapshot(process, guard)
-        search = mounted.show_panel(process, tray, 11, "桌匣快捷搜索", "#32770")
+        search = mounted.show_panel(process, tray, 11, "DeskKit 快捷搜索", "#32770")
         mounted.show_search_results(search)
         if sandbox:
             lookup(search, "DeskKitUniqueDefaultFile", ".txt")

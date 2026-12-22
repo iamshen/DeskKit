@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Output,
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][string]$Publisher,
-    [Parameter(Mandatory)][string]$Assets
+    [string]$Assets = (Join-Path $PSScriptRoot '..\src\DeskKit.App\Assets')
 )
 $ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot '..\src\DeskKit.Shell\ContextMenu\Native'

@@ -1,0 +1,1 @@
+﻿Link C:\Users\WDAGUtilityAccount\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\DeskKit.lnk -> C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe

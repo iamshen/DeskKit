@@ -241,10 +241,10 @@ internal sealed unsafe partial class QuickSearchWindow : IDisposable
         writer.Write((ushort)5);
         writer.Write(0L);
         writer.Write(0); // No menu or custom window class.
-        WriteText("桌匣快捷搜索");
+        WriteText("DeskKit 快捷搜索");
         writer.Write((ushort)9);
         WriteText("Segoe UI");
-        Item(LabelId, 0x82, "搜索桌匣与文件", visibleChild | ownerDrawStatic);
+        Item(LabelId, 0x82, "搜索 DeskKit 与文件", visibleChild | ownerDrawStatic);
         Item(InputId, 0x81, "", visibleChild | tabStop | 0x80);
         Item(CategoryId, 0x82, "全部", visibleChild | ownerDrawStatic | 0x100); // SS_NOTIFY
         Item(StatusId, 0x82, "正在加载…", visibleChild | ownerDrawStatic);

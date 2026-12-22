@@ -124,7 +124,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-index-rebuild-") as directory:
         assert post(child(dialog, 2), 0xf5, 0, 0)
         wait(lambda: not is_window(dialog), "Could not close settings after a successful rebuild")
         assert post(tray, 0x111, 11, 0)
-        panel = owned(process, "#32770", "桌匣快捷搜索")
+        panel = owned(process, "#32770", "DeskKit 快捷搜索")
         entry = wait(lambda: child(panel, 202), "Missing search field")
         query = c.create_unicode_buffer("重建新文件")
         send(entry, 0x0c, 0, c.addressof(query))

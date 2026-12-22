@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-remount-reminders-") as directo
                 new = owned(proc, "DeskKit.Tray")
                 assert new != old
                 assert post(new, 0x113, 0xCE01, 0)
-                dialog = owned(proc, "#32770", "桌匣 · 待办提醒")
+                dialog = owned(proc, "#32770", "DeskKit · 待办提醒")
                 assert post(find(dialog, None, "Button", None), 0xF5, 0, 0)
                 def receipt():
                     try:
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-remount-reminders-") as directo
                 wait(receipt, 5, "New host did not record the reminder")
                 assert post(new, 0x113, 0xCE01, 0)
                 time.sleep(.4)
-                assert not process_windows(proc.pid, "#32770", "桌匣 · 待办提醒")
+                assert not process_windows(proc.pid, "#32770", "DeskKit · 待办提醒")
                 assert post(new, 0x111, 2, 0) and proc.wait(timeout=5) == 0
                 print("PASS: old tray released while locked; new tray delivered and recorded the reminder once")
             finally:

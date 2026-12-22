@@ -25,7 +25,7 @@ internal sealed class DesktopMenuMailbox : IDisposable
             if (closed)
                 throw new ObjectDisposedException(nameof(DesktopMenuMailbox));
             if (pending.Count != 0 && !postSignal())
-                throw new InvalidOperationException("无法通知桌匣处理待执行的桌面命令。");
+                throw new InvalidOperationException("无法通知 DeskKit 处理待执行的桌面命令。");
             wake = postSignal;
         }
     }

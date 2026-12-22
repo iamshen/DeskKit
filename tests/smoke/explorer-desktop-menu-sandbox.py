@@ -30,7 +30,7 @@ get_menu_text = api("GetMenuStringW", c.c_int, w.HMENU, w.UINT, w.LPWSTR, c.c_in
 get_menu_rect = api("GetMenuItemRect", w.BOOL, w.HWND, w.HMENU, w.UINT, c.POINTER(w.RECT))
 
 REGISTRATION = r"Software\Classes\DesktopBackground\Shell\DeskKit.DesktopMenu"
-GROUP = "DeskKit 桌匣"
+GROUP = "DeskKit"
 NOTE = "新建桌面便签"
 EXIT = "退出并恢复原生桌面"
 EXPECTED_ACTIONS = ["新建格子", NOTE, "映射文件夹到桌面", "最近文档", "一键整理桌面", "隐藏或显示桌面图标", "快捷搜索", "月历", "设置中心", EXIT]
@@ -303,7 +303,7 @@ def run(args):
 
     print("Clicked Explorer exit, native icons restored", flush=True)
     choose(explorer, NOTE)
-    cold_tray = probe.wait_for(lambda: find(None, None, "DeskKit.Tray", "桌匣"), "Explorer did not start a fresh DeskKit host")
+    cold_tray = probe.wait_for(lambda: find(None, None, "DeskKit.Tray", "DeskKit"), "Explorer did not start a fresh DeskKit host")
     cold_pid = pid(cold_tray)
     assert cold_pid != first.pid
     cold_host = probe.open_process(0x00100400, False, cold_pid)

@@ -93,7 +93,7 @@ def measure(app, mode):
             time.sleep(.5)
             baseline, baseline_modules = snapshot(process.pid)
             assert post(tray, 0x111, 11, 0)
-            dialog = owned(process, "#32770", "桌匣快捷搜索")
+            dialog = owned(process, "#32770", "DeskKit 快捷搜索")
             wait(lambda: child(dialog, 204) and text(child(dialog, 204)) != "正在加载…")
             time.sleep(.4)
             assert post(dialog, 0x10, 0, 0)

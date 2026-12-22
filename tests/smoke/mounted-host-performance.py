@@ -227,7 +227,7 @@ def visible_widgets(process, guard, tray, fence, settle, on_phase=None, restored
     place_visible(fence, panels)
     if on_phase:
         on_phase("calendar_open")
-    search = show_panel(process, tray, 11, "桌匣快捷搜索")
+    search = show_panel(process, tray, 11, "DeskKit 快捷搜索")
     show_search_results(search)
     if on_phase:
         on_phase("search_open")
@@ -343,7 +343,7 @@ def measure(home, files, cli, settle, terminate, sync_watcher=False):
             close_panel(note)
             panels = []
             for command, name, kind in ((9, "便签", "DeskKit.Note"), (7, "待办", "#32770"),
-                                        (10, "桌面月历", "#32770"), (11, "桌匣快捷搜索", "#32770"),
+                                        (10, "桌面月历", "#32770"), (11, "DeskKit 快捷搜索", "#32770"),
                                         (12, "设置中心", "#32770")):
                 panel = show_panel(process, tray, command, name, kind)
                 if command == 11:

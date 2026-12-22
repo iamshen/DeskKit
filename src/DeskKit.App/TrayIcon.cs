@@ -84,7 +84,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         current = this;
         try
         {
-            window = CreateWindowExW(0x80, Name, "桌匣", 0x80000000, 0, 0, 0, 0, 0, 0, module, 0);
+            window = CreateWindowExW(0x80, Name, "DeskKit", 0x80000000, 0, 0, 0, 0, 0, 0, module, 0);
             if (window == 0 || taskbarCreated == 0)
                 throw new Win32Exception();
             icon.Size = (uint)sizeof(IconData);
@@ -92,11 +92,11 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             icon.Id = 1;
             icon.Flags = 1 | 2 | 4; // NIF_MESSAGE, NIF_ICON, NIF_TIP
             icon.Message = Callback;
-            icon.Icon = LoadIconW(0, 32512);
+            icon.Icon = LoadIconW(module, 32512); // ApplicationIcon, shared for the process lifetime.
             fixed (char* tip = icon.Tip)
-                "DeskKit 桌匣".AsSpan().CopyTo(new Span<char>(tip, 128));
+                "DeskKit".AsSpan().CopyTo(new Span<char>(tip, 128));
             if (icon.Icon == 0 || !NotifyShell(0, ref icon))
-                throw new InvalidOperationException("无法注册桌匣托盘图标。");
+                throw new InvalidOperationException("无法注册 DeskKit 托盘图标。");
         }
         catch
         {
@@ -214,7 +214,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                 AppendMenuW(menu, MenuSeparator, 0, null);
             if (restart is not null)
                 AppendMenuW(menu, 0, RestartCommand, "重启桌面图标");
-            AppendMenuW(menu, 0, ExitCommand, "退出桌匣");
+            AppendMenuW(menu, 0, ExitCommand, "退出 DeskKit");
             GetCursorPos(out Point point);
             SetForegroundWindow(window);
             uint command = TrackPopupMenu(menu, 0x102, point.X, point.Y, 0, window, 0);

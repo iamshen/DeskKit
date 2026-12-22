@@ -102,7 +102,7 @@ def exercise(app, data, inbox, packets, versions, expect_overlap):
             deliver(packets[0], inbox, data, versions[0])
             assert worker.post(tray, 0x111, 11, 0)
             first = hold_worker()
-            panel = owned(host, "#32770", "桌匣快捷搜索")
+            panel = owned(host, "#32770", "DeskKit 快捷搜索")
             query = c.create_unicode_buffer("Snapshot ")
             assert send(child(panel, 202), 0x0C, 0, c.addressof(query))
 
@@ -129,7 +129,7 @@ def exercise(app, data, inbox, packets, versions, expect_overlap):
             assert all(worker.wait(handle, 1000) == 0 for handle in held.values())
 
             assert worker.post(tray, 0x111, 11, 0)
-            reopened = owned(host, "#32770", "桌匣快捷搜索")
+            reopened = owned(host, "#32770", "DeskKit 快捷搜索")
             assert send(child(reopened, 202), 0x0C, 0, c.addressof(query))
             worker.wait_for(lambda: results(reopened) == [f"待办 · {versions[3]}"],
                             "Reopened search did not show the newest synchronized data")

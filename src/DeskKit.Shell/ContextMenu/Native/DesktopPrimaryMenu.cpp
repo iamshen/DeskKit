@@ -95,7 +95,7 @@ public:
     ULONG STDMETHODCALLTYPE AddRef() override { return ++references; }
     ULONG STDMETHODCALLTYPE Release() override { ULONG count = --references; if (!count) delete this; return count; }
     HRESULT STDMETHODCALLTYPE GetTitle(IShellItemArray*, LPWSTR* title) override {
-        return SHStrDupW(index < 0 ? L"桌匣" : verbs[index].title, title);
+        return SHStrDupW(index < 0 ? L"DeskKit" : verbs[index].title, title);
     }
     HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*, LPWSTR* icon) override {
         if (!icon) return E_POINTER;

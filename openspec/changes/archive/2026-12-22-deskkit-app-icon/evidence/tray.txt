@@ -1,0 +1,1 @@
+﻿pid=6972 firstTray=66240 restartedTray=197270 exit=0 iconsRemoved=True

@@ -197,7 +197,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
     private bool HasPendingImport() => new WidgetSync(directory).HasPending;
     private string PendingImportStatus => tray?.HasLiveWidgetSync == true
         ? "已找到新快照。编辑结束并关闭设置后自动导入。"
-        : "已找到新快照。下次启动桌匣时导入。";
+        : "已找到新快照。下次启动 DeskKit 时导入。";
 
     private static string? ReadFolder(nint hwnd, bool verify)
     {

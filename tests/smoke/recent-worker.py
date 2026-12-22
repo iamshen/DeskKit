@@ -74,7 +74,7 @@ def create_fixture(data):
     recent = data / "Recent"
     recent.mkdir()
     system = data / "临时系统文档.txt"
-    local = data / "保留的桌匣文档.txt"
+    local = data / "保留的示例文档.txt"
     system.touch()
     local.touch()
     cache = data / "cache"
@@ -103,7 +103,7 @@ def exercise(app, data, local, operation):
         held = open_process(0x00100001, False, worker)  # SYNCHRONIZE | PROCESS_TERMINATE
         assert held and pause_child(worker) > 0, "Could not suspend the test-owned Recent worker"
         assert wait(held, 80) == 258, "The test worker was not held"
-        dialog = owned(process, "#32770", "桌匣快捷搜索")
+        dialog = owned(process, "#32770", "DeskKit 快捷搜索")
         if operation == "cancel":
             assert post(dialog, 0x10, 0, 0)
             wait_for(lambda: not is_window(dialog), "Search did not close")

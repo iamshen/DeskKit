@@ -4,7 +4,7 @@
 - 禁止向 explorer.exe 注入 DLL 或 Hook SysListView32。动态探测 SHELLDLL_DefView 的真实父窗口，仅在自身窗口拦截 WM_WINDOWPOSCHANGING 锁定底层 Z-Order，设置 WS_EX_TOOLWINDOW。正常退出和异常崩溃后均须自动恢复原生桌面图标。启动时检测 WPS kdesktop、腾讯桌面整理、酷呆桌面、Fences 的冲突。
 - 桌面格子、便签、待办、日历、Alt+X 面板必须遵循 PRD §3.6 与 openspec/specs/design-tokens.md 的 Direct2D / DirectWrite 排版、几何尺寸、明暗色板，以 96 DPI 为基准，按 Per-Monitor DPI V2 缩放，支持 0%～100% 透明度与单格样式覆盖。禁止自行改变色值和像素间距。格子内文件右键 100% 透传原生 IContextMenu / IContextMenu3，跨应用拖拽使用标准 OLE（CF_HDROP）。
 - 锁定 net11.0 / net11.0-windows、C# 15、可执行产品项目 <PublishAot>true</PublishAot>，开启裁剪与 AOT 分析器警告。引入任何第三方 NuGet 包（含 CsWin32、SQLite AOT 封装）必须实测 dotnet publish AOT 通过。union / closed 等语法以真实 dotnet build 结果为准，禁止凭记忆猜测。
-- 产品 DeskKit / 桌匣，主程序 DeskKit.exe，互斥锁 Global\DeskKit_SingleInstance。数据在 %APPDATA%\DeskKit\，缓存与日志在 %LOCALAPPDATA%\DeskKit\。程序旁存在 portable.flag 时分别切换到 ./data/、./cache/。严格保持 Core / Host / Shell / Widgets / Search / App / Cli 七项目边界，职责见 README。
+- 产品 DeskKit，主程序 DeskKit.exe，互斥锁 Global\DeskKit_SingleInstance。数据在 %APPDATA%\DeskKit\，缓存与日志在 %LOCALAPPDATA%\DeskKit\。程序旁存在 portable.flag 时分别切换到 ./data/、./cache/。严格保持 Core / Host / Shell / Widgets / Search / App / Cli 七项目边界，职责见 README。
 - 代码改动前核对 openspec/ 基线和当前提案，只改当前 Task 涉及模块。每项完成后勾选 tasks.md 并附实际构建、测试或冒烟输出。失败项保持未勾选。Stage 0 由主控验收，AOT 通过后自主推进 M1 至 M5，无需逐里程碑人工审批。
 - 使用简体中文沟通。项目工作前阅读 HANDOFF.MD，记录可复用且已验证的经验。UI 保持简洁、一致和可访问，保留必要控件标签与可访问名称，重要状态不能仅依赖颜色。
 

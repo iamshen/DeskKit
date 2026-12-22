@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-reminders-") as temp:
         try:
             tray = wait(lambda: window(proc, "DeskKit.Tray", None))
             if attempt == 0:
-                alert = wait(lambda: window(proc, "#32770", "桌匣 · 日程提醒"))
+                alert = wait(lambda: window(proc, "#32770", "DeskKit · 日程提醒"))
                 assert not window(proc, "#32770", "桌面月历")
                 ok = wait(lambda: find(alert, None, "Button", None))
                 assert post(ok, 0xf5, 0, 0)
@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-reminders-") as temp:
                 assert all(start == now + 63 for _, start in saved), saved
             else:
                 time.sleep(6)
-                assert not window(proc, "#32770", "桌匣 · 日程提醒")
+                assert not window(proc, "#32770", "DeskKit · 日程提醒")
                 assert receipts() == saved
             assert post(tray, 0x111, 2, 0)
             assert proc.wait(timeout=4) == 0

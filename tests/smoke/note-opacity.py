@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-note-opacity-") as temporary:
             else:
                 assert not windows(process), "Search preview should create the note only when opened"
                 assert post(tray, 0x111, 11, 0)
-                search = owned(process, "#32770", "桌匣快捷搜索")
+                search = owned(process, "#32770", "DeskKit 快捷搜索")
                 control = child(search, 202)
                 set_text(control, needle)
                 wait(lambda: send(child(search, 205), 0x18B, 0, 0) == 1)

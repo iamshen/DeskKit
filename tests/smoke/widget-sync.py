@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-") as temporary:
     assert preferences == {"other": 17, "widgets": {"future": True, "sync_directory": str(shared)}}
 
     with settings(second) as dialog:
-        sync(dialog, shared, "已找到新快照。下次启动桌匣时导入。")
+        sync(dialog, shared, "已找到新快照。下次启动 DeskKit 时导入。")
         assert not (second / "deskkit.db").exists()
     with settings(second) as dialog:
         sync(dialog, shared, "本机和同步目录已一致。")
@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-") as temporary:
     with settings(first) as dialog:
         sync(dialog, shared, "已发布本机快照。")
     with settings(second) as dialog:
-        sync(dialog, shared, "已找到新快照。下次启动桌匣时导入。")
+        sync(dialog, shared, "已找到新快照。下次启动 DeskKit 时导入。")
     with settings(second) as dialog:
         assert rows(second / "deskkit.db", "SELECT id FROM todos ORDER BY rowid") == [(initial,), (update,)]
     backup = next((second / "widget-sync-recovery").glob("*.db"))
@@ -148,7 +148,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-widget-sync-") as temporary:
     with settings(first) as dialog:
         sync(dialog, other_shared, "已发布本机快照。")
     with settings(changing) as dialog:
-        sync(dialog, other_shared, "已找到新快照。下次启动桌匣时导入。")
+        sync(dialog, other_shared, "已找到新快照。下次启动 DeskKit 时导入。")
     late = command("--todo", changing, "add", "default", "created after import was queued")
     with settings(changing, "本机数据在登记导入后发生变化，两端版本均已保留。"):
         assert rows(changing / "deskkit.db", "SELECT id FROM todos") == [(late,)]

@@ -149,7 +149,7 @@ internal sealed unsafe partial class TrayIcon
         var (title, body, dialog) = prompt;
         if (!dialog)
             return NotifyReminder(title, body);
-        title = $"桌匣 · {title}";
+        title = $"DeskKit · {title}";
         return reminderSound.Enabled
             ? ReminderMessage(window, body, title, 0x40) != 0
             : ShowQuietReminder(title, body);

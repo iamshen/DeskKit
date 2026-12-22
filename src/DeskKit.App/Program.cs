@@ -195,7 +195,7 @@ internal static class Program
                 if (request.GetAwaiter().GetResult())
                     return 0;
 
-                Console.Error.WriteLine("桌匣已有实例，当前会话无法发送请求。");
+                Console.Error.WriteLine("DeskKit 已有实例，当前会话无法发送请求。");
                 return 2;
             }
             if (startupAction == DesktopMenuAction.Exit)
@@ -425,8 +425,8 @@ internal static partial class StartupDialog
 
     public static void ShowConflicts(string[] products)
     {
-        string message = $"检测到正在运行的桌面整理工具。请退出以下工具后重新打开桌匣。{Environment.NewLine}{Environment.NewLine}{string.Join(Environment.NewLine, products)}";
-        MessageBox(0, message, "桌匣 · 桌面工具冲突", 0x30);
+        string message = $"检测到正在运行的桌面整理工具。请退出以下工具后重新打开 DeskKit。{Environment.NewLine}{Environment.NewLine}{string.Join(Environment.NewLine, products)}";
+        MessageBox(0, message, "DeskKit · 桌面工具冲突", 0x30);
     }
 
     [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]

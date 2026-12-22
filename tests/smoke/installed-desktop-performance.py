@@ -323,7 +323,7 @@ def measure(app, cli, cache, desktop, terminate, capture_pages=None, capture_win
             todo = probe.owned(process, "#32770", "待办", descendants=True)
             calendar = probe.owned(process, "#32770", "桌面月历", descendants=True)
             assert not any(probe.process_windows(process.pid, "#32770", name)
-                           for name in ("桌匣快捷搜索", "设置中心"))
+                           for name in ("DeskKit 快捷搜索", "设置中心"))
             geometry = {text(win): probe.bounds(win) for win in [fence, note, todo, calendar]}
             area = w.RECT()
             assert probe.system_info(0x30, 0, c.byref(area), 0)

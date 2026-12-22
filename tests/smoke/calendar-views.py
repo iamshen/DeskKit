@@ -167,7 +167,7 @@ def main():
                 time.sleep(.02)
             assert not is_window(picker)
             assert post(child(panel, 15), 0xF5, 0, 0)
-            search = owned(proc, "#32770", "桌匣快捷搜索")
+            search = owned(proc, "#32770", "DeskKit 快捷搜索")
             assert search and is_window(search)
             send(search, 0x10, 0, 0)
             assert post(tray, 0x111, 2, 0) and proc.wait(5) == 0

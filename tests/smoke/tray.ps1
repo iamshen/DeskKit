@@ -1,4 +1,4 @@
-param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe")
+param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe", [switch]$OpenOverflowInSandbox)
 $ErrorActionPreference = 'Stop'
 Add-Type @"
 using System;
@@ -18,23 +18,43 @@ public static class TrayCheck {
  }
 }
 "@
+function Show-SandboxOverflow {
+    if ($env:USERNAME -ne 'WDAGUtilityAccount') { throw 'Sandbox only' }
+    Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+    $root = [Windows.Automation.AutomationElement]::RootElement
+    $bar = $root.FindFirst([Windows.Automation.TreeScope]::Children,
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty,'Shell_TrayWnd'))
+    foreach ($name in '显示隐藏的图标','Show hidden icons') {
+        $button = $bar.FindFirst([Windows.Automation.TreeScope]::Descendants,
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$name))
+        if ($button) {
+            $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            return
+        }
+    }
+}
 function Wait-Tray($process, [IntPtr]$previous) {
+    $opened = $false
     $end = [DateTime]::UtcNow.AddSeconds(5)
     do {
         $window = [TrayCheck]::Find($process.Id)
         if ($window -ne [IntPtr]::Zero -and $window -ne $previous -and [TrayCheck]::Registered($window)) { return $window }
         if ($process.HasExited) { throw "宿主退出 $($process.ExitCode)" }
+        if ($OpenOverflowInSandbox -and !$opened -and $window -ne [IntPtr]::Zero -and $window -ne $previous) {
+            $opened = $true
+            Show-SandboxOverflow
+        }
         Start-Sleep -Milliseconds 50
     } while ([DateTime]::UtcNow -lt $end)
-    throw '未在系统通知区找到桌匣'
+    throw '未在系统通知区找到 DeskKit'
 }
 $proc = Start-Process (Resolve-Path $Exe) -PassThru -WindowStyle Hidden
 try {
     $first = Wait-Tray $proc ([IntPtr]::Zero)
-    if (![TrayCheck]::PostMessage($first,0x111,[UIntPtr]1,0)) { throw '重启派发失败' }
+    if (![TrayCheck]::PostMessage($first,0x111,[UIntPtr]::new([uint32]1),0)) { throw '重启派发失败' }
     $next = Wait-Tray $proc $first
     if ([TrayCheck]::Registered($first)) { throw '旧图标仍存在' }
-    if (![TrayCheck]::PostMessage($next,0x111,[UIntPtr]2,0) -or !$proc.WaitForExit(3000) -or $proc.ExitCode -ne 0) { throw '退出失败' }
+    if (![TrayCheck]::PostMessage($next,0x111,[UIntPtr]::new([uint32]2),0) -or !$proc.WaitForExit(3000) -or $proc.ExitCode -ne 0) { throw '退出失败' }
     if ([TrayCheck]::Registered($next)) { throw '托盘图标残留' }
     "pid=$($proc.Id) firstTray=$first restartedTray=$next exit=$($proc.ExitCode) iconsRemoved=True"
 } finally {

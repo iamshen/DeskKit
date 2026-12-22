@@ -65,7 +65,7 @@ def read(path):
 def exercise(process, tray, profile, workspace, mounted):
     layout_path, rules_path = profile / "layout.json", profile / "rules.json"
     layout_original, rules_original = layout_path.read_bytes(), rules_path.read_bytes()
-    export = workspace / "桌匣备份 #1.json"
+    export = workspace / "示例备份 #1.json"
     assert post(tray, 0x111, 12, 0)
     dialog = owned(process, "#32770", "设置中心")
     select_filename(process, dialog, 140, "导出布局与规则备份")
@@ -111,7 +111,7 @@ def exercise(process, tray, profile, workspace, mounted):
     dialog_button(owned(process, "#32770", "恢复布局与规则"), 6)
     policy.wait_for(lambda: not is_window(dialog))
     if mounted:
-        new_tray = policy.wait_for(lambda: (other if (other := policy.windows(process.pid).get(("DeskKit.Tray", "桌匣"))) and other != tray else None))
+        new_tray = policy.wait_for(lambda: (other if (other := policy.windows(process.pid).get(("DeskKit.Tray", "DeskKit"))) and other != tray else None))
         assert process.poll() is None
     else:
         owned(process, "DeskKit.DesktopFence", "恢复后的格子")

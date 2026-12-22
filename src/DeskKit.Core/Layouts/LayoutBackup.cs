@@ -51,7 +51,7 @@ public sealed class LayoutBackup
             backup["format"] is not JsonValue format || !format.TryGetValue<string>(out string? id) || id != Format ||
             backup["version"] is not JsonValue version || !version.TryGetValue<int>(out int number) || number != Version ||
             backup["layout"] is not JsonObject layout || backup["rules"] is not JsonObject rules)
-            throw new InvalidDataException("所选文件不是受支持的桌匣布局与规则备份。");
+            throw new InvalidDataException("所选文件不是受支持的 DeskKit 布局与规则备份。");
         return new(layout, rules);
     }
 

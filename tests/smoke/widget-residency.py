@@ -36,7 +36,7 @@ def measure(target, preview):
         tray = owned(proc, "DeskKit.Tray")
         time.sleep(5)
         print("search preview" if preview else "normal host", "initial", sample(proc), flush=True)
-        windows = [(11, "#32770", "桌匣快捷搜索")] if preview else [
+        windows = [(11, "#32770", "DeskKit 快捷搜索")] if preview else [
             (12, "#32770", "设置中心"), (7, "#32770", "待办"),
             (10, "#32770", "桌面月历"), (9, "DeskKit.Note", None)]
         for command, kind, title in windows:

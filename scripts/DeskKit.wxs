@@ -2,10 +2,12 @@
   <?ifndef DesktopMenuIdentity?>
   <?define DesktopMenuIdentity=0?>
   <?endif?>
-  <Package Name="DeskKit 桌匣" Manufacturer="DeskKit" Language="2052" Codepage="936"
+  <Package Name="DeskKit" Manufacturer="DeskKit" Language="2052" Codepage="936"
            Version="$(var.ProductVersion)" Scope="perUser" InstallerVersion="500"
            UpgradeCode="6D326D1A-302E-4B65-8365-67082DF71C05">
-    <MajorUpgrade DowngradeErrorMessage="已安装较新版本的桌匣。" />
+    <Icon Id="DeskKitIcon.exe" SourceFile="$(var.Payload)\DeskKit.exe" />
+    <Property Id="ARPPRODUCTICON" Value="DeskKitIcon.exe" />
+    <MajorUpgrade DowngradeErrorMessage="已安装较新版本的 DeskKit。" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Binary Id="ShellCleanup" SourceFile="$(var.ShellCleanup)" />
     <SetProperty Id="RemoveOwnedShellRegistration" Value="[#App]" Before="RemoveOwnedShellRegistration"
@@ -30,7 +32,7 @@
             <File Source="$(var.Payload)\DeskKit.Guard.exe" />
             <File Source="$(var.Payload)\deskkit-cli.exe" />
             <File Source="$(var.Payload)\e_sqlite3.dll" />
-            <Shortcut Id="StartDeskKit" Directory="ProgramMenuFolder" Name="桌匣" Target="[#App]" WorkingDirectory="InstallDir" />
+            <Shortcut Id="StartDeskKit" Directory="ProgramMenuFolder" Name="DeskKit" Target="[#App]" WorkingDirectory="InstallDir" />
             <RemoveFolder Id="RemoveInstallDir" Directory="InstallDir" On="uninstall" />
           </Component>
           <?if $(var.DesktopMenuIdentity) = 1 ?>
@@ -53,7 +55,7 @@
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
-    <Feature Id="DeskKit" Title="桌匣">
+    <Feature Id="DeskKit" Title="DeskKit">
       <ComponentRef Id="NativePrograms"/>
       <?if $(var.DesktopMenuIdentity) = 1 ?>
       <ComponentRef Id="DesktopMenuIdentity"/>

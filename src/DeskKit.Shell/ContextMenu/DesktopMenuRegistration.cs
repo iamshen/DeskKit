@@ -53,7 +53,7 @@ public static partial class DesktopMenuRegistration
         group.SetValue(Owner, 1, RegistryValueKind.DWord);
         // Keep the group hidden until every command is present.
         group.SetValue(Disabled, string.Empty, RegistryValueKind.String);
-        group.SetValue("MUIVerb", "DeskKit 桌匣", RegistryValueKind.String);
+        group.SetValue("MUIVerb", "DeskKit", RegistryValueKind.String);
         group.SetValue(CommandsKey, CommandsReference, RegistryValueKind.String);
         group.DeleteSubKeyTree(CommandsKey, throwOnMissingSubKey: false);
         using var submenu = group.CreateSubKey($@"{CommandsKey}\Shell");
@@ -200,7 +200,7 @@ public static partial class DesktopMenuRegistration
     private static void CheckOwner(RegistryKey group)
     {
         if (group.GetValue(Owner) is not 1)
-            throw new InvalidOperationException("同名桌面菜单不属于当前桌匣注册。");
+            throw new InvalidOperationException("同名桌面菜单不属于当前 DeskKit 注册。");
     }
 
     private static bool IsVerbName(string name) =>

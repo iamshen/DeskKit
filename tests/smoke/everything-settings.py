@@ -48,7 +48,7 @@ def click_and_wait(dialog, button):
 
 def search(process, tray, filename, expected):
     assert post(tray, 0x111, 11, 0)
-    panel = owned(process, "#32770", "桌匣快捷搜索")
+    panel = owned(process, "#32770", "DeskKit 快捷搜索")
     entry = wait(lambda: child(panel, 202), "Search input missing")
     listing = child(panel, 205)
     for attempt in range(20):

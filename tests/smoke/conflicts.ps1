@@ -140,7 +140,7 @@ function Test-Startup($Label, [string]$ExpectedProduct) {
         $hostWindow = [IntPtr]::Zero
         $deadline = [Diagnostics.Stopwatch]::StartNew()
         while (-not $app.HasExited -and $deadline.ElapsedMilliseconds -lt 5000) {
-            $dialog = [DesktopConflictSmoke]::FindDialog($app.Id, '桌匣 · 桌面工具冲突')
+            $dialog = [DesktopConflictSmoke]::FindDialog($app.Id, 'DeskKit · 桌面工具冲突')
             $hostWindow = [DesktopConflictSmoke]::FindHost($app.Id)
             if ($dialog -ne [IntPtr]::Zero -or $hostWindow -ne [IntPtr]::Zero) { break }
             Start-Sleep -Milliseconds 20

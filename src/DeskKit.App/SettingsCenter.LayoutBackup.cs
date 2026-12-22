@@ -11,7 +11,7 @@ internal sealed partial class SettingsCenter
     private void ExportLayoutBackup(nint hwnd)
     {
         string? destination = NativeFilePicker.Choose(hwnd, null, $"DeskKit-备份-{DateTime.Today:yyyy-MM-dd}",
-            "json", ExportBackupTitle, "桌匣备份");
+            "json", ExportBackupTitle, "DeskKit 备份");
         if (destination is null)
             return;
 
@@ -21,7 +21,7 @@ internal sealed partial class SettingsCenter
 
     private void ImportLayoutBackup(nint hwnd)
     {
-        string? source = NativeFilePicker.Choose(hwnd, null, "", "json", ImportBackupTitle, "桌匣备份", save: false);
+        string? source = NativeFilePicker.Choose(hwnd, null, "", "json", ImportBackupTitle, "DeskKit 备份", save: false);
         if (source is null)
             return;
 
@@ -31,7 +31,7 @@ internal sealed partial class SettingsCenter
 
         backup.Restore(directory);
         if (layoutRestored is null)
-            MessageBoxW(hwnd, "已恢复布局与规则。重启桌匣后生效。", "恢复布局与规则", 0x40);
+            MessageBoxW(hwnd, "已恢复布局与规则。重启 DeskKit 后生效。", "恢复布局与规则", 0x40);
         EndDialog(hwnd, 0);
         layoutRestored?.Invoke();
     }

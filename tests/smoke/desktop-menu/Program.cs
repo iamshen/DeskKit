@@ -24,7 +24,7 @@ try
     const string runKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     using (var run = classes.CreateSubKey(runKey))
     {
-        string app = Path.Combine(Path.GetTempPath(), "桌匣 Portable", "DeskKit.exe");
+        string app = Path.Combine(Path.GetTempPath(), "示例 Portable", "DeskKit.exe");
         run.SetValue("Other", "unrelated");
         Check(!DeskKit.Shell.Desktop.LoginStartup.IsEnabled(classes, app), "Startup defaults off");
         DeskKit.Shell.Desktop.LoginStartup.SetEnabled(classes, app, true);
@@ -103,7 +103,7 @@ try
     using (var group = classes.OpenSubKey(groupPath) ?? throw new InvalidOperationException("Missing group"))
     using (var menu = group.OpenSubKey(@"ExtendedSubCommandsKey\Shell") ?? throw new InvalidOperationException("Missing submenu"))
     {
-        Check(group.GetValue("MUIVerb") as string == "DeskKit 桌匣" && group.GetValue("") is null, "Native cascade labels");
+        Check(group.GetValue("MUIVerb") as string == "DeskKit" && group.GetValue("") is null, "Native cascade labels");
         Check(group.GetValue("ExtendedSubCommandsKey") as string == groupPath + @"\ExtendedSubCommandsKey",
             "Explorer cascade references the owned command subtree");
         string[] itemNames = menu.GetSubKeyNames();

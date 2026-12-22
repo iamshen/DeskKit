@@ -96,7 +96,7 @@ def measure(app, cli, data, cache, real, terminate, files=None, observe=False):
             attribution = dict(host=pages(int(process._handle), detailed=True), guard=pages(guard, detailed=True))
             assert not (data / "deskkit.db").exists(), "This deployment contains light-office data"
             assert not probe.process_windows(process.pid, "DeskKit.Note")
-            for caption in ("待办", "桌面月历", "桌匣快捷搜索", "设置中心"):
+            for caption in ("待办", "桌面月历", "DeskKit 快捷搜索", "设置中心"):
                 assert not probe.process_windows(process.pid, "#32770", caption)
             dpi = probe.probe["window_dpi"](fence)
             left, top, right, bottom = probe.bounds(fence)

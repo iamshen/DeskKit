@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-hotkey-") as temp:
             wait_closed(dlg)
             assert free(1, "X") and not free(3, "K")
             assert post(tray, 0x312, 2 if attempt == 0 else 1, (ord("K") << 16) | 3)
-            panel = owned(proc, "#32770", "桌匣快捷搜索")
+            panel = owned(proc, "#32770", "DeskKit 快捷搜索")
             send(panel, 0x10, 0, 0)
             send(tray, 0x111, 2, 0)
             assert proc.wait(timeout=5) == 0

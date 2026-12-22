@@ -29,7 +29,7 @@ internal sealed partial class SettingsCenter
         template.Item(111, 9, 1, 199, DividerId, 0x82, "", Child | Visible | 0x11); // SS_ETCHEDVERT
         template.Item(122, 9, 218, 13, PageTitleId, 0x82, "", Child | Visible);
 
-        template.Item(122, 29, 218, 16, 104, 0x80, "登录 Windows 时启动桌匣", Child | Tab | 3);
+        template.Item(122, 29, 218, 16, 104, 0x80, "登录 Windows 时启动 DeskKit", Child | Tab | 3);
         template.Item(122, 49, 90, 13, DataDirectoryLabelId, 0x82, "数据目录", Child);
         template.Item(224, 49, 116, 13, PortableModeId, 0x82,
             portableMode switch { true => "便携模式已启用", false => "便携模式已关闭", _ => "" }, Child | 2);
@@ -226,7 +226,7 @@ internal sealed partial class SettingsCenter
             {
                 case AboutPage:
                     var version = typeof(SettingsCenter).Assembly.GetName().Version;
-                    controls.Item(122, 32, 218, 16, AboutVersionId, "Static", $"桌匣 DeskKit  {version?.ToString(3)}", Child);
+                    controls.Item(122, 32, 218, 16, AboutVersionId, "Static", $"DeskKit  {version?.ToString(3)}", Child);
                     controls.Item(122, 54, 218, 32, AboutStorageId, "Static", "无需账户即可使用全部功能。便签、待办和日程保存在本机，可在常用页打开数据目录。", Child);
                     break;
                 case AppearancePage:

@@ -5,6 +5,7 @@
     <AssemblyName>DeskKit</AssemblyName>
     <PublishAot>true</PublishAot>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Assets/DeskKit.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(PublishAot)' == 'true' and '$(DeskKitUseTrainedNativeLayout)' != 'false' and '$(IlcOrderFile)' == ''">

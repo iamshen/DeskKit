@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-calendar-settings-") as temp:
                 assert "寒露" in text(term_button)
                 assert "放假休息" in original
                 dialog = settings()
-                assert text(child(dialog, 104)) == "登录 Windows 时启动桌匣"
+                assert text(child(dialog, 104)) == "登录 Windows 时启动 DeskKit"
                 assert text(child(dialog, 101)) == "显示农历与节气"
                 assert text(child(dialog, 102)) == "显示节假日和调休上班标记"
                 send(child(dialog, 101), 0xf5, 0, 0)

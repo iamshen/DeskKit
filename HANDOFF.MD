@@ -2,7 +2,9 @@
 
 ## 2026-12-21 接续入口
 
-- 本地对照案依次为搜索 8ef627d、外观 5a8bf57、交互 1bf5421、轻办公 6de6e14 和四页免登录设置。正式发行仍为 1.0.21。一级菜单已在沙盒实测。发布带一级菜单的安装包需受信签名，普通包保留经典入口。
+- 沙盒中隐藏图标收起时位置查询会失败。用 tray.ps1 -OpenOverflowInSandbox 展开后验证重建与清理。
+- 产品只显示 DeskKit。图标资源由 scripts/draw-app-icon.ps1 生成，tests/smoke/app-icon.py 对照发布 EXE。小尺寸不能全部用 PNG，实测会额外驻留 windowscodecs.dll 和 iconcodecservice.dll。改用 32 位 DIB 后两者不再驻留，新装 MSI 从 25,071,616 降至 24,522,752 B。验收菜单时应核对截图与实际点击记录，工作区尺寸不匹配可能跳过点击。
+- 本地对照案依次为搜索 8ef627d、外观 5a8bf57、交互 1bf5421、轻办公 6de6e14、四页免登录设置 a66472c 和一级菜单 6e850cf。正式发行仍为 1.0.21。一级菜单已在沙盒实测。发布带一级菜单的安装包需受信签名，普通包保留经典入口。
 - 原生窗口出现时 WM_INITDIALOG 可能仍在填充控件。等待可见、选中项与按钮就绪，操作后回读。重启后还须等置顶恢复。OLE 复制要在 Explorer 收到鼠标释放后再松 Ctrl，并核对两端哈希。四页设置的提醒开关由常用页 392 打开。
 - Native AOT 复训用 SDK 的 `-p:_InstrumentReachability=true` 加临时 `--codegenopt:JitNoInline=1`。仅传 `--reachabilityinstrument` 无法生成 reach.mprof。分阶段排序用 SymEnumSymbols 批量取 RVA，与逐方法查询结果一致。复训保留原 3,937 项前缀作为输入，完整顺序 19,148 项。见 [排序复验](openspec/changes/2026-12-21-align-local-desktop/native-layout.md)，性能只测非插桩成品。
 - 沙盒 TEMP 可能含 WDAGUT~1，设置写入绝对路径会展开为 WDAGUtilityAccount。settings-navigation.py 先检查根目录恰有一个且为绝对路径，再用 samefile 核对真实目录，其他设置仍逐项比较。原生自绘列表保留 LBS_HASSTRINGS，配合 MSAA、方向键和 check-navigation.ps1 的实屏色带共同验收。

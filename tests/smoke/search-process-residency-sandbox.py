@@ -130,7 +130,7 @@ def total_working_set(root):
 
 def search_window(root):
     for pid in process_tree(root):
-        for hwnd in process_windows(pid, "#32770", "桌匣快捷搜索"):
+        for hwnd in process_windows(pid, "#32770", "DeskKit 快捷搜索"):
             if mounted.visible(hwnd):
                 return pid, hwnd
     return None

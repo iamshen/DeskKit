@@ -147,7 +147,7 @@ def measure(app, cli, output):
                 host.wait_for(lambda: send(child(calendar, 10), 0x18B, 0, 0) > 0, "Upcoming event did not show")
                 host.place_visible(fence, [note, todo, calendar])
                 capture("calendar_open")
-                search = host.show_panel(process, tray, 11, "桌匣快捷搜索")
+                search = host.show_panel(process, tray, 11, "DeskKit 快捷搜索")
                 host.show_search_results(search)
                 capture("search_open")
                 host.close_panel(search)

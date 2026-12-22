@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="DeskKit-index-settings-") as directory:
             assert json.loads(settings.read_text(encoding="utf8"))["search"] == {
                 "index_roots":[str(target), str(nested)] if active else [], "future":17}
             assert post(tray, 0x111, 11, 0)
-            panel = owned(proc, "#32770", "桌匣快捷搜索")
+            panel = owned(proc, "#32770", "DeskKit 快捷搜索")
             query = c.create_unicode_buffer("scope-sample")
             wait(lambda: bool(child(panel, 202)))
             send(child(panel, 202), 0xc, 0, c.addressof(query))

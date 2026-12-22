@@ -61,7 +61,7 @@ def exercise(automatic):
         excluded.write_bytes(b"@echo excluded>\x22%~dp0..\\excluded.marker\x22\r\n")
         process = subprocess.Popen([exe, "--preview-fences", profile, desktop])
         try:
-            tray = wait_for(lambda: windows(process.pid).get(("DeskKit.Tray", "桌匣")))
+            tray = wait_for(lambda: windows(process.pid).get(("DeskKit.Tray", "DeskKit")))
             def organize():
                 user32.SendMessageW(tray, 0x111, 6, 0)
                 return json.loads((profile / "layout.json").read_text(encoding="utf-8-sig"))["displays"][0]["fences"]

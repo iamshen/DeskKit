@@ -16,7 +16,7 @@ from settings_window import GENERAL, select_page
 policy = import_module("rules-policy")
 exe = root / "DeskKit.App" / publish / "DeskKit.exe"
 SWITCH = 150
-CONFLICT = ("#32770", "桌匣 · 桌面工具冲突")
+CONFLICT = ("#32770", "DeskKit · 桌面工具冲突")
 
 
 def start_fixture(folder):
