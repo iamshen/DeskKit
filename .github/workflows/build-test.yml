@@ -21,6 +21,7 @@ jobs:
           global-json-file: global.json
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
+      - run: ./tests/smoke/wait-chocolatey.ps1
       - name: Ensure WinGet supports the 1.28 manifest schema
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         shell: pwsh
@@ -88,6 +89,9 @@ jobs:
     needs: release
     if: github.repository == 'iamshen/DeskKit' && github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
     runs-on: windows-latest
+    concurrency:
+      group: ${{ matrix.channel == 'chocolatey' && 'deskkit-chocolatey' || format('{0}-{1}', matrix.channel, github.run_id) }}
+      queue: max
     strategy:
       fail-fast: false
       matrix:
@@ -150,8 +154,23 @@ jobs:
             git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "DeskKit $env:GITHUB_REF_NAME" -- $path
             git push origin HEAD:main
           }
-      - name: Publish Chocolatey prerelease
+      - uses: actions/checkout@v7
         if: steps.config.outputs.ready == 'true' && matrix.channel == 'chocolatey'
+        with:
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Wait for Chocolatey moderation
+        id: moderation
+        if: steps.config.outputs.ready == 'true' && matrix.channel == 'chocolatey'
+        timeout-minutes: 120
+        working-directory: source
+        run: |
+          $publish = ./scripts/wait-chocolatey.ps1 -Tag $env:GITHUB_REF_NAME
+          "publish=$publish" >> $env:GITHUB_OUTPUT
+      - name: Publish Chocolatey prerelease
+        if: steps.moderation.outputs.publish == 'True'
         env:
           KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
         run: |
