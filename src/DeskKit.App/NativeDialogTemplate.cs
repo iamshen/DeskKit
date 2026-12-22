@@ -4,9 +4,11 @@ internal sealed class NativeDialogTemplate : IDisposable
 {
     private readonly MemoryStream stream = new();
     private readonly BinaryWriter writer;
+    private readonly bool widget;
     private readonly short width, height;
     internal NativeDialogTemplate(string title, short width, short height, ushort count, bool desktopWidget = false)
     {
+        widget = desktopWidget;
         this.width = width;
         this.height = height;
         writer = new BinaryWriter(stream);
@@ -32,7 +34,7 @@ internal sealed class NativeDialogTemplate : IDisposable
     {
         while ((stream.Position & 3) != 0)
             writer.Write((byte)0);
-        writer.Write(style);
+        writer.Write(!widget && kind == 0x85 ? style | NativeControls.ComboRows : style);
         writer.Write(extended);
         writer.Write(x);
         writer.Write(y);

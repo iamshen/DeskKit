@@ -65,7 +65,7 @@ internal sealed partial class SettingsCenter
         controls.Item(122, 52, 94, 14, MaterialLabelId, "Static", "材质", Child);
         controls.Item(222, 50, 118, 60, MaterialId, "ComboBox", "", Child | Tab | 0x200003);
         controls.Item(122, 71, 94, 14, 244, "Static", "默认格子配色", Child);
-        controls.Item(222, 69, 118, 180, PaletteId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(222, 69, 118, 120, PaletteId, "ComboBox", "", Child | Tab | 0x200003);
         controls.Item(122, 90, 94, 14, AppearanceIconSizeId, "Static", "全局图标大小", Child);
         controls.Item(222, 88, 118, 85, IconSizeId, "ComboBox", "", Child | Tab | 0x200003);
 
@@ -94,7 +94,7 @@ internal sealed partial class SettingsCenter
         controls.Item(122, 68, 218, 38, RuleExclusionId, "Edit", "", Child | Tab | 0x002010c4, 0x200);
 
         controls.Item(122, 116, 218, 14, RuleListLabelId, "Static", "自定义规则（从上到下优先匹配）", Child);
-        controls.Item(122, 132, 218, 64, RuleListId, "ListBox", "", Child | Tab | 0x00200101, 0x200);
+        controls.Item(122, 132, 218, 64, RuleListId, "ListBox", "", Child | Tab | 0x00200101 | NativeControls.ListRows, 0x200);
         controls.Item(122, 200, 40, 17, AddRuleId, "Button", "新增…", Child | Tab);
         controls.Item(166, 200, 40, 17, EditRuleId, "Button", "编辑…", Child | Tab);
         controls.Item(210, 200, 40, 17, DeleteRuleId, "Button", "删除", Child | Tab);
@@ -285,6 +285,7 @@ internal sealed partial class SettingsCenter
             if (!MapDialogRect(dialog, ref rect))
                 throw new Win32Exception();
 
+            if (className == "ComboBox") style |= NativeControls.ComboRows;
             const uint noParentNotify = 4;
             nint item = CreateWindowExW(extended | noParentNotify, className, title, style, rect.Left, rect.Top,
                 rect.Right, rect.Bottom, dialog, id, GetModuleHandleW(null), 0);
@@ -292,24 +293,14 @@ internal sealed partial class SettingsCenter
                 throw new Win32Exception();
 
             SendMessageW(item, 0x30, (nuint)font, 0); // WM_SETFONT
-            if (className == "ComboBox")
-                SetComboItemHeight(item);
             NativeControls.AttachControl(item);
+            if (id == RuleListId) NativeControls.AttachRows(item);
             // The native dialog finds labels and tab stops by child window order.
             const uint keepPositionSizeAndFocus = 0x13;
             if (!SetWindowPos(item, previous, 0, 0, 0, 0, keepPositionSizeAndFocus))
                 throw new Win32Exception();
             previous = item;
         }
-    }
-
-    private static void SetComboItemHeight(nint combo)
-    {
-        // The lazily created combo starts with the system's default font. Match its
-        // selection field and list rows to the current dialog font at the window DPI.
-        int height = (int)((18 * GetDpiForWindow(combo) + 48) / 96);
-        SendMessageW(combo, 0x153, nuint.MaxValue, height); // CB_SETITEMHEIGHT, selection field
-        SendMessageW(combo, 0x153, 0, height); // List items
     }
 
     [StructLayout(LayoutKind.Sequential)]

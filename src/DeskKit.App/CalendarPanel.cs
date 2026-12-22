@@ -65,7 +65,12 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 placement = new(window, directory, "calendar_window", "月历", hosted);
                 placement.Initialize();
                 if (modern) InitializeDesktopSurface();
-                else NativeControls.Attach(window, emphasizeDefault: false);
+                else
+                {
+                    NativeControls.Attach(window, emphasizeDefault: false);
+                    NativeControls.AttachRows(GetDlgItem(window, DayListId));
+                    NativeControls.AttachRows(GetDlgItem(window, UpcomingListId));
+                }
                 PlaceInitially();
             }
             catch (Exception error) when (error is InvalidDataException || TodoPanel.IsOperationError(error))

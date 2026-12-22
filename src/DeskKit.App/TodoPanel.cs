@@ -198,7 +198,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         {
             while ((stream.Position & 3) != 0)
                 writer.Write((byte)0);
-            writer.Write(style);
+            writer.Write(!desktop && kind == 0x85 ? style | NativeControls.ComboRows : style);
             writer.Write(extended);
             writer.Write(x);
             writer.Write(y);

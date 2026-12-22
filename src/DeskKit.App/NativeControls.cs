@@ -40,10 +40,11 @@ internal static unsafe partial class NativeControls
         else if (type.Equals("Edit", StringComparison.OrdinalIgnoreCase) &&
                  (GetWindowLongW(hwnd, -20) & 0x200) != 0) // WS_EX_CLIENTEDGE, not borderless reading surfaces
             kind = Edit;
-        else if (type.Equals("ComboBox", StringComparison.OrdinalIgnoreCase) && (style & 0x30) == 0)
+        else if (type.Equals("ComboBox", StringComparison.OrdinalIgnoreCase) && (style & 0x20) == 0)
             kind = (style & 3) switch { 2 => Editable, 3 => Combo, _ => 0 };
         if (kind == 0 || !SetWindowSubclass(hwnd, &ControlProc, StyleId, kind)) return;
         if (kind == Edit) SizeEdit(hwnd);
+        else if (kind is Combo or Editable && (style & 0x10) != 0) AttachRows(hwnd, true);
     }
 
     [StructLayout(LayoutKind.Sequential)]

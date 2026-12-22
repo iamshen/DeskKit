@@ -36,14 +36,14 @@ internal sealed unsafe partial class CalendarPanel
                 (ushort)(100 + i), 0x80, "", visibleChild | tabStop | 0xB);
         template.Item(193, 205, 52, 16, 7, 0x80, "新建日程", visibleChild | tabStop);
         template.Item(5, 209, 178, 12, 5, 0x82, "当日日程", visibleChild);
-        template.Item(5, 223, 240, 39, 6, 0x83, "", visibleChild | tabStop | 0x200000 | 0x100);
+        template.Item(5, 223, 240, 39, 6, 0x83, "", visibleChild | tabStop | 0x200000 | 0x100 | (desktop ? 0u : NativeControls.ListRows));
         template.Item(5, 269, 128, 16, UpcomingToggleId, 0x80, "展开近期日程和待办", visibleChild | tabStop);
         template.Item(138, 269, 107, 16, MilestoneButtonId, 0x80, "倒数日或纪念日…", visibleChild | tabStop);
         template.Item(5, 291, 76, 16, OrganizeId, 0x80, "整理桌面", visibleChild | tabStop);
         template.Item(87, 291, 76, 16, NewNoteId, 0x80, "新建便签", visibleChild | tabStop);
         template.Item(169, 291, 76, 16, SearchId, 0x80, "快捷搜索", visibleChild | tabStop);
         template.Item(5, 313, 240, 12, UpcomingLabelId, 0x82, "未来七天的日程与待办", 0x40000000);
-        template.Item(5, 327, 240, 54, UpcomingListId, 0x83, "", 0x40000000 | tabStop | 0x200000 | 0x100);
+        template.Item(5, 327, 240, 54, UpcomingListId, 0x83, "", 0x40000000 | tabStop | 0x200000 | 0x100 | (desktop ? 0u : NativeControls.ListRows));
         if (desktop)
         {
             template.Item(5, 5, 100, 30, ClockId, 0x82, "", visibleChild);

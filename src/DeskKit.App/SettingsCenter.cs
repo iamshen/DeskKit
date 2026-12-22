@@ -278,7 +278,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                         TextSizeId, FontFamilyId, NoteDefaultColorId, NoteDefaultSizeId })
                     {
                         nint combo = GetDlgItem(hwnd, id);
-                        if (combo != 0) SetComboItemHeight(combo);
+                        if (combo != 0) NativeControls.SizeRows(combo, true);
                     }
                     nint navigation = GetDlgItem(hwnd, NavigationId);
                     SendMessageW(navigation, 0x1A0, 0, (nint)(36 * GetDpiForWindow(hwnd) / 96));
