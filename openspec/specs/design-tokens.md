@@ -1,5 +1,7 @@
 ## **3.6 视觉样式、排版与明暗双主题配色规范（Design System Tokens）**
 
+跨组件布局、交互状态与截图验收见 [DeskKit 界面设计指南](../../DESIGN.md)。
+
 所有视觉元素由 Direct2D / DirectWrite 硬件加速绘制，严格遵守 Per-Monitor DPI V2 缩放（下列像素基准为 96 DPI / 100% 缩放）。
 
 ### **1\. 排版与几何尺寸基线**
