@@ -16,7 +16,7 @@ static const Verb verbs[] = {
     { L"映射文件夹到桌面", L"map-folder" },
     { L"最近文档", L"recent", ECF_SEPARATORAFTER },
     { L"一键整理桌面", L"organize" },
-    { L"隐藏或显示桌面图标", L"toggle-visibility" },
+    { L"隐藏或显示桌面格子", L"toggle-visibility" },
     { L"快捷搜索", L"search" },
     { L"月历", L"calendar", ECF_SEPARATORAFTER },
     { L"设置中心", L"settings", ECF_SEPARATORAFTER },

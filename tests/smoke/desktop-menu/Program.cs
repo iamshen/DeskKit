@@ -83,6 +83,9 @@ try
     using (var repaired = classes.OpenSubKey(groupPath)!)
         Check(repaired.GetValue("Icon") as string == $"\"{executable}\",0", "Menu uses the installed application icon");
     Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Current registration remains untouched");
+    Check(DesktopMenuActions.Verbs.Single(verb => verb.Name == "map-folder").Label == "映射文件夹到桌面" &&
+        DesktopMenuActions.Verbs.Single(verb => verb.Name == "toggle-visibility").Label == "隐藏或显示桌面格子" &&
+        DesktopMenuActions.Verbs.Single(verb => verb.Name == "exit").Label == "退出并恢复原生桌面", "Shared localized desktop action labels");
     Check(DesktopMenuRegistration.IsEnabled(classes), "Group is enabled");
     DesktopMenuRegistration.SetModern(classes, true);
     Check(DesktopMenuRegistration.IsEnabled(classes), "Modern registration keeps enabled user state");

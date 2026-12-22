@@ -13,7 +13,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private const uint RestartCommand = 1, ExitCommand = 2, NewFenceCommand = 3, MapFolderCommand = 4, ToggleFencesCommand = 5, OrganizeCommand = 6;
     private const uint SettingsCommand = 12, UndoOrganizationCommand = 60;
     public Action<nint>? OpenSettings { private get; set; }
-    private const uint MenuSeparator = 0x0800;
+    private const uint MenuSeparator = 0x0800, MenuGrayed = 1;
     private const uint TodoCommand = 7, NoteCommand = 9, CalendarCommand = 10;
     private static TrayIcon? current;
     private const nuint ReclaimTimer = 0xCE11;
@@ -192,37 +192,50 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             return;
         try
         {
+            bool hasDesktopCommands = Organize is not null || UndoOrganization is not null ||
+                newFence is not null || mapFolder is not null || ToggleFences is not null;
+            bool hasWidgetCommands = OpenCalendar is not null || OpenTodos is not null ||
+                NewNote is not null || OpenNoteBin is not null || openSearch is not null;
+            bool hasSettingsCommands = OpenSettings is not null || desktopMenu is not null;
+
             if (Organize is not null)
                 AppendMenuW(menu, 0, OrganizeCommand, "一键整理桌面");
-            if (CanUndoOrganization?.Invoke() == true)
-                AppendMenuW(menu, 0, UndoOrganizationCommand, "撤销上次整理");
+            if (UndoOrganization is not null)
+                AppendMenuW(menu, CanUndoOrganization?.Invoke() == true ? 0 : MenuGrayed, UndoOrganizationCommand, "撤销上次整理");
             if (newFence is not null)
                 AppendMenuW(menu, 0, NewFenceCommand, "新建格子");
             if (mapFolder is not null)
-                AppendMenuW(menu, 0, MapFolderCommand, "映射文件夹");
+                AppendMenuW(menu, 0, MapFolderCommand, DesktopMenuActions.MapFolderLabel);
             if (ToggleFences is not null)
-                AppendMenuW(menu, 0, ToggleFencesCommand, visibilityHotkey.Registered ? "显示或隐藏格子\t" + VisibilityShortcut : "显示或隐藏格子");
-            if (OpenSettings is not null)
-                AppendMenuW(menu, 0, SettingsCommand, "设置中心");
+                AppendMenuW(menu, 0, ToggleFencesCommand, visibilityHotkey.Registered ? DesktopMenuActions.ToggleVisibilityLabel + "\t" + VisibilityShortcut : DesktopMenuActions.ToggleVisibilityLabel);
+            if (hasDesktopCommands && hasWidgetCommands)
+                AppendMenuW(menu, MenuSeparator, 0, null);
+
             if (OpenCalendar is not null)
                 AppendMenuW(menu, 0, CalendarCommand, "月历");
             if (OpenTodos is not null)
                 AppendMenuW(menu, 0, TodoCommand, "待办");
-            if (OpenNoteBin is not null)
-                AppendMenuW(menu, 0, 13, "便签回收站");
             if (NewNote is not null)
                 AppendMenuW(menu, 0, NoteCommand, noteHotkey.Registered ? "新建桌面便签\t" + NewNoteShortcut : "新建桌面便签");
+            if (OpenNoteBin is not null)
+                AppendMenuW(menu, 0, 13, "便签回收站");
             if (openSearch is not null)
                 AppendMenuW(menu, 0, SearchCommand, searchHotKeyRegistered ? "快捷搜索\t" + SearchShortcut : "快捷搜索");
+            if ((hasDesktopCommands || hasWidgetCommands) && hasSettingsCommands)
+                AppendMenuW(menu, MenuSeparator, 0, null);
+
+            if (OpenSettings is not null)
+                AppendMenuW(menu, 0, SettingsCommand, "设置中心");
             if (desktopMenu is not null)
                 AppendMenuW(menu, DesktopMenuState(), DesktopMenuCommand, "桌面右键菜单");
-            if (newFence is not null || mapFolder is not null)
+            if (hasDesktopCommands || hasWidgetCommands || hasSettingsCommands)
                 AppendMenuW(menu, MenuSeparator, 0, null);
+
             if (restart is not null)
                 AppendMenuW(menu, 0, RestartCommand, "重启桌面图标");
             if (updateCache != null)
                 AppendMenuW(menu, 0, UpdateCommand, "检查更新");
-            AppendMenuW(menu, 0, ExitCommand, "退出 DeskKit");
+            AppendMenuW(menu, 0, ExitCommand, DesktopMenuActions.ExitLabel);
             GetCursorPos(out Point point);
             SetForegroundWindow(window);
             uint command = TrackPopupMenu(menu, 0x102, point.X, point.Y, 0, window, 0);

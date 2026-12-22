@@ -33,7 +33,7 @@ REGISTRATION = r"Software\Classes\DesktopBackground\Shell\DeskKit.DesktopMenu"
 GROUP = "DeskKit"
 NOTE = "新建桌面便签"
 EXIT = "退出并恢复原生桌面"
-EXPECTED_ACTIONS = ["新建格子", NOTE, "映射文件夹到桌面", "最近文档", "一键整理桌面", "隐藏或显示桌面图标", "快捷搜索", "月历", "设置中心", EXIT]
+EXPECTED_ACTIONS = ["新建格子", NOTE, "映射文件夹到桌面", "最近文档", "一键整理桌面", "隐藏或显示桌面格子", "快捷搜索", "月历", "设置中心", EXIT]
 VISIBLE_ICONS = {"preference_hidden": False, "list_visible": True}
 HIDDEN_ICONS = {"preference_hidden": True, "list_visible": False}
 

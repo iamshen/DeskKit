@@ -43,7 +43,7 @@ internal sealed partial class SettingsCenter
         template.Item(122, 145, 104, 17, ExportLayoutBackupId, 0x80, "导出布局与规则备份…", Child | Tab);
         template.Item(236, 145, 104, 17, ImportLayoutBackupId, 0x80, "导入布局与规则备份…", Child | Tab);
         if (tray?.HasDesktopHost == true)
-            template.Item(122, 168, 104, 17, RestoreNativeDesktopId, 0x80, "退出并恢复原生桌面", Child | Tab);
+            template.Item(122, 168, 104, 17, RestoreNativeDesktopId, 0x80, DesktopMenuActions.ExitLabel, Child | Tab);
         template.Item(236, 171, 104, 13, LayoutBackupStatusId, 0x82, "", Child);
         template.Item(122, 190, 104, 17, AppearanceButtonId, 0x80, PageNames[AppearancePage], Child | Tab);
         template.Item(236, 190, 104, 17, WidgetsButtonId, 0x80, PageNames[WidgetsPage], Child | Tab);
@@ -132,7 +132,7 @@ internal sealed partial class SettingsCenter
         if (visibilityHotkey)
         {
             short row = hasSearch || noteHotkey ? (short)67 : (short)32;
-            controls.Item(122, row, 218, 12, VisibilityHotkeyLabelId, "Static", "桌面图标显隐（留空停用）", Child);
+            controls.Item(122, row, 218, 12, VisibilityHotkeyLabelId, "Static", DesktopMenuActions.ToggleVisibilityLabel + "（留空停用）", Child);
             controls.Item(122, (short)(row + 14), 104, 15, VisibilityHotkeyFieldId, "Edit", tray!.VisibilityShortcut, Child | Tab | 0x80, 0x200);
         }
         if (hasSearch)

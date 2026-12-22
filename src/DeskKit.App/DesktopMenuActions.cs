@@ -20,19 +20,21 @@ internal enum DesktopMenuAction
 internal static class DesktopMenuActions
 {
     private const string CommandPrefix = "DESKTOP 1 ";
+    internal const string MapFolderLabel = "映射文件夹到桌面", ToggleVisibilityLabel = "隐藏或显示桌面格子",
+        ExitLabel = "退出并恢复原生桌面";
 
     private static readonly (DesktopMenuAction Action, DesktopMenuVerb Verb)[] Commands =
     [
         (DesktopMenuAction.NewFence, new("new-fence", "新建格子")),
         (DesktopMenuAction.NewNote, new("new-note", "新建桌面便签")),
-        (DesktopMenuAction.MapFolder, new("map-folder", "映射文件夹到桌面")),
+        (DesktopMenuAction.MapFolder, new("map-folder", MapFolderLabel)),
         (DesktopMenuAction.OpenRecent, new("recent", "最近文档", SeparatorAfter: true)),
         (DesktopMenuAction.Organize, new("organize", "一键整理桌面")),
-        (DesktopMenuAction.ToggleVisibility, new("toggle-visibility", "隐藏或显示桌面图标")),
+        (DesktopMenuAction.ToggleVisibility, new("toggle-visibility", ToggleVisibilityLabel)),
         (DesktopMenuAction.OpenSearch, new("search", "快捷搜索")),
         (DesktopMenuAction.OpenCalendar, new("calendar", "月历", SeparatorAfter: true)),
         (DesktopMenuAction.OpenSettings, new("settings", "设置中心", SeparatorAfter: true)),
-        (DesktopMenuAction.Exit, new("exit", "退出并恢复原生桌面"))
+        (DesktopMenuAction.Exit, new("exit", ExitLabel))
     ];
 
     internal static IReadOnlyList<DesktopMenuVerb> Verbs { get; } = Commands.Select(command => command.Verb).ToArray();
