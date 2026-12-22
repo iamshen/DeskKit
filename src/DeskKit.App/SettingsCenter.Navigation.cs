@@ -45,8 +45,9 @@ internal sealed unsafe partial class SettingsCenter
         nint brush = SidebarBrush;
         if (brush != 0)
             FillRect(dc, in panel, brush);
-        var separator = new DialogRect { Top = panel.Bottom, Right = client.Right, Bottom = panel.Bottom + 1 };
-        FillRect(dc, in separator, GetSysColorBrush(15));
+        var actions = new DialogRect { Top = panel.Bottom, Right = client.Right, Bottom = client.Bottom };
+        if (brush != 0)
+            FillRect(dc, in actions, brush);
     }
 
     private void ApplyHeadingFonts(nint hwnd)
@@ -63,7 +64,8 @@ internal sealed unsafe partial class SettingsCenter
                 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
             headingDpi = dpi;
         }
-        foreach (int id in new[] { GeneralHeadingId, PageTitleId, DataDirectoryLabelId, AboutVersionId })
+        foreach (int id in new[] { GeneralHeadingId, PageTitleId, DataDirectoryLabelId, AboutVersionId,
+            RuleExclusionLabelId, RuleListLabelId, 107, 200 })
         {
             nint item = GetDlgItem(hwnd, id);
             nint font = id == AboutVersionId ? versionFont : headingFont;

@@ -248,7 +248,9 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             center.InitializeNavigation(hwnd);
             return 1;
         }
-        if (message is 0x14 or 0x134 or RefreshDpiMessage)
+        bool footerButton = message == 0x135 && (lp == GetDlgItem(hwnd, 1) || lp == GetDlgItem(hwnd, 2) ||
+            lp == GetDlgItem(hwnd, RestoreNativeDesktopId));
+        if (message is 0x14 or 0x134 or RefreshDpiMessage || footerButton)
         {
             nint appearanceState = GetWindowLongPtrW(hwnd, offset);
             if (appearanceState != 0)
@@ -259,7 +261,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                     center.DrawSettingsBackground(hwnd, (nint)wp);
                     return 1;
                 }
-                if (message == 0x134 && lp == GetDlgItem(hwnd, NavigationId)) // WM_CTLCOLORLISTBOX
+                if (footerButton || (message == 0x134 && lp == GetDlgItem(hwnd, NavigationId)))
                 {
                     nint brush = center.SidebarBrush;
                     if (brush != 0)
@@ -289,6 +291,8 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
             PostMessageW(hwnd, RefreshDpiMessage, 0, 0);
         if (message is 0x136 or 0x138 or 0x135) // dialog, static text and buttons
         {
+            if (message == 0x138 && lp == GetDlgItem(hwnd, PortableModeId) && !SystemContrast())
+                SetTextColor((nint)wp, 0x695443);
             SetBkColor((nint)wp, GetSysColor(5));
             return GetSysColorBrush(5); // COLOR_WINDOW, including high contrast
         }

@@ -26,27 +26,27 @@ internal sealed partial class SettingsCenter
         template.Item(8, 9, 0, 0, NavigationLabelId, 0x82, "设置类别", Child | Visible);
         // LBS_OWNERDRAWFIXED | LBS_HASSTRINGS keeps the native list's accessible item names.
         template.Item(6, 9, 98, 199, NavigationId, 0x83, "", Child | Visible | Tab | 1 | 0x10 | 0x40);
-        template.Item(122, 9, 218, 15, GeneralHeadingId, 0x82, "启动与桌面", Child);
+        template.Item(122, 9, 218, 13, GeneralHeadingId, 0x82, "启动与桌面", Child);
         template.Item(122, 9, 150, 15, PageTitleId, 0x82, "", Child);
 
         // Native dialog units. Keep child order identical to the visual reading order.
-        template.Item(122, 27, 218, 16, 104, 0x80, "登录 Windows 时启动 DeskKit", Child | Tab | 3);
-        template.Item(122, 44, 218, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", Child | Tab | 3);
+        template.Item(122, 24, 218, 16, 104, 0x80, "登录 Windows 时启动 DeskKit", Child | Tab | 3);
+        template.Item(122, 41, 218, 16, ConflictDetectionSettingId, 0x80, "启动时检测软件冲突", Child | Tab | 3);
         if (tray?.HasDesktopMenu == true)
-            template.Item(122, 61, 218, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", Child | Tab | 3);
-        template.Item(122, 78, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", Child | Tab | 3);
-        template.Item(133, 95, 207, 16, DoubleClickWidgetsId, 0x80, "同时隐藏便签、待办和月历", Child | Tab | 3);
-        template.Item(122, 118, 104, 17, AppearanceButtonId, 0x80, PageNames[AppearancePage], Child | Tab);
-        template.Item(236, 118, 104, 17, WidgetsButtonId, 0x80, PageNames[WidgetsPage], Child | Tab);
+            template.Item(122, 58, 218, 16, DesktopMenuSettingId, 0x80, "桌面右键菜单集成", Child | Tab | 3);
+        template.Item(122, 75, 218, 16, DesktopDoubleClickId, 0x80, "双击桌面空白处切换图标显示", Child | Tab | 3);
+        template.Item(133, 92, 207, 16, DoubleClickWidgetsId, 0x80, "同时隐藏便签、待办和月历", Child | Tab | 3);
+        template.Item(122, 116, 104, 17, AppearanceButtonId, 0x80, PageNames[AppearancePage], Child | Tab);
+        template.Item(236, 116, 104, 17, WidgetsButtonId, 0x80, PageNames[WidgetsPage], Child | Tab);
 
         template.Item(224, 145, 116, 13, PortableModeId, 0x82,
             portableMode switch { true => "便携模式已启用", false => "便携模式已关闭", _ => "" }, Child | 2);
         template.Item(122, 143, 90, 15, DataDirectoryLabelId, 0x82, "数据目录", Child);
-        template.Item(122, 160, 151, 15, DataDirectoryId, 0x81, directory, Child | Tab | 0x880, 0x200);
+        template.Item(122, 163, 151, 13, DataDirectoryId, 0x81, directory, Child | Tab | 0x880);
         template.Item(279, 159, 61, 17, OpenDataDirectoryId, 0x80, "打开目录", Child | Tab);
-        template.Item(122, 184, 96, 14, BackupLabelId, 0x82, "布局与规则备份", Child);
-        template.Item(218, 182, 58, 17, ExportLayoutBackupId, 0x80, "导出备份…", Child | Tab);
-        template.Item(282, 182, 58, 17, ImportLayoutBackupId, 0x80, "导入备份…", Child | Tab);
+        template.Item(122, 184, 92, 14, BackupLabelId, 0x82, "布局与规则备份", Child);
+        template.Item(216, 182, 59, 17, ExportLayoutBackupId, 0x80, "导出备份…", Child | Tab);
+        template.Item(281, 182, 59, 17, ImportLayoutBackupId, 0x80, "导入备份…", Child | Tab);
         template.Item(122, 200, 218, 12, LayoutBackupStatusId, 0x82, "", Child);
         if (tray?.HasDesktopHost == true)
             template.Item(8, 219, 98, 17, RestoreNativeDesktopId, 0x80, DesktopMenuActions.ExitLabel, Child | Tab);
@@ -59,59 +59,67 @@ internal sealed partial class SettingsCenter
     {
         InitializeSliderClass();
         controls.Item(282, 7, 58, 18, RestoreAppearanceId, "Button", "恢复默认", Child | Tab);
-        controls.Item(122, 32, 104, 12, AppearanceThemeId, "Static", "格子主题", Child);
-        controls.Item(122, 46, 104, 85, ThemeModeId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(236, 32, 104, 12, MaterialLabelId, "Static", "材质", Child);
-        controls.Item(236, 46, 104, 60, MaterialId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(122, 65, 104, 12, 244, "Static", "默认格子配色", Child);
-        controls.Item(122, 79, 104, 180, PaletteId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(236, 65, 104, 12, AppearanceIconSizeId, "Static", "全局图标大小", Child);
-        controls.Item(236, 79, 104, 85, IconSizeId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(122, 102, 65, 14, 247, "Static", "外框圆角（DIP）", Child);
-        controls.Item(192, 100, 34, 16, CornerRadiusId, "Edit", "", Child | Tab | 0x2080, 0x200);
-        controls.Item(236, 102, 58, 14, 251, "Static", "贴边触发距离", Child);
-        controls.Item(294, 100, 46, 64, EdgeDistanceId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(122, 123, 68, 14, 249, "Static", "自动折叠延迟", Child);
-        controls.Item(192, 121, 72, 65, DelayId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(122, 141, 104, 12, 253, "Static", "格子字号", Child);
-        controls.Item(122, 154, 104, 64, TextSizeId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(236, 141, 104, 12, 255, "Static", "格子字体", Child);
-        controls.Item(236, 154, 104, 64, FontFamilyId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(122, 176, 218, 12, 240, "Static", "全局不透明度（0–100%，留空使用主题默认值）", Child);
-        controls.Item(122, 191, 65, 16, 241, "Edit", "", Child | Tab | 0x80, 0x200);
-        controls.Item(190, 193, 150, 17, SliderId, "msctls_trackbar32", "全局不透明度", Child | Tab | 0x10);
+        // One setting per row, with the value column aligned throughout.
+        controls.Item(122, 33, 94, 14, AppearanceThemeId, "Static", "格子主题", Child);
+        controls.Item(222, 31, 118, 85, ThemeModeId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 52, 94, 14, MaterialLabelId, "Static", "材质", Child);
+        controls.Item(222, 50, 118, 60, MaterialId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 71, 94, 14, 244, "Static", "默认格子配色", Child);
+        controls.Item(222, 69, 118, 180, PaletteId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 90, 94, 14, AppearanceIconSizeId, "Static", "全局图标大小", Child);
+        controls.Item(222, 88, 118, 85, IconSizeId, "ComboBox", "", Child | Tab | 0x200003);
+
+        controls.Item(122, 114, 65, 14, 247, "Static", "外框圆角（DIP）", Child);
+        controls.Item(192, 112, 34, 16, CornerRadiusId, "Edit", "", Child | Tab | 0x2080, 0x200);
+        controls.Item(236, 114, 58, 14, 251, "Static", "贴边触发距离", Child);
+        controls.Item(294, 112, 46, 64, EdgeDistanceId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 134, 94, 14, 249, "Static", "自动折叠延迟", Child);
+        controls.Item(222, 132, 118, 65, DelayId, "ComboBox", "", Child | Tab | 0x200003);
+
+        controls.Item(122, 151, 104, 12, 253, "Static", "格子字号", Child);
+        controls.Item(122, 164, 104, 64, TextSizeId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(236, 151, 104, 12, 255, "Static", "格子字体", Child);
+        controls.Item(236, 164, 104, 64, FontFamilyId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(122, 180, 218, 12, 240, "Static", "全局不透明度（0–100%，留空使用主题默认值）", Child);
+        controls.Item(122, 193, 65, 16, 241, "Edit", "", Child | Tab | 0x80, 0x200);
+        controls.Item(190, 193, 150, 16, SliderId, "msctls_trackbar32", "全局不透明度", Child | Tab | 0x10);
     }
 
     private static void CreateRulesPage(PageItems controls)
     {
-        controls.Item(122, 31, 108, 16, RuleAutomaticId, "Button", "新文件自动归类", Child | Tab | 3);
-        controls.Item(122, 51, 218, 12, RuleExclusionLabelId, "Static", "排除文件名（通配符，每行一个）", Child);
-        controls.Item(122, 64, 218, 35, RuleExclusionId, "Edit", "", Child | Tab | 0x002010c4, 0x200);
-        controls.Item(122, 106, 218, 12, RuleListLabelId, "Static", "自定义规则（从上到下优先匹配）", Child);
-        controls.Item(122, 119, 218, 76, RuleListId, "ListBox", "", Child | Tab | 0x00200001, 0x200);
-        controls.Item(122, 200, 42, 17, AddRuleId, "Button", "新增…", Child | Tab);
-        controls.Item(166, 200, 42, 17, EditRuleId, "Button", "编辑…", Child | Tab);
-        controls.Item(210, 200, 42, 17, DeleteRuleId, "Button", "删除", Child | Tab);
-        controls.Item(254, 200, 42, 17, MoveRuleUpId, "Button", "上移", Child | Tab);
-        controls.Item(298, 200, 42, 17, MoveRuleDownId, "Button", "下移", Child | Tab);
-        controls.Item(236, 34, 104, 12, RulesStateId, "Static", "", Child);
+        controls.Item(122, 29, 108, 16, RuleAutomaticId, "Button", "新文件自动归类", Child | Tab | 3);
+        controls.Item(236, 32, 104, 12, RulesStateId, "Static", "", Child);
+
+        controls.Item(122, 52, 218, 14, RuleExclusionLabelId, "Static", "排除文件名（通配符，每行一个）", Child);
+        controls.Item(122, 68, 218, 38, RuleExclusionId, "Edit", "", Child | Tab | 0x002010c4, 0x200);
+
+        controls.Item(122, 116, 218, 14, RuleListLabelId, "Static", "自定义规则（从上到下优先匹配）", Child);
+        controls.Item(122, 132, 218, 64, RuleListId, "ListBox", "", Child | Tab | 0x00200101, 0x200);
+        controls.Item(122, 200, 40, 17, AddRuleId, "Button", "新增…", Child | Tab);
+        controls.Item(166, 200, 40, 17, EditRuleId, "Button", "编辑…", Child | Tab);
+        controls.Item(210, 200, 40, 17, DeleteRuleId, "Button", "删除", Child | Tab);
+        controls.Item(258, 200, 39, 17, MoveRuleUpId, "Button", "上移", Child | Tab);
+        controls.Item(301, 200, 39, 17, MoveRuleDownId, "Button", "下移", Child | Tab);
     }
 
     private static void CreateWidgetsPage(PageItems controls)
     {
-        controls.Item(122, 35, 218, 16, 101, "Button", "显示农历与节气", Child | Tab | 3);
-        controls.Item(122, 54, 218, 16, 102, "Button", "显示节假日和调休上班标记", Child | Tab | 3);
-        controls.Item(122, 73, 110, 16, TodoFoldId, "Button", "自动折叠已完成待办", Child | Tab | 3);
-        controls.Item(239, 73, 101, 16, ReminderSoundId, "Button", "提醒提示音", Child | Tab | 3);
-        controls.Item(122, 96, 105, 12, NoteDefaultColorLabelId, "Static", "默认便签配色", Child);
-        controls.Item(122, 110, 106, 105, NoteDefaultColorId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(239, 96, 101, 12, NoteDefaultSizeLabelId, "Static", "默认便签字号", Child);
-        controls.Item(239, 110, 101, 105, NoteDefaultSizeId, "ComboBox", "", Child | Tab | 0x200003);
-        controls.Item(122, 135, 218, 12, 200, "Static", "轻办公同步目录", Child);
-        controls.Item(122, 150, 156, 15, SyncFolderId, "Edit", "", Child | Tab | 0x80, 0x200);
-        controls.Item(285, 149, 55, 17, PickFolderId, "Button", "选择目录…", Child | Tab);
-        controls.Item(122, 172, 67, 17, SynchronizeId, "Button", "立即同步", Child | Tab);
-        controls.Item(195, 171, 145, 25, SyncStatusId, "Static", "", Child);
+        controls.Item(122, 30, 218, 16, 101, "Button", "显示农历与节气", Child | Tab | 3);
+        controls.Item(122, 47, 218, 16, 102, "Button", "显示节假日和调休上班标记", Child | Tab | 3);
+
+        controls.Item(122, 70, 218, 16, TodoFoldId, "Button", "自动折叠已完成待办", Child | Tab | 3);
+        controls.Item(122, 87, 218, 16, ReminderSoundId, "Button", "提醒提示音", Child | Tab | 3);
+
+        controls.Item(122, 111, 104, 12, NoteDefaultColorLabelId, "Static", "默认便签配色", Child);
+        controls.Item(122, 125, 104, 105, NoteDefaultColorId, "ComboBox", "", Child | Tab | 0x200003);
+        controls.Item(236, 111, 104, 12, NoteDefaultSizeLabelId, "Static", "默认便签字号", Child);
+        controls.Item(236, 125, 104, 105, NoteDefaultSizeId, "ComboBox", "", Child | Tab | 0x200003);
+
+        controls.Item(122, 151, 218, 14, 200, "Static", "轻办公同步目录", Child);
+        controls.Item(122, 167, 156, 16, SyncFolderId, "Edit", "", Child | Tab | 0x80, 0x200);
+        controls.Item(285, 167, 55, 16, PickFolderId, "Button", "选择目录…", Child | Tab);
+        controls.Item(122, 189, 67, 17, SynchronizeId, "Button", "立即同步", Child | Tab);
+        controls.Item(195, 186, 145, 27, SyncStatusId, "Static", "", Child);
     }
 
     private void CreateSearchPage(PageItems controls)
@@ -120,38 +128,38 @@ internal sealed partial class SettingsCenter
         bool canRebuild = hasSearch && search is not null;
         bool noteHotkey = tray?.CanConfigureNoteHotkey == true;
         bool visibilityHotkey = tray?.CanConfigureVisibilityHotkey == true;
+        short row = 29;
         if (hasSearch)
         {
-            short searchHotkeyWidth = noteHotkey ? (short)104 : (short)218;
-            controls.Item(122, 32, searchHotkeyWidth, 12, 105, "Static", "快捷搜索组合键", Child);
-            controls.Item(122, 46, searchHotkeyWidth, 15, 106, "Edit", tray!.SearchShortcut, Child | Tab | 0x80, 0x200);
+            controls.Item(122, (short)(row + 2), 124, 14, 105, "Static", "快捷搜索组合键", Child);
+            controls.Item(252, row, 88, 16, 106, "Edit", tray!.SearchShortcut, Child | Tab | 0x80, 0x200);
+            row += 21;
         }
         if (noteHotkey)
         {
-            short left = hasSearch ? (short)236 : (short)122;
-            controls.Item(left, 32, 104, 12, NoteHotkeyLabelId, "Static", "新建便签（留空停用）", Child);
-            controls.Item(left, 46, 104, 15, NoteHotkeyFieldId, "Edit", tray!.NewNoteShortcut, Child | Tab | 0x80, 0x200);
+            controls.Item(122, (short)(row + 2), 124, 14, NoteHotkeyLabelId, "Static", "新建便签（留空停用）", Child);
+            controls.Item(252, row, 88, 16, NoteHotkeyFieldId, "Edit", tray!.NewNoteShortcut, Child | Tab | 0x80, 0x200);
+            row += 21;
         }
         if (visibilityHotkey)
         {
-            short row = hasSearch || noteHotkey ? (short)67 : (short)32;
-            controls.Item(122, row, 218, 12, VisibilityHotkeyLabelId, "Static", DesktopMenuActions.ToggleVisibilityLabel + "（留空停用）", Child);
-            controls.Item(122, (short)(row + 14), 104, 15, VisibilityHotkeyFieldId, "Edit", tray!.VisibilityShortcut, Child | Tab | 0x80, 0x200);
+            controls.Item(122, (short)(row + 2), 124, 14, VisibilityHotkeyLabelId, "Static", DesktopMenuActions.ToggleVisibilityLabel + "（留空停用）", Child);
+            controls.Item(252, row, 88, 16, VisibilityHotkeyFieldId, "Edit", tray!.VisibilityShortcut, Child | Tab | 0x80, 0x200);
+            row += 21;
         }
         if (hasSearch)
         {
-            int offset = visibilityHotkey ? 36 : 0;
-            controls.Item(122, (short)(65 + offset), 218, 16, 109, "Button", "优先使用 Everything", Child | Tab | 3);
-            controls.Item(122, (short)(86 + offset), 218, 12, 107, "Static", "本地索引目录（每行一个，留空关闭）", Child);
-            controls.Item(122, (short)(100 + offset), 218, 37, 108, "Edit", string.Join(Environment.NewLine, roots), Child | Tab | 0x002010c4, 0x200);
+            row += 7;
+            controls.Item(122, row, 218, 16, 109, "Button", "优先使用 Everything", Child | Tab | 3);
+            controls.Item(122, (short)(row + 25), 218, 14, 107, "Static", "本地索引目录（每行一个，留空关闭）", Child);
+            controls.Item(122, (short)(row + 41), 218, 43, 108, "Edit", string.Join(Environment.NewLine, roots), Child | Tab | 0x002010c4, 0x200);
             if (canRebuild)
             {
-                controls.Item(122, (short)(144 + offset), 87, 18, RebuildId, "Button", "重建本地索引", Child | Tab);
-                controls.Item(215, (short)(145 + offset), 125, 23, RebuildStatusId, "Static", "", Child);
+                controls.Item(122, (short)(row + 90), 87, 18, RebuildId, "Button", "重建本地索引", Child | Tab);
+                controls.Item(215, (short)(row + 90), 125, 25, RebuildStatusId, "Static", "", Child);
             }
         }
     }
-
     private void InitializeNavigation(nint hwnd)
     {
         nint navigation = GetDlgItem(hwnd, NavigationId);
@@ -233,8 +241,8 @@ internal sealed partial class SettingsCenter
             {
                 case AboutPage:
                     var version = typeof(SettingsCenter).Assembly.GetName().Version;
-                    controls.Item(122, 32, 218, 26, AboutVersionId, "Static", $"DeskKit  {version?.ToString(3)}", Child);
-                    controls.Item(122, 66, 218, 34, AboutStorageId, "Static", "无需账户即可使用全部功能。便签、待办和日程保存在本机，可在常用页打开数据目录。", Child);
+                    controls.Item(122, 29, 218, 26, AboutVersionId, "Static", $"DeskKit  {version?.ToString(3)}", Child);
+                    controls.Item(122, 61, 218, 49, AboutStorageId, "Static", "无需账户即可使用全部功能。\r\n\r\n便签、待办和日程保存在本机，可在常用页打开数据目录。", Child);
                     break;
                 case AppearancePage:
                     CreateAppearancePage(controls);
