@@ -67,6 +67,12 @@ internal sealed unsafe partial class CalendarPanel
             EndDialog(dialog, 0);
             return 1;
         }
+        if (message == Command && (command >> 16) == 0x300 && // EN_CHANGE
+            (ushort)command is MilestoneNameId or MilestoneDateId)
+        {
+            SetWindowTextW(GetDlgItem(dialog, MilestoneErrorId), "");
+            return 1;
+        }
         if (message != Initialize && (message != Command || command is not (1 or ClearMilestoneId)))
             return 0;
         int offset = 2 * IntPtr.Size;
@@ -93,10 +99,22 @@ internal sealed unsafe partial class CalendarPanel
             }
             else
             {
+                nint FieldError(int id, string hint)
+                {
+                    SetWindowTextW(GetDlgItem(dialog, MilestoneErrorId), hint);
+                    nint field = GetDlgItem(dialog, id);
+                    SetFocus(field);
+                    SendMessageW(field, 0xb1, 0, -1); // EM_SETSEL
+                    return 1;
+                }
+
+                string name = ReadInput(dialog, MilestoneNameId);
+                if (name.Length is 0 or > CalendarMilestone.MaxTitleLength)
+                    return FieldError(MilestoneNameId, $"请输入 1～{CalendarMilestone.MaxTitleLength} 个字符的名称。");
                 if (!CalendarMilestone.TryReadDate(ReadInput(dialog, MilestoneDateId), out var date))
-                    throw new ArgumentException("请输入有效日期，格式为 yyyy-MM-dd。");
+                    return FieldError(MilestoneDateId, "请输入有效日期，格式为 yyyy-MM-dd。");
                 bool annual = SendMessageW(GetDlgItem(dialog, MilestoneAnnualId), 0xf0, 0, 0) == 1;
-                panel.ApplyMilestone(new(ReadInput(dialog, MilestoneNameId), date, annual));
+                panel.ApplyMilestone(new(name, date, annual));
                 EndDialog(dialog, 1);
             }
         }
