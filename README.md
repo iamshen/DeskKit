@@ -12,7 +12,16 @@ DeskKit 是一款轻量的 **WPS 桌面复刻版**，只做桌面整理和桌面
 
 [查看所有公测版本及校验文件](https://github.com/iamshen/DeskKit/releases) · [从源码构建](docs/build.md) · [MIT 许可证](LICENSE) · [Code signing policy](docs/code-signing.md)
 
-DeskKit 正在申请 SignPath Foundation 免费代码签名，当前公测包尚未签名。WinGet、Scoop 和 Chocolatey 暂未上架。
+DeskKit 正在申请 SignPath Foundation 免费代码签名，当前公测包尚未签名。
+
+### 使用 Scoop 安装
+
+```powershell
+scoop bucket add iamshen https://github.com/iamshen/scoop-bucket
+scoop install iamshen/deskkit
+```
+
+更新前先退出 DeskKit，再运行 `scoop update deskkit`。
 
 ## 使用
 

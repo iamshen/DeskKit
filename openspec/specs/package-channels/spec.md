@@ -23,3 +23,10 @@ DeskKit SHALL 从同一次公测的 MSI、ZIP 和 SHA256SUMS 生成 WinGet、Sco
 #### Scenario: 打包渠道
 - **WHEN** 生成采用 MIT 的公测包清单
 - **THEN** 三个渠道均反映该许可，许可证链接与下载标签一致。
+
+### Requirement: 渠道清单校验环境
+发布打包工作流 SHALL 使用支持清单架构版本的 WinGet 客户端验证安装信息。
+
+#### Scenario: 托管运行器客户端过旧
+- **WHEN** 运行器预装的 WinGet 版本早于清单架构
+- **THEN** 更新校验工具并执行完整的清单校验，失败时不发布

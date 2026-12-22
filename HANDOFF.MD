@@ -10,6 +10,8 @@
 
 ## 2026-12-22 包管理器
 
+- 托管运行器曾预装 WinGet 1.11.510，对三份 1.28 清单均报 schema header URL 警告并返回 0x8A150028。打包前用 Microsoft.WinGet.Client 的 Repair-WinGetPackageManager 更新旧客户端，1.30.320 严格校验、安装和卸载通过。未发布的失败标签保留原提交，恢复发布使用原始标签检出，禁止移动标签。
+
 - 每次 WiX 构建的 ProductCode 可能不同，必须从同一发布 MSI 读取并用于 WinGet 识别和 Chocolatey 卸载。PowerShell 调用 MSI 视图 Execute 时要丢弃返回值，否则产品码可能混入空格。用 tests/smoke/package-channels.ps1 校验实际 nupkg、产品码与哈希，补交渠道复用原始工件。
 
 ## 2026-12-22 待办紧凑布局

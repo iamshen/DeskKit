@@ -21,6 +21,19 @@ jobs:
           global-json-file: global.json
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
+      - name: Ensure WinGet supports the 1.28 manifest schema
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (!(Get-Command winget -ErrorAction SilentlyContinue) -or
+              [version](winget --version).TrimStart('v') -lt [version]'1.28.0') {
+            Install-Module Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
+            Repair-WinGetPackageManager -Force -Latest
+          }
+          $client = (winget --version).TrimStart('v')
+          if ([version]$client -lt [version]'1.28.0') { throw "WinGet $client cannot validate 1.28 manifests" }
+          Write-Output "WinGet $client"
       - name: Build release packages
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         shell: pwsh
