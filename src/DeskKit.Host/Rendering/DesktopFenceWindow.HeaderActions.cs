@@ -5,17 +5,17 @@ namespace DeskKit.Host.Rendering;
 
 public sealed unsafe partial class DesktopFenceWindow
 {
-    private const int CollapseButtonId = 310, SettingsButtonId = 311, LockButtonId = 312, ViewButtonId = 313, SearchButtonId = 314, CategoryButtonId = 320;
+    private const int CollapseButtonId = 310, SettingsButtonId = 311, LockButtonId = 312, ViewButtonId = 313, SearchButtonId = 314, CategoryButtonId = 320, CategoryChoiceId = 325;
     private const uint HeaderFocusChanged = 0x8044;
     private const nuint HeaderFadeTimer = 0xF192;
     private const int HeaderFadeMilliseconds = 120;
-    private nint collapseButton, settingsButton, lockButton, viewButton, searchButton, headerMouseWindow;
+    private nint collapseButton, settingsButton, lockButton, viewButton, searchButton, headerMouseWindow, categoryChoice;
     private nint[] headerButtons = [], categoryButtons = [];
     private readonly bool mappedSearch;
     private int headerLayoutWidth;
     private uint headerLayoutDpi;
     private float categoryLayoutTop = -1;
-    private bool categoryVisible;
+    private bool categoryVisible, categoryCompact;
     private bool headerActionsVisible;
     private long headerFadeStarted;
     private float headerOpacity, headerFadeStart, headerFadeTarget;
@@ -32,6 +32,7 @@ public sealed unsafe partial class DesktopFenceWindow
         if (CategoryCount != 0)
         {
             categoryButtons = CategoryNames.Select((name, i) => CreateHeaderButton(CategoryButtonId + i, name)).ToArray();
+            categoryChoice = CreateHeaderButton(CategoryChoiceId, "分类");
             UpdateCategoryNames();
         }
     }
@@ -80,6 +81,7 @@ public sealed unsafe partial class DesktopFenceWindow
         {
             float portion = width * 96f / dpi / categoryButtons.Length;
             float top = CategoryTop;
+            bool compact = CompactCategoryLayout(width * 96f / dpi, appearance.TextSize);
             if (resize || top != categoryLayoutTop)
             {
                 for (int index = 0; index < categoryButtons.Length; index++)
@@ -88,14 +90,20 @@ public sealed unsafe partial class DesktopFenceWindow
                     SetWindowPos(categoryButtons[index], 0, left, HeaderPixels(top), right - left,
                         HeaderPixels(top + CategoryHeight) - HeaderPixels(top), 0x14);
                 }
+                SetWindowPos(categoryChoice, 0, 0, HeaderPixels(top), width,
+                    HeaderPixels(top + CategoryHeight) - HeaderPixels(top), 0x14);
                 categoryLayoutTop = top;
             }
-            bool showCategories = shown && portion >= 12 && rollup.EdgeStrip == FenceRollup.Side.None &&
-                height > HeaderPixels(top + CategoryHeight);
-            if (showCategories != categoryVisible)
+            bool showCategories = shown && width > 0 && rollup.EdgeStrip == FenceRollup.Side.None &&
+                height >= HeaderPixels(top + CategoryHeight);
+            if (showCategories != categoryVisible || compact != categoryCompact)
             {
-                categoryVisible = showCategories;
-                foreach (nint button in categoryButtons) ShowWindow(button, showCategories ? 4 : 0);
+                bool hadFocus = CategoryFocusIndex() >= 0;
+                (categoryVisible, categoryCompact) = (showCategories, compact);
+                foreach (nint button in categoryButtons) ShowWindow(button, showCategories && !compact ? 4 : 0);
+                ShowWindow(categoryChoice, showCategories && compact ? 4 : 0);
+                if (hadFocus && shown)
+                    SetFocus(!showCategories ? Hwnd : compact ? categoryChoice : categoryButtons[category]);
             }
         }
     }
@@ -161,7 +169,12 @@ public sealed unsafe partial class DesktopFenceWindow
 
     private bool InvokeHeaderButton(nint control)
     {
-        int categoryIndex = categoryVisible ? Array.IndexOf(categoryButtons, control) : -1;
+        if (categoryVisible && categoryCompact && control == categoryChoice)
+        {
+            ShowCategoryMenu();
+            return true;
+        }
+        int categoryIndex = categoryVisible && !categoryCompact ? Array.IndexOf(categoryButtons, control) : -1;
         if (categoryIndex >= 0)
         {
             RestoreFilter(categoryIndex, filterText, SelectedPath);
@@ -193,22 +206,29 @@ public sealed unsafe partial class DesktopFenceWindow
         if (headerActionsVisible && index >= 0 && index < headerButtons.Length) SetFocus(headerButtons[index]);
     }
 
-    private int CategoryFocusIndex() => Array.IndexOf(categoryButtons, GetFocus());
+    private int CategoryFocusIndex()
+    {
+        nint focus = GetFocus();
+        return categoryChoice != 0 && focus == categoryChoice ? category : Array.IndexOf(categoryButtons, focus);
+    }
 
     private static bool IsHeaderControlId(nuint id) => id is >= CollapseButtonId and <= SearchButtonId ||
-        id is >= CategoryButtonId and < CategoryButtonId + 5;
+        id is >= CategoryButtonId and <= CategoryChoiceId;
 
     private void UpdateCategoryNames()
     {
         for (int i = 0; i < categoryButtons.Length; i++)
             SetWindowTextW(categoryButtons[i], CategoryNames[i] + (i == category ? "（已选中）" : ""));
+        if (categoryChoice != 0)
+            SetWindowTextW(categoryChoice, $"分类：{CategoryNames[category]}（展开选择）");
         if (searchButton != 0)
             SetWindowTextW(searchButton, filterText.Length == 0 ? "格内搜索" : $"格内搜索（{filterText}）");
     }
 
     private void MoveControlFocus(nint current, bool reverse)
     {
-        nint[] controls = [Hwnd, .. (headerActionsVisible ? headerButtons : []), .. (categoryVisible ? categoryButtons : [])];
+        nint[] activeCategories = !categoryVisible ? [] : categoryCompact ? [categoryChoice] : categoryButtons;
+        nint[] controls = [Hwnd, .. (headerActionsVisible ? headerButtons : []), .. activeCategories];
         int index = Array.IndexOf(controls, current);
         SetFocus(controls[(index + (reverse ? controls.Length - 1 : 1)) % controls.Length]);
     }

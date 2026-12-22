@@ -124,7 +124,8 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             float contentTop = tabs.HasValue ? FenceTabStrip.Bottom : header;
             if (category >= 0 && contentTop + DesktopFenceWindow.CategoryHeight <= height)
             {
-                DrawCategories(width, contentTop, category, categoryFocus, colors);
+                DrawCategories(width, contentTop, category, categoryFocus, colors,
+                    DesktopFenceWindow.CompactCategoryLayout(width, appearance.TextSize));
                 contentTop += DesktopFenceWindow.CategoryHeight;
             }
             if (!collapsed && height > contentTop + FenceTokens.Padding)
@@ -143,15 +144,16 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         }
     }
 
-    private void DrawCategories(float width, float top, int selected, int focused, FenceTokens.Colors colors)
+    private void DrawCategories(float width, float top, int selected, int focused, FenceTokens.Colors colors, bool compact)
     {
         const float underlineHeight = 2;
-        float part = width / DesktopFenceWindow.CategoryNames.Length;
-        for (int index = 0; index < DesktopFenceWindow.CategoryNames.Length; index++)
+        int count = compact ? 1 : DesktopFenceWindow.CategoryNames.Length;
+        float part = width / count;
+        for (int index = 0; index < count; index++)
         {
             float left = part * index, right = part * (index + 1);
             float bottom = top + DesktopFenceWindow.CategoryHeight;
-            if (index == selected)
+            if (compact || index == selected)
             {
                 var fill = Rect(left, top, right, bottom);
                 SetColor(colors.Selection);
@@ -160,14 +162,23 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 SetColor(colors.Text);
                 target->FillRectangle(&underline, (ID2D1Brush*)brush);
             }
-            if (index == focused)
+            if (compact ? focused >= 0 : index == focused)
             {
                 var focus = Rect(left + 1, top + 1, right - 1, bottom - 1);
                 SetColor(colors.Text);
                 target->DrawRectangle(&focus, (ID2D1Brush*)brush, FenceTokens.Border, null);
             }
-            Text(DesktopFenceWindow.CategoryNames[index], tabText, left + 2, top, part - 4,
+            Text(DesktopFenceWindow.CategoryNames[compact ? selected : index], tabText, left + 2, top,
+                part - 4 - (compact ? DesktopFenceWindow.CategoryHeight : 0),
                 DesktopFenceWindow.CategoryHeight - underlineHeight, colors.Text, true);
+            if (compact)
+            {
+                SetColor(colors.Text);
+                float x = right - FenceTokens.HeaderPadding;
+                float y = top + (DesktopFenceWindow.CategoryHeight - underlineHeight) / 2;
+                HeaderLine(x - 4, y - 2, x, y + 2);
+                HeaderLine(x, y + 2, x + 4, y - 2);
+            }
         }
     }
 
