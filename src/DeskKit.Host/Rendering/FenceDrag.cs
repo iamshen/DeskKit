@@ -8,7 +8,7 @@ namespace DeskKit.Host.Rendering;
 internal sealed class FenceDrag
 {
     [Flags]
-    private enum Edge { Move = 0, Left = 1, Top = 2, Right = 4, Bottom = 8 }
+    internal enum Edge { Move = 0, Left = 1, Top = 2, Right = 4, Bottom = 8 }
 
     private const uint LeftDown = 0x201, LeftUp = 0x202, MouseMove = 0x200;
     private const uint CaptureChanged = 0x215, CancelMode = 0x1F, KeyDown = 0x100;
@@ -21,25 +21,18 @@ internal sealed class FenceDrag
     private bool moved;
 
     internal bool Handle(nint window, uint message, nuint key, nint parameter, bool locked,
-        bool collapsed, int titleControlsDip, Action<Rectangle, double> place, Func<Rectangle, bool> commit, Func<Point, bool>? tryMerge)
+        bool collapsed, Action<Rectangle, double> place, Func<Rectangle, bool> commit, Func<Point, bool>? tryMerge)
     {
         if (message == LeftDown && !locked && !active)
         {
             if (!TryReadGeometry(window, parameter, out var down, out initial))
                 return false;
             int dpi = (int)GetDpiForWindow(window);
-            int margin = Math.Max(1, GetSystemMetricsForDpi(32, (uint)dpi));
             int x = down.X - initial.Left, y = down.Y - initial.Top;
-            edge = Edge.Move;
-            if (x < margin) edge |= Edge.Left;
-            else if (x >= initial.Width - margin) edge |= Edge.Right;
-            if (!collapsed)
-            {
-                if (y < margin) edge |= Edge.Top;
-                else if (y >= initial.Height - margin) edge |= Edge.Bottom;
-            }
-            if (edge == Edge.Move && (y >= Scale(32, dpi) ||
-                (titleControlsDip > 0 && x >= initial.Width - Scale(titleControlsDip, dpi))))
+            if (x < 0 || y < 0 || x >= initial.Width || y >= initial.Height)
+                return false;
+            edge = HitTest(x, y, initial.Width, initial.Height, dpi, collapsed);
+            if (edge == Edge.Move && y >= Scale(32, dpi))
                 return false;
 
             try { monitors = FenceMonitors.Read(); }
@@ -52,6 +45,8 @@ internal sealed class FenceDrag
             SetFocus(window);
             SetCapture(window);
             active = GetCapture() == window;
+            if (active)
+                ApplyCursor(edge);
             return active;
         }
 
@@ -127,10 +122,41 @@ internal sealed class FenceDrag
         active = false;
         if (GetCapture() == window)
             ReleaseCapture();
+        ApplyCursor(Edge.Move);
         if (!moved) return;
         if (!accept || !GetWindowRect(window, out var bounds) || !commit(bounds.Rectangle))
             place(initial, initialMonitor.Display.DpiScale);
     }
+
+    internal static Edge HitTest(int x, int y, int width, int height, int dpi, bool collapsed)
+    {
+        if (x < 0 || y < 0 || x >= width || y >= height || dpi <= 0)
+            return Edge.Move;
+
+        int margin = Scale(8, dpi);
+        Edge result = Edge.Move;
+        if (x < margin) result |= Edge.Left;
+        else if (x >= width - margin) result |= Edge.Right;
+        if (!collapsed)
+        {
+            if (y < margin) result |= Edge.Top;
+            else if (y >= height - margin) result |= Edge.Bottom;
+        }
+        return result;
+    }
+
+    internal void UpdateCursor(Edge hoverEdge) => ApplyCursor(active ? edge : hoverEdge);
+
+    internal static int CursorId(Edge direction) => direction switch
+    {
+        Edge.Left or Edge.Right => 32644, // IDC_SIZEWE
+        Edge.Top or Edge.Bottom => 32645, // IDC_SIZENS
+        Edge.Top | Edge.Left or Edge.Bottom | Edge.Right => 32642, // IDC_SIZENWSE
+        Edge.Top | Edge.Right or Edge.Bottom | Edge.Left => 32643, // IDC_SIZENESW
+        _ => 32512 // IDC_ARROW
+    };
+
+    private static void ApplyCursor(Edge direction) => SetCursor(LoadCursorW(0, CursorId(direction)));
 
     private static int Scale(int dip, int dpi) => Math.Max(1, (dip * dpi + 48) / 96);
 
@@ -158,6 +184,8 @@ internal sealed class FenceDrag
         public readonly Rectangle Rectangle => Rectangle.FromLTRB(Left, Top, Right, Bottom);
     }
 
+    [DllImport("user32", ExactSpelling = true)] private static extern nint LoadCursorW(nint instance, nint cursor);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint SetCursor(nint cursor);
     [DllImport("user32")] private static extern nint GetCapture();
     [DllImport("user32")] private static extern nint SetFocus(nint window);
     [DllImport("user32")] private static extern nint SetCapture(nint window);

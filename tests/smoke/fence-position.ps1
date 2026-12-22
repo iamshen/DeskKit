@@ -1,4 +1,4 @@
-param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe", [switch]$OfflineDisplay)
+param([string]$Exe = "$PSScriptRoot/../../src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/DeskKit.exe", [switch]$OfflineDisplay, [switch]$CursorFeedback)
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 Add-Type -AssemblyName System.Windows.Forms
@@ -16,6 +16,17 @@ public static class FenceMoveCheck {
  [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32")] public static extern uint GetDpiForWindow(IntPtr h);
  [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr mode);
+ [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
+ [DllImport("user32")] static extern bool GetCursorInfo(ref CursorInfo info);
+ [DllImport("user32", ExactSpelling=true)] static extern IntPtr LoadCursorW(IntPtr module, IntPtr cursor);
+ [DllImport("user32")] static extern IntPtr WindowFromPoint(Point p);
+ [StructLayout(LayoutKind.Sequential)] struct Point { public int X,Y; }
+ [StructLayout(LayoutKind.Sequential)] struct CursorInfo { public uint Size,Flags; public IntPtr Cursor; public Point Position; }
+ public static bool CursorMatches(int id) {
+   var info = new CursorInfo { Size=(uint)Marshal.SizeOf(typeof(CursorInfo)) };
+   return GetCursorInfo(ref info) && info.Cursor == LoadCursorW(IntPtr.Zero, new IntPtr(id));
+ }
+ public static IntPtr HitWindow(int x,int y) { return WindowFromPoint(new Point { X=x, Y=y }); }
 
  [StructLayout(LayoutKind.Sequential)] public struct Rect {
    public int Left,Top,Right,Bottom;
@@ -105,6 +116,19 @@ function Assert-Geometry([IntPtr]$window) {
     }
 }
 
+function Assert-Cursor([IntPtr]$window, [int]$x, [int]$y, [int]$id) {
+    $r = [FenceMoveCheck]::Bounds($window)
+    $sx = $r.Left + $x
+    $sy = $r.Top + $y
+    if (![FenceMoveCheck]::SetCursorPos($sx, $sy)) { throw 'Cannot move isolated test cursor' }
+    $deadline = [DateTime]::UtcNow.AddSeconds(2)
+    do {
+        Start-Sleep -Milliseconds 30
+        if ([FenceMoveCheck]::CursorMatches($id)) { return }
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw "Wrong cursor at $x,$y, expected $id; window=$window; hit=$([FenceMoveCheck]::HitWindow($sx,$sy))"
+}
+
 function Drag-From([IntPtr]$window, [int]$x, [int]$y, [int]$dx, [int]$dy) {
     [FenceMoveCheck]::Mouse($window, 0x201, $x, $y)
     [FenceMoveCheck]::Mouse($window, 0x200, ($x + $dx), ($y + $dy))
@@ -155,22 +179,57 @@ try {
         'fallback_move_preserved_history_and_restart=True'
         return
     }
+    $margin = [int](8 * $scale)
+    $inside = [int](6 * $scale)
+    $cursorIds = @{ N=32645; NE=32643; E=32644; SE=32642; S=32645; SW=32643; W=32644; NW=32642 }
+    if ($CursorFeedback) {
+        $r = [FenceMoveCheck]::Bounds($window)
+        Assert-Cursor $window ($margin - 1) ($r.Height / 2) 32644
+        Assert-Cursor $window $margin ($r.Height / 2) 32512
+        Assert-Cursor $window ($r.Width - $margin) ($r.Height / 2) 32644
+        Assert-Cursor $window ($r.Width - $margin - 1) ($r.Height / 2) 32512
+        Assert-Cursor $window ($r.Width / 2) ($margin - 1) 32645
+        Assert-Cursor $window ($r.Width / 2) $margin 32512
+        Assert-Cursor $window ($r.Width / 2) ($r.Height - $margin) 32645
+        Assert-Cursor $window ($r.Width / 2) ($r.Height - $margin - 1) 32512
+    }
     foreach ($dir in 'N','NE','E','SE','S','SW','W','NW') {
         $r = [FenceMoveCheck]::Bounds($window)
-        $x = if ($dir.Contains('W')) { 1 } elseif ($dir.Contains('E')) { $r.Width - 2 } else { $r.Width / 2 }
-        $y = if ($dir.Contains('N')) { 1 } elseif ($dir.Contains('S')) { $r.Height - 2 } else { $r.Height / 2 }
+        $x = if ($dir.Contains('W')) { $inside } elseif ($dir.Contains('E')) { $r.Width - $inside - 1 } else { $r.Width / 2 }
+        $y = if ($dir.Contains('N')) { $inside } elseif ($dir.Contains('S')) { $r.Height - $inside - 1 } else { $r.Height / 2 }
         $dx = if ($dir.Contains('W')) { -16 * $scale } elseif ($dir.Contains('E')) { 16 * $scale } else { 0 }
         $dy = if ($dir.Contains('N')) { -16 * $scale } elseif ($dir.Contains('S')) { 16 * $scale } else { 0 }
-        Drag-From $window $x $y $dx $dy
+        if ($CursorFeedback) { Assert-Cursor $window $x $y $cursorIds[$dir] }
+        if ($CursorFeedback) {
+            [FenceMoveCheck]::Mouse($window, 0x201, $x, $y)
+            [FenceMoveCheck]::Mouse($window, 0x200, ($x + $dx), ($y + $dy))
+            if (![FenceMoveCheck]::CursorMatches($cursorIds[$dir])) { throw "Captured resize cursor changed: $dir" }
+            [FenceMoveCheck]::Mouse($window, 0x202, $x, $y)
+        } else {
+            Drag-From $window $x $y $dx $dy
+        }
         $window = Wait-Hwnd $proc 'DeskKit.DesktopFence' $window
         $next = [FenceMoveCheck]::Bounds($window)
-        if (($dx -ne 0 -and $r.Width -eq $next.Width) -or ($dy -ne 0 -and $r.Height -eq $next.Height)) {
+        if (($dx -ne 0 -and $r.Width -eq $next.Width) -or ($dy -ne 0 -and $r.Height -eq $next.Height) -or
+            ($dx -eq 0 -and $r.Width -ne $next.Width) -or ($dy -eq 0 -and $r.Height -ne $next.Height)) {
             throw "缩放 $dir 失败 $r -> $next"
         }
         Assert-Geometry $window
         "resize_and_saved=$dir $next"
     }
 
+    if ($CursorFeedback) {
+        'eight_direction_cursors_and_inner_boundary=True'
+        Invoke-CommandMessage $window 4
+        $window = Wait-Hwnd $proc 'DeskKit.DesktopFence' $window
+        $r = [FenceMoveCheck]::Bounds($window)
+        Assert-Cursor $window $inside ($r.Height / 2) 32644
+        Assert-Cursor $window ($r.Width / 2) $inside 32512
+        Assert-Cursor $window ($r.Width - $inside - 1) ($r.Height - $inside - 1) 32644
+        Invoke-CommandMessage $window 4
+        $window = Wait-Hwnd $proc 'DeskKit.DesktopFence' $window
+        'collapsed_only_horizontal=True'
+    }
     $prior = [FenceMoveCheck]::Bounds($window)
     $beforeCancel = Get-Content -LiteralPath $layout -Raw
     [FenceMoveCheck]::Mouse($window,0x201,(30 * $scale),(15 * $scale))
@@ -202,6 +261,10 @@ try {
     if (!(Read-FenceLayout).fences[0].is_locked) { throw '锁定状态未保存' }
     $locked = [FenceMoveCheck]::Bounds($window)
     $scale = [FenceMoveCheck]::GetDpiForWindow($window) / 96.0
+    if ($CursorFeedback) {
+        Assert-Cursor $window ($locked.Width - $inside - 1) ($locked.Height - $inside - 1) 32512
+        'locked_cursor_arrow=True'
+    }
     $beforeLockedDrag = Get-Content -LiteralPath $layout -Raw
     Drag-From $window (32 * $scale) (14 * $scale) (32 * $scale) (32 * $scale)
     Drag-From $window ($locked.Width - 2) ($locked.Height - 2) (16 * $scale) (16 * $scale)

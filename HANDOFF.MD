@@ -1,5 +1,9 @@
 # 工程交接
 
+## 2026-12-22 格子缩放热区
+
+- 分层格子通过客户区捕获实现缩放，系统窗口边框尺寸不能表征客户区交互热区。统一以 8 DIP 命中、WM_SETCURSOR 与按下共用方向，原生子控件边缘 WM_NCHITTEST 返回 HTTRANSPARENT，内部按钮保留。纯几何矩阵覆盖 96/120/144/168/192 DPI 共 810 组。隔离沙盒用 `tests/smoke/fence-position.ps1 -Exe <发布程序> -CursorFeedback` 核对真实光标、捕获中方向、锁定和折叠及保存矩形，物理鼠标证据待主控复验。
+
 ## 2026-12-22 运行中升级 MSI
 
 - 发现安装成功但桌面菜单设置返回 2、托盘消失时，查 RestartManager 10006 的 Pid 与安装前进程。磁盘版本不代表仍在运行的旧映像。MSI 在 InstallValidate 前按当前会话、安装路径和 PID 对挂载的 DeskKit.DesktopHost 子窗口发 WM_CLOSE，等待进程退出；同类顶层窗口只是显示观察器。不要单独关闭托盘。

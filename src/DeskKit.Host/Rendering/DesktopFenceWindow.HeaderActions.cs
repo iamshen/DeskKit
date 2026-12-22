@@ -221,6 +221,8 @@ public sealed unsafe partial class DesktopFenceWindow
 
         switch (message)
         {
+            case 0x0084 when window.OnResizeEdge(parameter): // WM_NCHITTEST
+                return -1; // HTTRANSPARENT: let the parent fence receive its resize edge.
             case 0x000F: // WM_PAINT
                 ValidateRect(control, 0);
                 return 0;

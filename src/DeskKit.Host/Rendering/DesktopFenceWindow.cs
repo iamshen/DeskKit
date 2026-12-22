@@ -520,12 +520,14 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
         if (!Windows.TryGetValue(hwnd, out var window))
             return DefWindowProcW(hwnd, message, wParam, lParam);
 
-        if (window.HandleFileDrag(message, wParam, lParam) || window.HandleRollupMessage(message, wParam, lParam) || window.HandleTabMessage(message, wParam, lParam) ||
-            window.HandlePositionMessage(message, wParam, lParam))
+        if (window.HandleFileDrag(message, wParam, lParam) || window.HandleRollupMessage(message, wParam, lParam) ||
+            window.HandlePositionMessage(message, wParam, lParam) || window.HandleTabMessage(message, wParam, lParam))
             return 0;
 
         switch (message)
         {
+            case 0x0020 when window.SetPositionCursor(wParam, lParam): // WM_SETCURSOR
+                return 1;
             case 0x0010: // WM_CLOSE
                 if (window.standalone)
                     PostQuitMessage(0);

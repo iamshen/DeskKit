@@ -85,7 +85,8 @@ public sealed unsafe partial class DesktopFenceWindow
         if (x < 0 || x >= width || y < 0 || y >= height || y * 96f / dpi >= FenceTokens.Header)
             return false;
 
-        CollapseRequested();
+        if (ResizeEdge(new Point { X = x, Y = y }) == FenceDrag.Edge.Move)
+            CollapseRequested();
         return true;
     }
 }
