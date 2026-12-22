@@ -1,0 +1,86 @@
+PASS MSI signed-install exit 0 in 3.9701022s
+PASS identity version 1.0.22.0 registered
+PASS identity and legacy suppression owned by installed executable
+handler owners: dllhost:6644
+PASS module sampled only in COM surrogate
+DeskKit PID=6804 command="C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe" --desktop-menu-action new-note package=DeskKit.PrimaryMenu_1.0.22.0_x64__t59dwjvmvwmmp
+Note windows: HWND=327728 visible=True rect=80,80,400,320 center=240,200 hitHWND=262824 hitWithinNote=True screenRGB=#9ABCD5 PrintWindowRGB=#000000;
+PASS native note center visible and hit-tested
+Cold clicked note rows [{"Id":"fe044dfa1ed5422a8c3794a9b809ec5f","Title":"\u4FBF\u7B7E","Markdown":"","Images":[],"Bounds":{"Display":"\\\\.\\DISPLAY1","X":80,"Y":80,"Width":320,"Height":240},"ColorPreset":"warm_yellow","FontSize":14,"Opacity":0.95,"Topmost":false,"Collapsed":false,"EdgeAutoHide":false,"Deleted":false}]
+PASS clicked cold note persisted
+PASS host tray exists
+PASS settings menu and save controls available
+PASS settings initial state 1
+PASS checkbox screen bounds
+PASS save screen bounds
+Checkbox changed to 0
+Settings closed in 0.3218513s
+
+
+DeskKitRegistration    : 1
+MUIVerb                : DeskKit 桌匣
+ExtendedSubCommandsKey : DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSu
+                         bCommandsKey
+ModernEnabled          : 0
+LegacyDisable          :
+PSPath                 : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\
+                         Software\Classes\DesktopBackground\Shell\DeskKit.Deskt
+                         opMenu
+PSParentPath           : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\
+                         Software\Classes\DesktopBackground\Shell
+PSChildName            : DeskKit.DesktopMenu
+PSDrive                : HKCU
+PSProvider             : Microsoft.PowerShell.Core\Registry
+
+
+
+
+PASS modern and legacy commands hidden by owned registration
+PASS identity 1.0.22.0 retained while commands hidden
+PASS MSI signed-upgrade-disabled exit 0 in 3.6266599s
+
+
+DeskKitRegistration    : 1
+MUIVerb                : DeskKit 桌匣
+ExtendedSubCommandsKey : DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSu
+                         bCommandsKey
+ModernEnabled          : 0
+LegacyDisable          :
+PSPath                 : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\
+                         Software\Classes\DesktopBackground\Shell\DeskKit.Deskt
+                         opMenu
+PSParentPath           : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\
+                         Software\Classes\DesktopBackground\Shell
+PSChildName            : DeskKit.DesktopMenu
+PSDrive                : HKCU
+PSProvider             : Microsoft.PowerShell.Core\Registry
+
+
+
+
+PASS modern and legacy commands hidden by owned registration
+PASS identity 1.0.23.0 retained while commands hidden
+PASS host tray exists
+PASS settings menu and save controls available
+PASS settings initial state 0
+PASS checkbox screen bounds
+PASS save screen bounds
+Checkbox changed to 1
+Settings closed in 0.3256717s
+PASS identity version 1.0.23.0 registered
+PASS identity and legacy suppression owned by installed executable
+PASS MSI signed-uninstall exit 0 in 2.2964983s
+PASS menu registration absent
+PASS identity package absent
+PASS identity ownership marker cleared
+PASS identity files removed
+PASS installed executable removed
+PASS signed MSI lifecycle
+PASS MSI untrusted-install exit 0 in 6.781022s
+PASS untrusted MSIX falls back to the classic menu
+PASS untrusted MSIX not registered
+PASS MSI untrusted-uninstall exit 0 in 0.7385106s
+PASS menu registration absent
+PASS identity package absent
+PASS identity ownership marker cleared
+PASS identity files removed

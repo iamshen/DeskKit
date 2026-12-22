@@ -53,7 +53,7 @@ def installed_commands(app):
     current = registrations()
     assert current["startup"] == f'"{app}"', current
     assert current["desktop_group"] and mouse.registered_for(app), current
-    assert len(current["desktop_commands"]) == 8
+    assert len(current["desktop_commands"]) in (8, 10)
     assert all(command.startswith(f'"{app}" --desktop-menu-action ') for command in current["desktop_commands"].values())
     return current
 
@@ -69,8 +69,8 @@ def set_shell_options(app, enabled):
             probe.wait_for(lambda: all(probe.visible(window) for window in (dialog, startup, menu, save)),
                            "Installed Settings controls did not appear")
             for control in (startup, menu):
-                assert send(control, 0xF0, 0, 0) == int(not enabled)
-                mouse.click(control)
+                if send(control, 0xF0, 0, 0) != int(enabled):
+                    mouse.click(control)
                 probe.wait_for(lambda: send(control, 0xF0, 0, 0) == int(enabled), "Click did not change the option")
             mouse.click(save)
             probe.wait_for(lambda: not is_window(dialog), "Installed Settings did not save")
@@ -135,6 +135,8 @@ def run_candidate(args, app, data):
     assert not app.exists() and saved == file_hashes(data)
 
     msi(args.upgrade, "/i", args.output.parent / "fixed-reinstall.log")
+    if mouse.registration_exists():
+        set_shell_options(app, False)
     portable = Path.home() / "DeskKit different copy"
     portable.mkdir()
     with ZipFile(args.portable) as package:

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+ xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+ xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+ xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+ xmlns:desktop10="http://schemas.microsoft.com/appx/manifest/desktop/windows10/10"
+ xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+ xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+ IgnorableNamespaces="uap uap10 desktop4 desktop10 com rescap">
+ <Identity Name="DeskKit.PrimaryMenuProbe" Publisher="CN=DeskKit Primary Menu Sandbox Probe" Version="1.0.0.0" ProcessorArchitecture="x64"/>
+ <Properties>
+   <DisplayName>桌匣</DisplayName>
+   <PublisherDisplayName>DeskKit Sandbox Probe</PublisherDisplayName>
+   <Logo>Assets\StoreLogo.png</Logo>
+   <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+ </Properties>
+ <Resources><Resource Language="zh-cn"/></Resources>
+ <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22621.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+ <Applications>
+  <Application Id="DeskKit" Executable="DeskKit.exe" uap10:RuntimeBehavior="win32App" uap10:TrustLevel="mediumIL">
+   <uap:VisualElements DisplayName="桌匣" Description="桌匣" BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
+   <Extensions>
+    <com:Extension Category="windows.comServer">
+     <com:ComServer>
+      <com:SurrogateServer DisplayName="DeskKit Desktop Menu">
+       <com:Class Id="ba603162-dd2f-4e86-9940-f899065390ad" Path="DeskKit.DesktopPrimaryMenu.dll" ThreadingModel="STA" />
+      </com:SurrogateServer>
+     </com:ComServer>
+    </com:Extension>
+    <desktop4:Extension Category="windows.fileExplorerContextMenus">
+     <desktop4:FileExplorerContextMenus>
+      <desktop10:ItemType Type="DesktopBackground">
+       <desktop10:Verb Id="DeskKitDesktopMenu" Clsid="ba603162-dd2f-4e86-9940-f899065390ad"/>
+      </desktop10:ItemType>
+     </desktop4:FileExplorerContextMenus>
+    </desktop4:Extension>
+   </Extensions>
+  </Application>
+ </Applications>
+ <Capabilities><rescap:Capability Name="runFullTrust"/><rescap:Capability Name="unvirtualizedResources"/></Capabilities>
+</Package>

@@ -22,7 +22,20 @@ try {
     if ($cli.Count -ne 1) { throw 'Expected exactly one extracted CLI' }
     $actual = @(Get-ChildItem -LiteralPath $cli[0].DirectoryName -File | Sort-Object Name | ForEach-Object Name)
     $expected = @('DeskKit.exe','DeskKit.Guard.exe','deskkit-cli.exe','e_sqlite3.dll') | Sort-Object
-    if (Compare-Object $actual $expected) { throw 'Unexpected installed payload' }
+    $identity = @('DeskKit.DesktopPrimaryMenu.dll','DeskKit.PrimaryMenu.msix')
+    $usesIdentity = $actual -contains 'DeskKit.PrimaryMenu.msix'
+    $expectedFiles = if ($usesIdentity) { ($expected + $identity) | Sort-Object } else { $expected }
+    if (Compare-Object $actual $expectedFiles) { throw 'Unexpected installed payload' }
+    if ($usesIdentity) {
+        $assets = @('StoreLogo.png','Square150x150Logo.png','Square44x44Logo.png') | Sort-Object
+        $actualAssets = @(Get-ChildItem -LiteralPath (Join-Path $cli[0].DirectoryName 'Assets') -File | ForEach-Object Name | Sort-Object)
+        if (Compare-Object $actualAssets $assets) { throw 'Unexpected desktop menu identity assets' }
+        $identityArchive = [IO.Compression.ZipFile]::OpenRead((Join-Path $cli[0].DirectoryName 'DeskKit.PrimaryMenu.msix'))
+        try {
+            if (!$identityArchive.GetEntry('AppxSignature.p7x')) { throw 'Unsigned identity embedded in MSI' }
+        } finally { $identityArchive.Dispose() }
+        'PASS: optional desktop menu identity components and signature present'
+    }
     if ($Portable) {
         $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Portable).Path)
         try {

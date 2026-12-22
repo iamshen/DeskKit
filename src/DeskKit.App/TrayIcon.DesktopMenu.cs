@@ -12,6 +12,8 @@ internal sealed unsafe partial class TrayIcon
     private RegistryKey? desktopMenuClasses;
     private bool desktopMenuRunning;
 
+    public Action<nint>? OpenRecent { private get; set; }
+
     public bool HasDesktopMenu => desktopMenu is not null;
 
     public void AttachDesktopMenu(DesktopMenuMailbox mailbox, RegistryKey? isolatedClasses = null)
@@ -32,6 +34,11 @@ internal sealed unsafe partial class TrayIcon
         {
             while (desktopMenu is not null && desktopMenu.TryTake(out var action))
             {
+                if (action == DesktopMenuAction.OpenRecent)
+                {
+                    OpenRecent?.Invoke(window);
+                    continue;
+                }
                 Command(action switch
                 {
                     DesktopMenuAction.Organize => OrganizeCommand,
@@ -40,6 +47,7 @@ internal sealed unsafe partial class TrayIcon
                     DesktopMenuAction.NewNote => NoteCommand,
                     DesktopMenuAction.ToggleVisibility => ToggleFencesCommand,
                     DesktopMenuAction.OpenSearch => SearchCommand,
+                    DesktopMenuAction.OpenCalendar => CalendarCommand,
                     DesktopMenuAction.OpenSettings => SettingsCommand,
                     DesktopMenuAction.Exit => ExitCommand,
                     _ => 0u
@@ -91,7 +99,16 @@ internal sealed unsafe partial class TrayIcon
             Registry.CurrentUser.OpenSubKey(DesktopMenuRegistration.CurrentUserClasses, writable: true);
         if (classes is null)
             return;
-        SetRegistration(classes, enabled);
+        string executable = Environment.ProcessPath ?? string.Empty;
+        if (enabled)
+        {
+            SetRegistration(classes, true);
+            DesktopMenuIdentity.ApplyVisibility(classes, executable);
+        }
+        else if (DesktopMenuIdentity.OwnsInstalledIdentity(executable))
+            DesktopMenuRegistration.HideModern(classes);
+        else
+            SetRegistration(classes, false);
         DesktopMenuRegistration.NotifyShell();
     }
 

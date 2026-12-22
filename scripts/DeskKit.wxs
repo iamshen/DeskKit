@@ -1,4 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?ifndef DesktopMenuIdentity?>
+  <?define DesktopMenuIdentity=0?>
+  <?endif?>
   <Package Name="DeskKit 桌匣" Manufacturer="DeskKit" Language="2052" Codepage="936"
            Version="$(var.ProductVersion)" Scope="perUser" InstallerVersion="500"
            UpgradeCode="6D326D1A-302E-4B65-8365-67082DF71C05">
@@ -9,7 +12,13 @@
                  Sequence="execute" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     <CustomAction Id="RemoveOwnedShellRegistration" BinaryRef="ShellCleanup" DllEntry="RemoveOwnedShellRegistration"
                   Execute="commit" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="EnableNewDesktopMenu" FileRef="App" ExeCommand="--install-desktop-menu"
+                  Execute="commit" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="UpdateDesktopMenu" FileRef="App" ExeCommand="--upgrade-desktop-menu"
+                  Execute="commit" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
+      <Custom Action="UpdateDesktopMenu" Before="InstallFinalize" Condition="NOT REMOVE AND (Installed OR WIX_UPGRADE_DETECTED)" />
+      <Custom Action="EnableNewDesktopMenu" Before="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
       <Custom Action="RemoveOwnedShellRegistration" Before="InstallFinalize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
     <StandardDirectory Id="LocalAppDataFolder">
@@ -24,10 +33,32 @@
             <Shortcut Id="StartDeskKit" Directory="ProgramMenuFolder" Name="桌匣" Target="[#App]" WorkingDirectory="InstallDir" />
             <RemoveFolder Id="RemoveInstallDir" Directory="InstallDir" On="uninstall" />
           </Component>
+          <?if $(var.DesktopMenuIdentity) = 1 ?>
+          <Component Id="DesktopMenuIdentity" Guid="C8DE2EDE-B6EE-43AD-9465-3835D0F48330">
+            <RegistryValue Root="HKCU" Key="Software\DeskKit\Installer" Name="IdentityPayload" Type="integer" Value="1" KeyPath="yes" />
+            <File Name="DeskKit.PrimaryMenu.msix" Source="$(var.Payload)\DeskKit.PrimaryMenu.msix" />
+            <File Name="DeskKit.DesktopPrimaryMenu.dll" Source="$(var.Payload)\DeskKit.DesktopPrimaryMenu.dll" />
+          </Component>
+          <Directory Id="DesktopMenuAssets" Name="Assets">
+            <Component Id="DesktopMenuLogoAssets" Guid="6D0DC3D6-AA67-4946-8D96-9518FC6B86F7">
+              <RegistryValue Root="HKCU" Key="Software\DeskKit\Installer" Name="IdentityAssets" Type="integer" Value="1" KeyPath="yes" />
+              <File Source="$(var.Payload)\Assets\StoreLogo.png"/>
+              <File Source="$(var.Payload)\Assets\Square150x150Logo.png"/>
+              <File Source="$(var.Payload)\Assets\Square44x44Logo.png"/>
+              <RemoveFolder Id="RemoveMenuAssets" On="uninstall"/>
+            </Component>
+          </Directory>
+          <?endif?>
         </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
-    <Feature Id="DeskKit" Title="桌匣"><ComponentRef Id="NativePrograms" /></Feature>
+    <Feature Id="DeskKit" Title="桌匣">
+      <ComponentRef Id="NativePrograms"/>
+      <?if $(var.DesktopMenuIdentity) = 1 ?>
+      <ComponentRef Id="DesktopMenuIdentity"/>
+      <ComponentRef Id="DesktopMenuLogoAssets"/>
+      <?endif?>
+    </Feature>
   </Package>
 </Wix>

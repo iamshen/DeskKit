@@ -7,6 +7,7 @@
 static const WCHAR start_key[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 static const WCHAR menu_key[] = L"Software\\Classes\\DesktopBackground\\Shell";
 static const WCHAR group_name[] = L"DeskKit.DesktopMenu";
+static const WCHAR identity_key[] = L"Software\\DeskKit\\DesktopMenuIdentity";
 static const WCHAR verb_prefix[] = L" --desktop-menu-action ";
 static const REGSAM change_access = KEY_READ | KEY_WRITE | DELETE;
 
@@ -116,6 +117,87 @@ done:
     return Missing(status) ? ERROR_SUCCESS : status;
 }
 
+
+static BOOL IsPackageName(const WCHAR *name)
+{
+    const WCHAR prefix[] = L"DeskKit.PrimaryMenu_";
+    if (wcsncmp(name, prefix, ARRAYSIZE(prefix) - 1) != 0) return FALSE;
+    for (; *name; ++name) {
+        if ((*name < L'a' || *name > L'z') && (*name < L'A' || *name > L'Z') &&
+            (*name < L'0' || *name > L'9') && *name != L'.' && *name != L'_' && *name != L'-')
+            return FALSE;
+    }
+    return TRUE;
+}
+
+static LSTATUS RemoveIdentity(HKEY user, const WCHAR *app)
+{
+    HKEY marker;
+    LSTATUS status = RegOpenKeyExW(user, identity_key, 0, change_access, &marker);
+    if (Missing(status)) return ERROR_SUCCESS;
+    if (status != ERROR_SUCCESS) return status;
+    BOOL cleared = FALSE;
+    WCHAR app_path[32768];
+    DWORD size = sizeof(app_path);
+    status = RegGetValueW(marker, NULL, L"AppPath", RRF_RT_REG_SZ, NULL, app_path, &size);
+    if (Missing(status)) {
+        DWORD subkeys = 0, values = 0;
+        if (RegQueryInfoKeyW(marker, NULL, NULL, NULL, &subkeys, NULL, NULL,
+            &values, NULL, NULL, NULL, NULL) == ERROR_SUCCESS)
+            cleared = subkeys == 0 && values == 0;
+    }
+    if (status == ERROR_SUCCESS && CompareStringOrdinal(app, -1, app_path, -1, TRUE) == CSTR_EQUAL) {
+        WCHAR package[256];
+        size = sizeof(package);
+        status = RegGetValueW(marker, NULL, L"PackageFullName", RRF_RT_REG_SZ, NULL, package, &size);
+        if (status == ERROR_SUCCESS && IsPackageName(package)) {
+            WCHAR command[1024], powershell[MAX_PATH];
+            UINT length = GetSystemDirectoryW(powershell, ARRAYSIZE(powershell));
+            if (!length || length >= ARRAYSIZE(powershell) - 50) {
+                status = ERROR_INVALID_DATA;
+                goto done;
+            }
+            wcscat_s(powershell, ARRAYSIZE(powershell), L"\\WindowsPowerShell\\v1.0\\powershell.exe");
+            if (swprintf_s(command, ARRAYSIZE(command),
+                L"\"%ls\" -NoProfile -NonInteractive -Command \"$ErrorActionPreference='Stop'; "
+                L"Get-AppxPackage -Name DeskKit.PrimaryMenu | Where-Object PackageFullName -eq '%ls' | Remove-AppxPackage; "
+                L"if (Get-AppxPackage -Name DeskKit.PrimaryMenu | Where-Object PackageFullName -eq '%ls') { exit 1 }\"",
+                powershell, package, package) < 0) {
+                status = ERROR_INVALID_DATA;
+                goto done;
+            }
+
+            STARTUPINFOW startup = { 0 };
+            startup.cb = sizeof(startup);
+            PROCESS_INFORMATION process = { 0 };
+            if (!CreateProcessW(powershell, command, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &startup, &process)) {
+                status = GetLastError();
+                goto done;
+            }
+            DWORD wait = WaitForSingleObject(process.hProcess, 120000);
+            DWORD exit_code = 1;
+            if (wait == WAIT_OBJECT_0) GetExitCodeProcess(process.hProcess, &exit_code);
+            else if (wait == WAIT_TIMEOUT) TerminateProcess(process.hProcess, 1);
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+            if (wait == WAIT_OBJECT_0 && exit_code == 0) {
+                LSTATUS package_status = RegDeleteValueW(marker, L"PackageFullName");
+                status = RegDeleteValueW(marker, L"AppPath");
+                if (status == ERROR_SUCCESS && package_status == ERROR_SUCCESS) {
+                    DWORD subkeys = 0, values = 0;
+                    if (RegQueryInfoKeyW(marker, NULL, NULL, NULL, &subkeys, NULL, NULL,
+                        &values, NULL, NULL, NULL, NULL) == ERROR_SUCCESS)
+                        cleared = subkeys == 0 && values == 0;
+                }
+            } else status = wait == WAIT_TIMEOUT ? ERROR_TIMEOUT : ERROR_INSTALL_FAILURE;
+        }
+    }
+done:
+    RegCloseKey(marker);
+    if (cleared) status = RegDeleteKeyW(user, identity_key);
+    return Missing(status) ? ERROR_SUCCESS : status;
+}
+
 __declspec(dllexport) UINT __stdcall RemoveOwnedShellRegistration(MSIHANDLE install)
 {
     if (!MsiGetMode(install, MSIRUNMODE_COMMIT)) return ERROR_SUCCESS;
@@ -131,13 +213,15 @@ __declspec(dllexport) UINT __stdcall RemoveOwnedShellRegistration(MSIHANDLE inst
     if (user_status != ERROR_SUCCESS) return (UINT)user_status;
     LSTATUS startup_status = RemoveStartup(user, app);
     LSTATUS menu_status = RemoveDesktopMenu(user, app);
+    LSTATUS identity_status = RemoveIdentity(user, app);
     RegCloseKey(user);
-    if (startup_status != ERROR_SUCCESS || menu_status != ERROR_SUCCESS) {
-        MSIHANDLE message = MsiCreateRecord(2);
+    if (startup_status != ERROR_SUCCESS || menu_status != ERROR_SUCCESS || identity_status != ERROR_SUCCESS) {
+        MSIHANDLE message = MsiCreateRecord(3);
         if (message) {
-            MsiRecordSetStringW(message, 0, L"DeskKit shell cleanup: startup status [1], desktop menu status [2].");
+            MsiRecordSetStringW(message, 0, L"DeskKit shell cleanup: startup status [1], desktop menu status [2], identity status [3].");
             MsiRecordSetInteger(message, 1, startup_status);
             MsiRecordSetInteger(message, 2, menu_status);
+            MsiRecordSetInteger(message, 3, identity_status);
             MsiProcessMessage(install, INSTALLMESSAGE_INFO, message);
             MsiCloseHandle(message);
         }

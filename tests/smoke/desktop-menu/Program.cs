@@ -41,17 +41,27 @@ try
     Check(!DesktopMenuRegistration.IsEnabled(classes), "Initial group state");
     Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup does not opt in");
     DesktopMenuRegistration.Disable(classes);
+    Check(DesktopMenuRegistration.EnableNewInstallation(classes, executable, DesktopMenuActions.Verbs), "New install defaults on");
+    Check(!DesktopMenuRegistration.EnableNewInstallation(classes, executable, DesktopMenuActions.Verbs), "Repeated install leaves the group intact");
+    DesktopMenuRegistration.Disable(classes);
     using (var unowned = classes.CreateSubKey(groupPath))
     {
         unowned.SetValue("MUIVerb", "Other application");
         Reject(() => DesktopMenuRegistration.Enable(classes, executable, DesktopMenuActions.Verbs));
+        Check(!DesktopMenuRegistration.EnableNewInstallation(classes, executable, DesktopMenuActions.Verbs), "New install preserves another owner");
         Reject(() => DesktopMenuRegistration.Disable(classes));
         Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup preserves an unowned group");
         Check(unowned.GetValue("MUIVerb") as string == "Other application", "Preserve an unowned group");
     }
     classes.DeleteSubKeyTree(groupPath);
 
-    var previousVerbs = DesktopMenuActions.Verbs.Where(verb => verb.Name != "new-note").ToArray();
+    DesktopMenuVerb[] previousVerbs =
+    [
+        new("organize", "一键整理桌面"), new("new-fence", "新建格子"),
+        new("map-folder", "映射文件夹到桌面"), new("new-note", "新建桌面便签"),
+        new("toggle-visibility", "隐藏或显示桌面图标"), new("search", "快捷搜索"),
+        new("settings", "设置中心"), new("exit", "退出并恢复原生桌面")
+    ];
     DesktopMenuRegistration.Enable(classes, Path.Combine(Path.GetTempPath(), "DeskKit Portable", "DeskKit.exe"), previousVerbs);
     Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup preserves another DeskKit installation");
     DesktopMenuRegistration.Enable(classes, executable, previousVerbs);
@@ -59,15 +69,36 @@ try
     {
         disabled.SetValue("LegacyDisable", string.Empty);
         Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup honors a disabled group");
+        Check(!DesktopMenuRegistration.EnableNewInstallation(classes, executable, DesktopMenuActions.Verbs), "New install preserves a disabled group");
         disabled.DeleteValue("LegacyDisable");
     }
 
-    Check(DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup adds the new note menu to an enabled installation");
+    Check(DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup updates the reordered commands of an enabled installation");
     using (var legacy = classes.OpenSubKey(groupPath, writable: true)!)
         legacy.DeleteValue("ExtendedSubCommandsKey");
     Check(DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Startup repairs a missing Explorer cascade reference");
     Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs), "Current registration remains untouched");
     Check(DesktopMenuRegistration.IsEnabled(classes), "Group is enabled");
+    DesktopMenuRegistration.SetModern(classes, true);
+    Check(DesktopMenuRegistration.IsEnabled(classes), "Modern registration keeps enabled user state");
+    using (var modern = classes.OpenSubKey(groupPath)!)
+        Check(modern.GetValue("ModernEnabled") is 1 && modern.GetValue("LegacyDisable") is not null,
+            "Modern entry suppresses duplicate legacy registration");
+    Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs),
+        "Modern state with current commands remains unchanged");
+    DesktopMenuRegistration.HideModern(classes);
+    Check(!DesktopMenuRegistration.IsEnabled(classes), "Disabled identity has no visible menu");
+    Check(!DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs),
+        "Upgrade refresh respects the disabled modern menu");
+    using (var hidden = classes.OpenSubKey(groupPath)!)
+        Check(hidden.GetValue("ModernEnabled") is 0 && hidden.GetValue("LegacyDisable") is not null,
+            "Disable hides both primary and classic variants without removing the package");
+    DesktopMenuRegistration.SetModern(classes, true);
+    Check(DesktopMenuRegistration.IsEnabled(classes), "Reenable restores the primary identity state");
+    DesktopMenuRegistration.SetModern(classes, false);
+    using (var fallback = classes.OpenSubKey(groupPath)!)
+        Check(fallback.GetValue("ModernEnabled") is null && fallback.GetValue("LegacyDisable") is null,
+            "Legacy fallback is available if package registration fails");
     var commands = new List<(string Arguments, DesktopMenuAction Action)>();
     using (var group = classes.OpenSubKey(groupPath) ?? throw new InvalidOperationException("Missing group"))
     using (var menu = group.OpenSubKey(@"ExtendedSubCommandsKey\Shell") ?? throw new InvalidOperationException("Missing submenu"))
@@ -86,6 +117,7 @@ try
             string arguments = $"{DesktopMenuRegistration.ActionSwitch} {verb.Name}";
             Check(itemNames[index] == $"{index + 1:D2}.{verb.Name}", "Native cascade item order");
             Check(item.GetValue("MUIVerb") as string == verb.Label, "Localized command label");
+            Check((item.GetValue("CommandFlags") is 0x40) == verb.SeparatorAfter, "Menu grouping flag");
             Check(command.GetValue("") as string == $"\"{executable}\" {arguments}", "Exact quoted command line");
             Check(DesktopMenuActions.TryParse(verb.Name, out var action), "Registered verb maps to a host action");
             commands.Add((arguments, action));

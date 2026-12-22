@@ -23,7 +23,32 @@ internal static class Program
         if (args is [RecentShellCommand.Switch])
             return RecentShellCommand.RunWorker();
 
+        if (args is ["--install-desktop-menu"] or ["--upgrade-desktop-menu"])
+            return InstallDesktopMenu(args[0] == "--install-desktop-menu");
+
         return DesktopUiThread.Run(() => Run(args));
+    }
+
+    private static int InstallDesktopMenu(bool newInstallation)
+    {
+        try
+        {
+            using var classes = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(DesktopMenuRegistration.CurrentUserClasses);
+            string executable = Environment.ProcessPath ?? string.Empty;
+            if (newInstallation)
+                DesktopMenuRegistration.EnableNewInstallation(classes, executable, DesktopMenuActions.Verbs);
+            bool enabled = DesktopMenuRegistration.EnabledFor(classes, executable, DesktopMenuActions.Verbs);
+            if (enabled)
+                DesktopMenuRegistration.RefreshEnabled(classes, executable, DesktopMenuActions.Verbs);
+            DesktopMenuIdentity.ApplyInstalledPayload(classes, executable, enabled);
+            DesktopMenuRegistration.NotifyShell();
+            return 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException)
+        {
+            Console.Error.WriteLine(error.Message);
+            return 1;
+        }
     }
 
     private static int Run(string[] args)
@@ -292,6 +317,7 @@ internal sealed class MountedDesktop : IDisposable
                 tray.EnableCalendarReminders(dataDirectory);
                 tray.EnableTodoReminders(dataDirectory);
                 tray.ConfigureSearch(search.Show, fences.SearchHotkey);
+                tray.OpenRecent = search.ShowRecent;
                 tray.NewNote = notes.Create;
                 tray.ConfigureActionHotkeys(dataDirectory);
                 tray.TimeChanged = calendar.ClockChanged;

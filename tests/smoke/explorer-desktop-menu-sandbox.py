@@ -33,7 +33,7 @@ REGISTRATION = r"Software\Classes\DesktopBackground\Shell\DeskKit.DesktopMenu"
 GROUP = "DeskKit 桌匣"
 NOTE = "新建桌面便签"
 EXIT = "退出并恢复原生桌面"
-EXPECTED_ACTIONS = ["一键整理桌面", "新建格子", "映射文件夹到桌面", NOTE, "隐藏或显示桌面图标", "快捷搜索", "设置中心", EXIT]
+EXPECTED_ACTIONS = ["新建格子", NOTE, "映射文件夹到桌面", "最近文档", "一键整理桌面", "隐藏或显示桌面图标", "快捷搜索", "月历", "设置中心", EXIT]
 VISIBLE_ICONS = {"preference_hidden": False, "list_visible": True}
 HIDDEN_ICONS = {"preference_hidden": True, "list_visible": False}
 
@@ -213,8 +213,14 @@ def registered_for(app):
             assert winreg.QueryValueEx(group, "DeskKitRegistration")[0] == 1
             assert winreg.QueryValueEx(group, "ExtendedSubCommandsKey")[0] == (
                 r"DesktopBackground\Shell\DeskKit.DesktopMenu\ExtendedSubCommandsKey")
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REGISTRATION + r"\ExtendedSubCommandsKey\Shell\04.new-note\command") as cmd:
-            return winreg.QueryValueEx(cmd, "")[0] == f'"{app}" --desktop-menu-action new-note'
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REGISTRATION + r"\ExtendedSubCommandsKey\Shell") as submenu:
+            for index in range(winreg.QueryInfoKey(submenu)[0]):
+                name = winreg.EnumKey(submenu, index)
+                if not name.endswith(".new-note"):
+                    continue
+                with winreg.OpenKey(submenu, name + r"\command") as cmd:
+                    return winreg.QueryValueEx(cmd, "")[0] == f'"{app}" --desktop-menu-action new-note'
+            return False
     except FileNotFoundError:
         return False
 
