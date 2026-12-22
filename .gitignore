@@ -3,6 +3,7 @@
 publish/
 .vs/
 .vscode/
+/openspec/.obsidian/
 *.user
 *.suo
 TestResults/
