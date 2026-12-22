@@ -118,7 +118,7 @@ def icon_brightness(frame, fence, button):
                for row in range(y - delta, y + delta + 1) for col in range(x - delta, x + delta + 1))
 
 
-def exercise(exe, home, mounted):
+def exercise(exe, home, mounted, width):
     folder = home / "files"
     folder.mkdir()
     (folder / "isolated.txt").write_text("Fence header fixture", encoding="utf-8")
@@ -127,7 +127,7 @@ def exercise(exe, home, mounted):
     layout = profile / "layout.json"
     layout.write_text(json.dumps({"version": 2, "theme": {"mode": "dark", "global_opacity": 1}, "displays": [{
         "device_id": "fixture", "resolution": {"width": 1920, "height": 1080}, "fences": [{
-            "id": "header", "title": CAPTION, "rect": {"x": 570, "y": 118, "width": 320, "height": 410},
+            "id": "header", "title": CAPTION, "rect": {"x": 570, "y": 118, "width": width, "height": 410},
             "tabs": [{"tab_id": "folder", "target_path": str(folder), "is_mapped_folder": True}]}]}]}), encoding="utf-8")
     if mounted:
         for source in (exe, exe.with_name("DeskKit.Guard.exe"), *exe.parent.glob("*.dll")):
@@ -160,18 +160,34 @@ def exercise(exe, home, mounted):
     try:
         fence = wait(lambda: current_fence(process), "fence/actions did not render")
         collapse, settings = child(fence, COLLAPSE), child(fence, SETTINGS)
+        buttons = (collapse, child(fence, SEARCH), child(fence, LOCK), child(fence, VIEW), settings)
         assert accessible_buttons(collapse, child(fence, SEARCH), child(fence, LOCK), child(fence, VIEW), settings) == [
             "收起格子", "格内搜索", "锁定格子", "切换到列表视图", "格子设置"]
         scale = get_dpi(fence) / 96
         height = height_of(fence)
-        assert bounds(fence).right - bounds(settings).right == round(10 * scale)
+        origin = bounds(fence)
+        assert abs(origin.right - origin.left - round(width * scale)) <= 1
+        assert origin.right - bounds(settings).right == round(10 * scale)
+        title_width = bounds(collapse).left - origin.left - round(10 * scale)
+        assert title_width >= round(32 * scale) - 1, title_width
+        for left, right in zip(buttons, buttons[1:]):
+            assert bounds(left).right == bounds(right).left, "header button bounds overlap or have a gap"
+        for button in buttons:
+            area = bounds(button)
+            assert round(12 * scale) - 1 <= area.right - area.left <= round(24 * scale) + 1
+            assert area.top - origin.top == round(4 * scale)
 
         def brightness():
             frame = pixels(fence)
-            return [icon_brightness(frame, fence, button) for button in (collapse, settings)]
+            return [icon_brightness(frame, fence, button) for button in buttons]
 
         # The subclass receives native hover messages. PrintWindow reads the composed fence pixels.
         wait(lambda: max(brightness()) < 80, "title icons did not start hidden")
+        frame_width, _, frame_data = pixels(fence)
+        # A visible title has bright pixels inside the space before the first button.
+        assert max(frame_data[(row * frame_width + col) * 4 + 2]
+                   for row in range(round(5 * scale), round(27 * scale))
+                   for col in range(round(10 * scale), bounds(collapse).left - origin.left)) > 150
         assert post(settings, 0x200, 0, 5 | (5 << 16))
         wait(lambda: min(brightness()) > 150, "title icons did not fade into view")
         assert post(settings, 0x2A3, 0, 0)
@@ -183,6 +199,17 @@ def exercise(exe, home, mounted):
             foreground(fence)
             assert post(fence, 0x100, 9, 0)
             wait(lambda: focus_of(fence) == collapse, "Tab did not reach Collapse")
+            wait(lambda: min(brightness()) > 150, "keyboard focus did not reveal all title tools")
+            # Moving focus back to the fence restores the static header, then Tab can reenter.
+            assert post(collapse, 0x100, 9, 0)
+            wait(lambda: focus_of(fence) == buttons[1], "Tab did not reach Search")
+            for button in buttons[1:]:
+                wait(lambda: focus_of(fence) == button, "Tab did not reach the next tool")
+                assert post(button, 0x100, 9, 0)
+            wait(lambda: focus_of(fence) == fence, "Tab did not return to the fence")
+            wait(lambda: max(brightness()) < 80, "title tools remained visible after losing focus")
+            assert post(fence, 0x100, 9, 0)
+            wait(lambda: focus_of(fence) == collapse, "Tab did not reenter the header")
             handle = collapse
             for button in (child(fence, SEARCH), child(fence, LOCK), child(fence, VIEW), settings):
                 assert post(handle, 0x100, 9, 0)
@@ -222,7 +249,7 @@ def exercise(exe, home, mounted):
                 if process.poll() is None:
                     process.terminate()
                     process.wait(timeout=5)
-    print(f"mounted={mounted} DPI={round(scale * 96)} header_glyph_fade=True MSAA_named_pushbuttons=True "
+    print(f"mounted={mounted} DPI={round(scale * 96)} width={width} title_width_px={title_width} header_glyph_fade=True MSAA_named_pushbuttons=True "
           f"native_settings_menu=True collapse_restart_expand=True keyboard_focus_verified={not mounted}")
 
 
@@ -230,13 +257,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, default=root / "DeskKit.App" / publish / "DeskKit.exe")
     parser.add_argument("--mounted", action="store_true", help="Use the real desktop host with an isolated mapped fence")
+    parser.add_argument("--width", type=int, default=320, choices=(140, 320))
     args = parser.parse_args()
     previous_dpi = set_dpi(w.HANDLE(-4))
     assert previous_dpi
     try:
         temp = tempfile.TemporaryDirectory(prefix="DeskKit-header-smoke-")
         try:
-            exercise(args.app, Path(temp.name), args.mounted)
+            exercise(args.app, Path(temp.name), args.mounted, args.width)
         finally:
             for attempt in range(30):
                 try:

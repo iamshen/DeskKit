@@ -70,7 +70,7 @@ public sealed unsafe partial class DesktopFenceWindow
             (headerLayoutWidth, headerLayoutDpi) = (width, dpi);
         }
 
-        bool visible = shown && layout.ButtonWidth >= 12 && rollup.EdgeStrip == FenceRollup.Side.None;
+        bool visible = shown && layout.ButtonWidth >= FenceHeaderActions.MinimumWidth && rollup.EdgeStrip == FenceRollup.Side.None;
         if (visible != headerActionsVisible)
         {
             headerActionsVisible = visible;

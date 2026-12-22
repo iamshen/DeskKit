@@ -6,8 +6,18 @@ namespace DeskKit.Host.Rendering;
 internal readonly record struct FenceHeaderActions(float Width, int Count)
 {
     internal const float Size = 24;
+    internal const float MinimumWidth = 12;
     internal const float Top = (FenceTokens.Header - Size) / 2;
-    internal float ButtonWidth => Math.Clamp((Width - 2 * FenceTokens.HeaderPadding) / Math.Max(1, Count), 0, Size);
+    internal float ButtonWidth
+    {
+        get
+        {
+            float available = Math.Max(0, Width - 2 * FenceTokens.HeaderPadding);
+            int count = Math.Max(1, Count);
+            float withTitle = Math.Clamp((available - FenceTokens.Header) / count, MinimumWidth, Size);
+            return Math.Min(withTitle, available / count);
+        }
+    }
     internal float Left(int index) => Width - FenceTokens.HeaderPadding - (Count - index) * ButtonWidth;
 }
 
@@ -15,15 +25,17 @@ internal sealed unsafe partial class FenceDrawing
 {
     private void DrawHeaderActions(FenceHeaderActions layout, bool collapsed, float opacity, int focused, FenceTokens.Colors colors, bool locked)
     {
+        if (focused >= 0)
+            opacity = 1;
+        if (opacity == 0)
+            return;
         for (int index = 0; index < layout.Count; index++)
         {
-            if (opacity == 0 && focused != index)
-                continue;
             float left = layout.Left(index);
             float x = left + layout.ButtonWidth / 2;
             const float y = FenceTokens.Header / 2;
             var color = colors.Text;
-            color.a *= focused == index ? 1 : opacity;
+            color.a *= opacity;
             SetColor(color);
             if (focused == index)
             {
