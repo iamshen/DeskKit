@@ -290,20 +290,26 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
 
             if (selection >= first && selection < last)
             {
-                (_, float rowY) = layout.Origin(selection - first);
+                (float cellX, float rowY) = layout.Origin(selection - first);
                 rowY -= partial;
                 float labelY = list ? rowY : rowY + layout.Icon + FenceTokens.Padding * 1.5f;
                 float availableHeight = clip.bottom - layout.Top;
-                float labelX = list ? clip.left + layout.Icon + FenceTokens.Padding : clip.left;
-                float labelWidth = clip.right - labelX;
+                float labelX = list ? cellX + layout.Icon + FenceTokens.Padding : cellX;
+                float labelWidth = cellX + layout.Width - labelX;
+                expandedText->SetTextAlignment(list
+                    ? DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING
+                    : DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
                 string name = items[selection].Name;
                 float fullHeight = MeasureExpanded(name, labelWidth, availableHeight);
                 if (fullHeight > 0)
                 {
                     labelY = Math.Clamp(labelY, layout.Top, Math.Max(layout.Top, clip.bottom - fullHeight));
-                    var highlight = Rounded(labelX, labelY, clip.right, labelY + fullHeight, FenceTokens.HighlightRadius);
-                    SetColor(colors.Selection);
-                    target->FillRoundedRectangle(&highlight, (ID2D1Brush*)brush);
+                    if (list || labelY < rowY || labelY + fullHeight > rowY + layout.Height)
+                    {
+                        var highlight = Rounded(labelX, labelY, labelX + labelWidth, labelY + fullHeight, FenceTokens.HighlightRadius);
+                        SetColor(colors.Selection);
+                        target->FillRoundedRectangle(&highlight, (ID2D1Brush*)brush);
+                    }
                     Text(name, expandedText, labelX, labelY, labelWidth, fullHeight, colors.Text, true);
                 }
             }
@@ -416,6 +422,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
             write->CreateTextLayout(new PCWSTR(characters), (uint)text.Length, expandedText, width, height, &content);
         try
         {
+            ApplyChineseFamily(content, text);
             DWRITE_TEXT_METRICS metrics;
             content->GetMetrics(&metrics);
             return Math.Min(height, metrics.height);
