@@ -138,6 +138,14 @@ internal sealed unsafe partial class FenceDrawing
             }
             var foreground = colors.Text;
             if (completed) foreground.a = .55f;
+            if (priority is 2 or 3)
+            {
+                // Use the existing gap between the checkbox and title for the priority mark.
+                // Its shape remains distinguishable if the checkbox colors are indistinguishable.
+                SetColor(foreground);
+                DrawPriorityMark(priority == 3 ? 25.5f : 27, middle);
+                if (priority == 3) DrawPriorityMark(28.5f, middle);
+            }
             float deadlineWidth = deadline.Length == 0 ? 0 : Math.Min(logicalWidth / 2, 114);
             if (todoBody == null) todoBody = CreateFormat(westernFamily, 14, 400, false, false);
             Text(text, todoBody, 32, 0, logicalWidth - 40 - deadlineWidth, logicalHeight, foreground, false, completed);
@@ -153,5 +161,12 @@ internal sealed unsafe partial class FenceDrawing
                 throw;
             }
         }
+    }
+
+    private void DrawPriorityMark(float x, float middle)
+    {
+        target->DrawLine(new D2D_POINT_2F { x = x, y = middle - 4 }, new D2D_POINT_2F { x = x, y = middle + 1 }, (ID2D1Brush*)brush, 1.25f, null);
+        var dot = new D2D1_ELLIPSE { point = new() { x = x, y = middle + 3.5f }, radiusX = .75f, radiusY = .75f };
+        target->FillEllipse(&dot, (ID2D1Brush*)brush);
     }
 }

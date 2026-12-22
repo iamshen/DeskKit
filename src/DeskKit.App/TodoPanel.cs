@@ -462,7 +462,8 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         catch (Exception error) when (error is COMException or Win32Exception)
         {
             FillRect(item.Dc, in bounds, (nint)6); // COLOR_WINDOW + 1
-            string text = $"{(row.Completed ? "☑" : "☐")} {row.Content}   {DeadlineLabel(row, false)}";
+            string priority = row.Priority switch { 3 => "!! ", 2 => "! ", _ => "" };
+            string text = $"{(row.Completed ? "☑" : "☐")} {priority}{row.Content}   {DeadlineLabel(row, false)}";
             DrawTextW(item.Dc, text, text.Length, ref bounds, 0x8824);
         }
         if ((item.State & 0x10) != 0)

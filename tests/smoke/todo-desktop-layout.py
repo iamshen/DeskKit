@@ -6,8 +6,10 @@ from importlib import import_module
 import json
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
+import time
 
 from calendar_window import api, child, owned, send, text
 from portable_fixture import prepare_empty_layout
@@ -26,6 +28,17 @@ def bounds(hwnd, origin):
     rect = w.RECT()
     assert get_rect(hwnd, c.byref(rect))
     return (rect.left - origin.x, rect.top - origin.y, rect.right - origin.x, rect.bottom - origin.y)
+
+
+def wait_prompt(proc, title, controls, choices=None):
+    prompt = owned(proc, "#32770", title)
+    until = time.monotonic() + 5
+    while time.monotonic() < until:
+        if (visible(prompt) and all(child(prompt, id) for id in controls)
+                and (choices is None or send(child(prompt, choices), 0x146, 0, 0) == 3)):
+            return prompt
+        time.sleep(.02)
+    raise AssertionError(f"Prompt did not initialize: {title}")
 
 
 def check_layout(panel, folded):
@@ -52,6 +65,55 @@ def check_layout(panel, folded):
     assert rectangles[104][3] < rectangles[102][1]
     assert rectangles[114][0] - rectangles[102][2] == gap
     print(json.dumps(dict(dpi=get_dpi(panel), width=client.right, folded=folded, controls=rectangles)))
+
+
+def verify_priority(proc, panel, listing):
+    # Capture the Win32 owner-drawn list box, comparing shapes in the existing
+    # checkbox/title gap (independent of the priority-specific checkbox color).
+    graphics = import_module("calendar-desktop-style")
+    client = w.RECT()
+    assert get_client(listing, c.byref(client))
+    row = w.RECT()
+    assert send(listing, 0x198, 0, c.addressof(row)) >= 0
+    assert row.left < row.right and row.top < row.bottom
+    scale = get_dpi(panel) / 96
+
+    def marks():
+        dc = graphics.create_dc(None)
+        header = c.create_string_buffer(struct.pack("<IiiHHIIiiII", 40, client.right, -client.bottom,
+                                                    1, 32, 0, 0, 0, 0, 0, 0))
+        pointer = c.c_void_p()
+        bitmap = graphics.create_dib(dc, header, 0, c.byref(pointer), None, 0)
+        previous = graphics.select(dc, bitmap)
+        try:
+            assert graphics.print_window(listing, dc, 2)
+            pixels = c.string_at(pointer, client.right * client.bottom * 4)
+        finally:
+            graphics.select(dc, previous)
+            graphics.delete(bitmap)
+            graphics.delete_dc(dc)
+        y = (row.top + row.bottom) // 2
+        def color(x):
+            start = (y * client.right + x) * 4
+            return pixels[start:start + 3]
+        background = color(row.left + round(5 * scale))
+        columns = [max(abs(a - b) for a, b in zip(color(x), background)) > 45
+                   for x in range(row.left + round(24 * scale), row.left + round(31 * scale))]
+        return sum(1 for i, marked in enumerate(columns) if marked and (i == 0 or not columns[i - 1]))
+
+    for priority, label in [(1, "未完成："), (2, "未完成，中优先级："), (3, "未完成，高优先级：")]:
+        assert send(listing, 0x186, 0, 0) == 0
+        assert post(panel, 0x112, 0x1220, 0)
+        prompt = wait_prompt(proc, "编辑待办", (1, 2, 102, 201), choices=201)
+        assert send(child(prompt, 201), 0x14E, priority - 1, 0) == priority - 1
+        send(prompt, 0x111, 1, 0)
+        length = send(listing, 0x18A, 0, 0)
+        content = c.create_unicode_buffer(length + 1)
+        assert send(listing, 0x189, 0, c.addressof(content)) == length
+        assert content.value.startswith(label), content.value
+        actual = marks()
+        assert actual == priority - 1, (priority, actual)
+        print(f"priority={priority} distinct marks={actual}")
 
 
 def main():
@@ -83,7 +145,7 @@ def main():
             check_layout(panel, False)
 
             assert post(panel, 0x112, 0x1210, 0)
-            prompt = owned(proc, "#32770", "新建清单", descendants=True)
+            prompt = wait_prompt(proc, "新建清单", (1, 2, 102))
             name = c.create_unicode_buffer("清单名称需要完整保存即使窄空间只显示部分" * 2)
             send(child(prompt, 102), 0xC, 0, c.addressof(name))
             send(prompt, 0x111, 1, 0)
@@ -93,6 +155,7 @@ def main():
             assert send(listing, 0x18B, 0, 0) == 1
             assert all(menu_state(menu, command, 0) == 0 for command in (0x1220, 0x1230))
             check_layout(panel, False)
+            verify_priority(proc, panel, listing)
             assert send(listing, 0x186, 0, 0) == 0  # Select the row before pressing Space.
             send(listing, 0x100, 32, 0)
             assert visible(fold) and send(listing, 0x18B, 0, 0) == 0
