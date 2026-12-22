@@ -38,12 +38,15 @@ internal sealed unsafe partial class CalendarPanel
             return new string(ptr, 0, GetWindowTextW(field, ptr, buffer.Length)).Trim();
     }
 
-    private static long ReadTime(nint dialog, int id)
+    private static bool TryReadTime(nint dialog, int id, out long seconds)
     {
+        seconds = 0;
         if (!DateTime.TryParseExact(ReadInput(dialog, id), TimeFormat, CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var time) || TimeZoneInfo.Local.IsInvalidTime(time))
-            throw new ArgumentException("请输入有效的本地时间，格式为 yyyy-MM-dd HH:mm。");
-        return new DateTimeOffset(time).ToUnixTimeSeconds();
+            return false;
+        try { seconds = new DateTimeOffset(time).ToUnixTimeSeconds(); }
+        catch (ArgumentException) { return false; }
+        return true;
     }
 
     private static void FillChoices(nint dialog, int id, string[] choices)
@@ -77,16 +80,31 @@ internal sealed unsafe partial class CalendarPanel
             return 1;
         }
         if (message != 0x111 || wp != 1) return 0;
+
+        nint FieldError(int id, string error)
+        {
+            SetWindowTextW(GetDlgItem(dialog, 207), error);
+            SetFocus(GetDlgItem(dialog, id));
+            return 1;
+        }
+        int Choice(int id) => (int)SendMessageW(GetDlgItem(dialog, id), 0x147, 0, 0);
+        string title = ReadInput(dialog, 200);
+        if (title.Length == 0) return FieldError(200, "请输入标题。");
+        if (!TryReadTime(dialog, 201, out long startAt)) return FieldError(201, "请输入有效的开始时间，格式为 yyyy-MM-dd HH:mm。");
+        if (!TryReadTime(dialog, 202, out long endAt)) return FieldError(202, "请输入有效的结束时间，格式为 yyyy-MM-dd HH:mm。");
+        if (endAt <= startAt) return FieldError(202, "结束时间必须晚于开始时间。");
+        if (!int.TryParse(ReadInput(dialog, 203), out int minutes) || minutes < 0)
+            return FieldError(203, "提前量必须是非负整数分钟。");
+        int reminder = Choice(204), repeat = Choice(205), color = Choice(206);
+        if ((uint)reminder >= ReminderKeys.Length) return FieldError(204, "请选择提醒方式。");
+        if ((uint)repeat >= RepeatKeys.Length) return FieldError(205, "请选择重复规则。");
+        if ((uint)color >= ColorKeys.Length) return FieldError(206, "请选择分类。");
+
         try
         {
             var owner = (CalendarPanel)GCHandle.FromIntPtr(GetWindowLongPtrW(dialog, offset)).Target!;
-            int Choice(int id) => (int)SendMessageW(GetDlgItem(dialog, id), 0x147, 0, 0);
-            string title = ReadInput(dialog, 200);
-            if (title.Length == 0) throw new ArgumentException("请输入标题。");
-            if (!int.TryParse(ReadInput(dialog, 203), out int minutes) || minutes < 0)
-                throw new ArgumentException("提前量必须是非负整数分钟。");
-            new CalendarStore(owner.DataDirectory).Add(title, ReadTime(dialog, 201), ReadTime(dialog, 202), minutes,
-                ReminderKeys[Choice(204)], RepeatKeys[Choice(205)], ColorKeys[Choice(206)]);
+            new CalendarStore(owner.DataDirectory).Add(title, startAt, endAt, minutes,
+                ReminderKeys[reminder], RepeatKeys[repeat], ColorKeys[color]);
             EndDialog(dialog, 1);
         }
         catch (Exception error) when (error is ArgumentException || TodoPanel.IsOperationError(error))
