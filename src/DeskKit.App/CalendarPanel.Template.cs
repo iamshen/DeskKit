@@ -6,7 +6,7 @@ internal sealed unsafe partial class CalendarPanel
     {
         const uint visibleChild = 0x50000000, tabStop = 0x10000;
         using var template = new NativeDialogTemplate(editor ? "新建日程" : "桌面月历", 252,
-            (short)(editor ? 175 : CalendarCollapsedHeight), (ushort)(editor ? 17 : desktop ? 68 : 65));
+            (short)(editor ? 175 : CalendarCollapsedHeight), (ushort)(editor ? 17 : desktop ? 68 : 65), desktopWidget: desktop && !editor);
         if (editor)
         {
             string[] labels = ["标题", "开始（年-月-日 时:分）", "结束（年-月-日 时:分）", "提前分钟", "提醒方式", "重复", "分类"];

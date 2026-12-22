@@ -97,11 +97,13 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             windowCount++;
             hasClass = true;
             self = GCHandle.Alloc(this);
-            window = CreateWindowExW(0x00080080, WindowClass, string.IsNullOrWhiteSpace(note.Title) ? "便签" : note.Title,
+            const uint layered = 0x00080000, toolWindow = 0x80;
+            window = CreateWindowExW(desktopHosted ? layered | toolWindow : layered, WindowClass, string.IsNullOrWhiteSpace(note.Title) ? "便签" : note.Title,
                 0x80CC0000, bounds.X, bounds.Y, bounds.Width, bounds.Height, 0, 0, module, GCHandle.ToIntPtr(self));
             if (window == 0)
                 throw new Win32Exception();
 
+            if (!desktopHosted) WindowIcon.Apply(window);
             nint menu = GetSystemMenu(window, false);
             if (!AppendMenuW(menu, 0, NewNoteCommand, "新建便签") ||
                 !AppendMenuW(menu, 0, AllNotesCommand, "全部便签…") ||

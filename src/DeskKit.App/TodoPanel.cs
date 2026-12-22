@@ -211,7 +211,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         }
 
         writer.Write(mode == DialogMode.Panel ? 0x80CC0840u : 0x80C80840u);
-        writer.Write(0x80u); // WS_EX_TOOLWINDOW
+        writer.Write(desktop && mode == DialogMode.Panel ? 0x80u : 0u); // WS_EX_TOOLWINDOW only for the frameless widget.
         writer.Write((ushort)(mode switch { DialogMode.Panel => desktop ? 11 : 10, DialogMode.Details => 12, _ => 4 }));
         writer.Write(0); // x/y
         writer.Write((short)216);

@@ -5,13 +5,13 @@ internal sealed class NativeDialogTemplate : IDisposable
     private readonly MemoryStream stream = new();
     private readonly BinaryWriter writer;
     private readonly short width, height;
-    internal NativeDialogTemplate(string title, short width, short height, ushort count)
+    internal NativeDialogTemplate(string title, short width, short height, ushort count, bool desktopWidget = false)
     {
         this.width = width;
         this.height = height;
         writer = new BinaryWriter(stream);
         writer.Write(0x80C80840u);
-        writer.Write(0x80u);
+        writer.Write(desktopWidget ? 0x80u : 0u); // WS_EX_TOOLWINDOW gives captioned dialogs a miniature close button.
         writer.Write(count);
         writer.Write(0);
         writer.Write(width);
