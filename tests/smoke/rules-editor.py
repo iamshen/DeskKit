@@ -39,7 +39,15 @@ def select_rule(dialog, index):
 
 def open_editor(process, dialog, command, title):
     assert post(dialog, 0x111, command, 0)
-    return owned(process, "#32770", title)
+    editor = owned(process, "#32770", title)
+    policy.wait_for(lambda: child(editor, 2))
+    bounds = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+    directory, ok, cancel = w.RECT(), w.RECT(), w.RECT()
+    for control, rect in ((313, directory), (1, ok), (2, cancel)):
+        assert bounds(child(editor, control), c.byref(rect))
+    assert directory.bottom < ok.top == cancel.top and ok.right < cancel.left
+    print(f"rule editor footer gap={ok.top - directory.bottom}px")
+    return editor
 
 
 def finish_editor(editor):
@@ -64,6 +72,12 @@ def drag_second_to_first(dialog):
     x, first = rect.left + 20, rect.top + 2 + height // 2
     second = first + height
     activate(dialog)
+    if foreground() != dialog and os.environ.get("USERNAME") == "WDAGUtilityAccount":
+        # In a shared guest another test may own foreground activation. Click only the verified list.
+        assert move(x, second) and at(w.POINT(x, second)) == control
+        mouse(2, 0, 0, 0, 0)
+        mouse(4, 0, 0, 0, 0)
+        time.sleep(.55)
     policy.wait_for(lambda: foreground() == dialog)
     assert at(w.POINT(x, second)) == at(w.POINT(x, first)) == control
     down = False

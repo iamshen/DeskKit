@@ -41,7 +41,7 @@ internal sealed unsafe partial class SettingsCenter
             var state = GCHandle.Alloc(editor);
             try
             {
-                using var template = new NativeDialogTemplate(original is null ? "新建分类规则" : "编辑分类规则", 256, 269, 19);
+                using var template = new NativeDialogTemplate(original is null ? "新建分类规则" : "编辑分类规则", 256, 279, 19);
                 AddEditor(template, NameId, "规则名称", 9, 14);
                 AddCombo(template, TargetId, "目标分类（新格子 ID 将在下次整理时创建）", 38, editable: true);
                 AddCombo(template, MatchId, "匹配方式", 67);
@@ -52,8 +52,8 @@ internal sealed unsafe partial class SettingsCenter
                 AddEditor(template, PatternId, "文件名通配符（每行一个）", 139, 28);
                 AddEditor(template, KeywordId, "文件名关键词（每行一个）", 182, 28);
                 AddCombo(template, DirectoryId, "目录属性", 225);
-                template.Item(148, 248, 46, 16, 1, 0x80, "确定", Child | Tab | 1);
-                template.Item(201, 248, 46, 16, 2, 0x80, "取消", Child | Tab);
+                template.Item(148, 254, 46, 16, 1, 0x80, "确定", Child | Tab | 1);
+                template.Item(201, 254, 46, 16, 2, 0x80, "取消", Child | Tab);
                 fixed (byte* bytes = template.Bytes())
                     if (DialogBoxIndirectParamW(GetModuleHandleW(null), bytes, owner, &DialogProc, GCHandle.ToIntPtr(state)) == -1)
                         throw new Win32Exception();
