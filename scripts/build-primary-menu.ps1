@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Output,
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][string]$Publisher,
-    [string]$Assets = (Join-Path $PSScriptRoot '..\src\DeskKit.App\Assets')
+    [string]$Assets = (Join-Path $PSScriptRoot '..\src\DeskKit.App\Assets'),
+    [string]$ProductVersion = $Version
 )
 $ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot '..\src\DeskKit.Shell\ContextMenu\Native'
@@ -11,6 +12,7 @@ $target = [IO.Path]::GetFullPath($Output)
 if (Test-Path -LiteralPath $target) { throw 'Specify a new output directory.' }
 New-Item -ItemType Directory -Path $target | Out-Null
 Copy-Item -LiteralPath "$source\DesktopPrimaryMenu.cpp", "$source\build.cmd" -Destination $target
+& "$PSScriptRoot/write-signing-version.ps1" -Directory $target -FileVersion $Version -ProductVersion $ProductVersion
 Push-Location $target
 try {
     cmd /d /c build.cmd

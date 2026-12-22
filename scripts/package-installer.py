@@ -75,6 +75,7 @@ def main():
     parser.add_argument("--identity-msix", type=Path, help="Externally signed DeskKit.PrimaryMenu MSIX")
     parser.add_argument("--identity-dll", type=Path, help="Matching x64 menu handler DLL")
     parser.add_argument("--identity-assets", type=Path, help="External location manifest logo directory")
+    parser.add_argument("--cleanup-dll", type=Path, help="Use the prebuilt DeskKit installer cleanup DLL unchanged")
     parser.add_argument("--output", type=Path, default=ROOT / "publish/DeskKit-win-x64.msi")
     args = parser.parse_args()
     if (not re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,5}(?:\.[0-9]{1,5})?", args.version) or
@@ -103,9 +104,12 @@ def main():
         if all(identity):
             stage_identity(*identity, directory, args.version)
         cleanup = directory / "DeskKit.InstallerCleanup.dll"
-        for source in ("build-installer-cleanup.cmd", "InstallerShellCleanup.c"):
-            copyfile(ROOT / "scripts" / source, directory / source)
-        subprocess.run(["cmd.exe", "/d", "/c", "build-installer-cleanup.cmd"], cwd=directory, check=True)
+        if args.cleanup_dll:
+            copyfile(args.cleanup_dll, cleanup)
+        else:
+            for source in ("build-installer-cleanup.cmd", "InstallerShellCleanup.c"):
+                copyfile(ROOT / "scripts" / source, directory / source)
+            subprocess.run(["cmd.exe", "/d", "/c", "build-installer-cleanup.cmd"], cwd=directory, check=True)
         msi = directory / "DeskKit.msi"
         subprocess.run([args.wix, "build", ROOT / "scripts/DeskKit.wxs", "-arch", "x64", "-d",
                         f"ProductVersion={args.version}", "-d", f"Payload={directory}", "-d", f"ShellCleanup={cleanup}",

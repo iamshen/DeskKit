@@ -1,0 +1,40 @@
+name: SignPath input rehearsal
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.repository == 'iamshen/DeskKit' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build and check unsigned inputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $kits = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots').KitsRoot10
+          $sdk = Get-ChildItem "$kits/bin/*/x64/makeappx.exe" |
+            Where-Object { Test-Path "$($_.DirectoryName)/signtool.exe" } |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1 -ExpandProperty DirectoryName
+          if (!$sdk) { throw 'Windows SDK tools not found' }
+          dotnet tool install wix --tool-path "$env:RUNNER_TEMP/wix" --version 4.0.6
+          dotnet build -c Release
+          dotnet test -c Release --no-build
+          ./scripts/release.ps1 -Tag v0.0.0-beta.1 -SigningDirectory publish/rehearsal -SdkBin $sdk -Publisher 'CN=DeskKit Test'
+          ./tests/smoke/signing-inputs.ps1 -Stage publish/rehearsal -SdkBin $sdk -Publisher 'CN=DeskKit Test' -Wix "$env:RUNNER_TEMP/wix/wix.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskKit-unsigned-rehearsal
+          path: publish/rehearsal/request/
+          if-no-files-found: error
+          retention-days: 3
