@@ -7,6 +7,7 @@
            UpgradeCode="6D326D1A-302E-4B65-8365-67082DF71C05">
     <Icon Id="DeskKitIcon.exe" SourceFile="$(var.Payload)\DeskKit.exe" />
     <Property Id="ARPPRODUCTICON" Value="DeskKitIcon.exe" />
+    <Property Id="DESKKIT_MANAGER" Value="direct" Secure="yes" />
     <MajorUpgrade DowngradeErrorMessage="已安装较新版本的 DeskKit。" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Binary Id="ShellCleanup" SourceFile="$(var.ShellCleanup)" />
@@ -28,6 +29,7 @@
         <Directory Id="InstallDir" Name="DeskKit">
           <Component Id="NativePrograms" Guid="B7EC7E38-2B81-45F3-B170-D2F789445BF0">
             <RegistryValue Root="HKCU" Key="Software\DeskKit\Installer" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+            <RegistryValue Root="HKCU" Key="Software\DeskKit\Installer" Name="Manager" Type="string" Value="[DESKKIT_MANAGER]" />
             <File Id="App" Source="$(var.Payload)\DeskKit.exe" />
             <File Source="$(var.Payload)\DeskKit.Guard.exe" />
             <File Source="$(var.Payload)\deskkit-cli.exe" />

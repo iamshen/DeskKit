@@ -34,3 +34,41 @@ git push origin refs/tags/v1.0.22-beta.1
 仅接受 vX.Y.Z-beta.N，X、Y 为 0–255，Z 为 0–654，N 为 1–99，各段无多余前导零。标签不可复用，修订时递增 N。Actions 用自带 GITHUB_TOKEN 创建预发布版，上传 MSI、便携 ZIP 和 SHA256SUMS.txt。建议限制公测标签的创建与修改权限。公测不使用 latest 下载链接。
 
 本地复验用 PowerShell 7.4 以上执行 `./scripts/release.ps1 -Tag v1.0.22-beta.1`，需要 Python 3、WiX 4.0.6 及上述工具链。EXE 产品版本保留公测后缀，文件和 MSI 版本用 X.Y.(100×Z+N)，例如 1.0.2201，确保连续公测可升级。将来开放正式通道前需沿用单调递增的数字映射。
+
+## 公测包管理器
+
+仅从包含渠道支持的新公测标签开始分发。旧版 MSI 不识别安装来源。手动运行 DeskKit 工作流可用测试版本演练生成和检查，下载 Actions 的 DeskKit-channels 工件查看清单及 nupkg。演练不向任何源发布。
+
+首次启用前，在 iamshen/DeskKit 的 Settings → Secrets and variables → Actions 配置仓库密钥。限制公测标签创建权限，仅允许受信任的发布提交使用这些密钥。
+
+| 渠道 | 密钥 | 一次性准备 |
+| --- | --- | --- |
+| WinGet | WINGET_TOKEN | 按 [WinGetCreate 说明](https://github.com/microsoft/winget-create/blob/master/doc/token.md) 配置 public_repo 权限，首次 PR 留意 CLA 和社区审核。 |
+| Scoop | SCOOP_BUCKET_TOKEN | 创建公开仓库 iamshen/scoop-bucket，用 README 初始化 main。授予仅该仓库 Contents 读写权限，允许向 main 提交。 |
+| Chocolatey | CHOCOLATEY_API_KEY | 使用 Chocolatey Community 维护者账户的推包密钥，确认 deskkit 包名可用或已有维护权限。 |
+
+项目尚无明确许可证文件，清单按 Proprietary 标记，公开提交前确认许可和包名。发布流程复用已校验的公测产物。GitHub 预发布成功后三个作业独立执行，缺密钥的渠道会在摘要中标为跳过。WinGet 提交 PR，Scoop 更新 bucket/deskkit.json，Chocolatey 上传预发布包。提交成功仍需检查各源收录状态。失败时核对已有 PR 和版本后仅重跑失败作业，避免重复提交。跳过的渠道可用本次原始工件手动补交，不重建同一标签的 MSI。
+
+在 Windows PowerShell 7.4+、Chocolatey CLI 和支持 1.28 清单的 WinGet 环境下，完成上节同标签构建后可本地复验。示例标签仅用于演练。
+
+```powershell
+./scripts/package-channels.ps1 -Tag v1.0.22-beta.3
+./tests/smoke/package-channels.ps1 -Tag v1.0.22-beta.3
+```
+
+收录后在独立环境分别验证，升级或卸载前先退出 DeskKit。同一用户选择一种安装方式。WinGet 和 Chocolatey 共用当前用户 MSI，使用同一 Windows 账户运行。Scoop 保留 data 和 cache。以上渠道由包管理器升级，直接下载安装保留托盘更新入口。Chocolatey 的 beta.3 写作 beta03，以保证 beta09 到 beta10 的顺序。
+
+```powershell
+winget install --id iamshen.DeskKit.Beta -e
+winget upgrade --id iamshen.DeskKit.Beta -e
+winget uninstall --id iamshen.DeskKit.Beta -e
+
+scoop bucket add iamshen https://github.com/iamshen/scoop-bucket
+scoop install iamshen/deskkit
+scoop update deskkit
+scoop uninstall deskkit
+
+choco install deskkit --pre
+choco upgrade deskkit --pre
+choco uninstall deskkit
+```

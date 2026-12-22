@@ -1,0 +1,8 @@
+/i C:\in\old.msi exit=0
+/i C:\in\new.msi DESKKIT_MANAGER=winget exit=0
+/x C:\in\new.msi exit=0
+/i C:\in\new.msi DESKKIT_MANAGER=chocolatey exit=0
+/x C:\in\new.msi exit=0
+/i C:\in\new.msi  exit=0
+/x C:\in\new.msi exit=0
+PASS

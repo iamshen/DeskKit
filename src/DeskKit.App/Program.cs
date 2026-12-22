@@ -275,6 +275,17 @@ internal static class Program
 
 internal sealed class MountedDesktop : IDisposable
 {
+#if DESKKIT_BETA
+    private static bool IsPackageManaged(bool portable)
+    {
+        if (portable)
+            return File.Exists(Path.Combine(AppContext.BaseDirectory, "scoop.flag"));
+
+        using var installer = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\DeskKit\Installer");
+        return installer?.GetValue("Manager") is "winget" or "chocolatey";
+    }
+#endif
+
     private readonly TrayIcon tray;
     private IconRecovery? recovery;
     private readonly FenceSession fences;
@@ -302,7 +313,8 @@ internal sealed class MountedDesktop : IDisposable
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
 #if DESKKIT_BETA
-            tray.EnableUpdates(cacheDirectory);
+            if (!IsPackageManaged(paths.IsPortable))
+                tray.EnableUpdates(cacheDirectory);
 #endif
             widgetSync = new WidgetLiveSync(dataDirectory, tray, notes, todos, calendar, search);
             try
