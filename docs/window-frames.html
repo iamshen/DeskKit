@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskKit · 窗口框架实拍</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:78px}body{margin:auto;padding:36px 4vw 80px;max-width:1600px;background:#f5f7fa;color:#172637;font:15px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif}
+h1{font-size:clamp(28px,4vw,42px);margin:8px 0 12px;line-height:1.25}h2{font-size:25px;margin:38px 0 4px}h3{font-size:18px;margin:0 0 16px}small{font-weight:600;color:#456083;letter-spacing:.08em}p{color:#4b5e76;margin:0 0 16px;max-width:78em}
+nav{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:#f5f7faf5;padding:16px 0;border-bottom:1px solid #d2dbe6;z-index:2}
+a{color:#20549a;text-decoration:none}a:hover{text-decoration:underline}article{background:#fff;padding:20px 24px 26px;border-radius:14px;border:1px solid #dfe6ee;margin:14px 0;break-inside:avoid}
+h3 small{font-size:13px;margin-right:14px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}figure{margin:0}figcaption{font-size:13px;color:#516783;margin-bottom:6px}
+img{max-width:100%;height:auto;display:block}footer{margin-top:32px;padding:18px 0}li{margin:6px 0}summary{cursor:pointer;color:#20549a}details{margin:16px 0}
+@media(max-width:770px){body{padding:22px 12px}nav{position:static}article{padding:14px}div{grid-template-columns:1fr}html{scroll-padding-top:8px}}@media print{nav{display:none}}
+</style></head>
+<body id="top"><header><small>DESKKIT　 /　WINDOWS 11　 /　2026.12.22</small>
+<h1>窗口框架实拍对照</h1>
+<p>58 组窗口与交互状态，116 张截图。36 组从小型工具标题栏切换到标准系统框架，其余 22 组用于核对系统窗口、无框组件和菜单。点击图片查看原尺寸。</p>
+<details><summary>如何拍摄和验收</summary>
+<ol><li>原版取自 68a4ec7，修复版使用相同公测编译参数。两版在断网 Windows 沙盒内使用独立便携目录。系统为浅色，96 DPI。截图向窗口外延伸 14 px，贴近屏幕边缘时按可见空间截取。</li>
+<li>从托盘、桌面组件、原生控件及独立预览入口打开窗口。非客户区由 Windows 绘制。记录窗口样式、大小图标句柄和关闭按钮命中。设置页另检查系统关闭命令、静置及悬停。标题文字的明暗受激活状态影响。</li>
+<li>使用替身触发启动冲突。更新使用断网、离线空列表和模拟新版三种条件。全部取消，未下载、导入、写入备份或安装。时间、壁纸、焦点可能有差异。</li>
+<li>本次核对常见窗口及共用模板，未穷举每种异常文案。真实高 DPI、多屏、高对比、关闭动画、长按和系统禁用阴影时的外观仍需对应环境确认。</li></ol></details></header>
+<nav><a href="#part0">设置中心</a><a href="#part1">提醒与日历</a><a href="#part2">待办与便签</a><a href="#part3">格子与整理规则</a><a href="#part4">系统对话框</a><a href="#part5">无框组件与菜单</a><a href="#top">回到顶部</a></nav>
+<section id="part0"><h2>设置中心</h2><p>常用、桌面整理、快捷搜索和关于统一使用整行选中底色。进入两个子页后，仍能看出所属分类。对照第一、二组的关闭按钮。</p>
+<article id="settings0"><h3><small>01</small>设置中心 · 常用</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/settings0.png"><img loading="lazy" alt="设置中心 · 常用 · 原版" src="images/window-frames/before/settings0.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/settings0.png"><img loading="lazy" alt="设置中心 · 常用 · 修复后" src="images/window-frames/after/settings0.png"></a></figure></div></article>
+<article id="settings-hover"><h3><small>02</small>设置中心 · 悬停关闭按钮</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/settings-hover.png"><img loading="lazy" alt="设置中心 · 悬停关闭按钮 · 原版" src="images/window-frames/before/settings-hover.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/settings-hover.png"><img loading="lazy" alt="设置中心 · 悬停关闭按钮 · 修复后" src="images/window-frames/after/settings-hover.png"></a></figure></div></article>
+<article id="settings391"><h3><small>03</small>设置中心 · 外观与格子</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/settings391.png"><img loading="lazy" alt="设置中心 · 外观与格子 · 原版" src="images/window-frames/before/settings391.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/settings391.png"><img loading="lazy" alt="设置中心 · 外观与格子 · 修复后" src="images/window-frames/after/settings391.png"></a></figure></div></article>
+<article id="settings392"><h3><small>04</small>设置中心 · 轻办公组件</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/settings392.png"><img loading="lazy" alt="设置中心 · 轻办公组件 · 原版" src="images/window-frames/before/settings392.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/settings392.png"><img loading="lazy" alt="设置中心 · 轻办公组件 · 修复后" src="images/window-frames/after/settings392.png"></a></figure></div></article>
+<article id="settings1"><h3><small>05</small>设置中心 · 桌面整理</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/settings1.png"><img loading="lazy" alt="设置中心 · 桌面整理 · 原版" src="images/window-frames/before/settings1.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/settings1.png"><img loading="lazy" alt="设置中心 · 桌面整理 · 修复后" src="images/window-frames/after/settings1.png"></a></figure></div></article>
+<article id="settings2"><h3><small>06</small>设置中心 · 快捷搜索</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/settings2.png"><img loading="lazy" alt="设置中心 · 快捷搜索 · 原版" src="images/window-frames/before/settings2.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/settings2.png"><img loading="lazy" alt="设置中心 · 快捷搜索 · 修复后" src="images/window-frames/after/settings2.png"></a></figure></div></article>
+<article id="settings3"><h3><small>07</small>设置中心 · 关于</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/settings3.png"><img loading="lazy" alt="设置中心 · 关于 · 原版" src="images/window-frames/before/settings3.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/settings3.png"><img loading="lazy" alt="设置中心 · 关于 · 修复后" src="images/window-frames/after/settings3.png"></a></figure></div></article></section>
+<section id="part1"><h2>提醒与日历</h2><p>待办和日程、静音和有声共用标准框架。长提醒滚到底部后仍能关闭，独立月历与其编辑窗口保持相同的标题和图标位置。</p>
+<article id="todoquiet"><h3><small>08</small>待办提醒 · 静音</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/todoquiet.png"><img loading="lazy" alt="待办提醒 · 静音 · 原版" src="images/window-frames/before/todoquiet.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/todoquiet.png"><img loading="lazy" alt="待办提醒 · 静音 · 修复后" src="images/window-frames/after/todoquiet.png"></a></figure></div></article>
+<article id="eventquiet"><h3><small>09</small>日程提醒 · 静音</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/eventquiet.png"><img loading="lazy" alt="日程提醒 · 静音 · 原版" src="images/window-frames/before/eventquiet.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/eventquiet.png"><img loading="lazy" alt="日程提醒 · 静音 · 修复后" src="images/window-frames/after/eventquiet.png"></a></figure></div></article>
+<article id="todoalert"><h3><small>10</small>待办提醒 · 有声</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/todoalert.png"><img loading="lazy" alt="待办提醒 · 有声 · 原版" src="images/window-frames/before/todoalert.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/todoalert.png"><img loading="lazy" alt="待办提醒 · 有声 · 修复后" src="images/window-frames/after/todoalert.png"></a></figure></div></article>
+<article id="eventalert"><h3><small>11</small>日程提醒 · 有声</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/eventalert.png"><img loading="lazy" alt="日程提醒 · 有声 · 原版" src="images/window-frames/before/eventalert.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/eventalert.png"><img loading="lazy" alt="日程提醒 · 有声 · 修复后" src="images/window-frames/after/eventalert.png"></a></figure></div></article>
+<article id="todolongquiet"><h3><small>12</small>长提醒 · 首屏</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/todolongquiet.png"><img loading="lazy" alt="长提醒 · 首屏 · 原版" src="images/window-frames/before/todolongquiet.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/todolongquiet.png"><img loading="lazy" alt="长提醒 · 首屏 · 修复后" src="images/window-frames/after/todolongquiet.png"></a></figure></div></article>
+<article id="long-end"><h3><small>13</small>长提醒 · 末尾</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/long-end.png"><img loading="lazy" alt="长提醒 · 末尾 · 原版" src="images/window-frames/before/long-end.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/long-end.png"><img loading="lazy" alt="长提醒 · 末尾 · 修复后" src="images/window-frames/after/long-end.png"></a></figure></div></article>
+<article id="preview-calendar"><h3><small>14</small>月历 · 独立窗口</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/preview-calendar.png"><img loading="lazy" alt="月历 · 独立窗口 · 原版" src="images/window-frames/before/preview-calendar.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/preview-calendar.png"><img loading="lazy" alt="月历 · 独立窗口 · 修复后" src="images/window-frames/after/preview-calendar.png"></a></figure></div></article>
+<article id="event-new"><h3><small>15</small>新建日程</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/event-new.png"><img loading="lazy" alt="新建日程 · 原版" src="images/window-frames/before/event-new.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/event-new.png"><img loading="lazy" alt="新建日程 · 修复后" src="images/window-frames/after/event-new.png"></a></figure></div></article>
+<article id="event-invalid"><h3><small>16</small>日程日期错误</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/event-invalid.png"><img loading="lazy" alt="日程日期错误 · 原版" src="images/window-frames/before/event-invalid.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/event-invalid.png"><img loading="lazy" alt="日程日期错误 · 修复后" src="images/window-frames/after/event-invalid.png"></a></figure></div></article>
+<article id="date"><h3><small>17</small>倒数日或纪念日</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/date.png"><img loading="lazy" alt="倒数日或纪念日 · 原版" src="images/window-frames/before/date.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/date.png"><img loading="lazy" alt="倒数日或纪念日 · 修复后" src="images/window-frames/after/date.png"></a></figure></div></article>
+<article id="date-error"><h3><small>18</small>倒数日日期错误</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/date-error.png"><img loading="lazy" alt="倒数日日期错误 · 原版" src="images/window-frames/before/date-error.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/date-error.png"><img loading="lazy" alt="倒数日日期错误 · 修复后" src="images/window-frames/after/date-error.png"></a></figure></div></article>
+<article id="name-error"><h3><small>19</small>倒数日名称留空</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/name-error.png"><img loading="lazy" alt="倒数日名称留空 · 原版" src="images/window-frames/before/name-error.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/name-error.png"><img loading="lazy" alt="倒数日名称留空 · 修复后" src="images/window-frames/after/name-error.png"></a></figure></div></article>
+<article id="calendar-screen"><h3><small>20</small>固定月历显示器</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/calendar-screen.png"><img loading="lazy" alt="固定月历显示器 · 原版" src="images/window-frames/before/calendar-screen.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/calendar-screen.png"><img loading="lazy" alt="固定月历显示器 · 修复后" src="images/window-frames/after/calendar-screen.png"></a></figure></div></article></section>
+<section id="part2"><h2>待办与便签</h2><p>独立预览窗口、清单、编辑器、便签列表和显示器选择器均使用标准系统标题栏。桌面常驻状态见无框组件。</p>
+<article id="preview-todo"><h3><small>21</small>待办 · 独立窗口</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/preview-todo.png"><img loading="lazy" alt="待办 · 独立窗口 · 原版" src="images/window-frames/before/preview-todo.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/preview-todo.png"><img loading="lazy" alt="待办 · 独立窗口 · 修复后" src="images/window-frames/after/preview-todo.png"></a></figure></div></article>
+<article id="todo-edit"><h3><small>22</small>编辑待办</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/todo-edit.png"><img loading="lazy" alt="编辑待办 · 原版" src="images/window-frames/before/todo-edit.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/todo-edit.png"><img loading="lazy" alt="编辑待办 · 修复后" src="images/window-frames/after/todo-edit.png"></a></figure></div></article>
+<article id="new-list"><h3><small>23</small>新建清单</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/new-list.png"><img loading="lazy" alt="新建清单 · 原版" src="images/window-frames/before/new-list.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/new-list.png"><img loading="lazy" alt="新建清单 · 修复后" src="images/window-frames/after/new-list.png"></a></figure></div></article>
+<article id="move-list"><h3><small>24</small>移到清单</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/move-list.png"><img loading="lazy" alt="移到清单 · 原版" src="images/window-frames/before/move-list.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/move-list.png"><img loading="lazy" alt="移到清单 · 修复后" src="images/window-frames/after/move-list.png"></a></figure></div></article>
+<article id="todo-screen"><h3><small>25</small>固定待办显示器</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/todo-screen.png"><img loading="lazy" alt="固定待办显示器 · 原版" src="images/window-frames/before/todo-screen.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/todo-screen.png"><img loading="lazy" alt="固定待办显示器 · 修复后" src="images/window-frames/after/todo-screen.png"></a></figure></div></article>
+<article id="preview-note"><h3><small>26</small>便签 · 独立窗口</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/preview-note.png"><img loading="lazy" alt="便签 · 独立窗口 · 原版" src="images/window-frames/before/preview-note.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/preview-note.png"><img loading="lazy" alt="便签 · 独立窗口 · 修复后" src="images/window-frames/after/preview-note.png"></a></figure></div></article>
+<article id="note-preview"><h3><small>27</small>便签预览</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/note-preview.png"><img loading="lazy" alt="便签预览 · 原版" src="images/window-frames/before/note-preview.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/note-preview.png"><img loading="lazy" alt="便签预览 · 修复后" src="images/window-frames/after/note-preview.png"></a></figure></div></article>
+<article id="note-all"><h3><small>28</small>全部便签</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/note-all.png"><img loading="lazy" alt="全部便签 · 原版" src="images/window-frames/before/note-all.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/note-all.png"><img loading="lazy" alt="全部便签 · 修复后" src="images/window-frames/after/note-all.png"></a></figure></div></article>
+<article id="note-bin"><h3><small>29</small>便签回收站</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/note-bin.png"><img loading="lazy" alt="便签回收站 · 原版" src="images/window-frames/before/note-bin.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/note-bin.png"><img loading="lazy" alt="便签回收站 · 修复后" src="images/window-frames/after/note-bin.png"></a></figure></div></article>
+<article id="note-alpha"><h3><small>30</small>便签不透明度</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/note-alpha.png"><img loading="lazy" alt="便签不透明度 · 原版" src="images/window-frames/before/note-alpha.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/note-alpha.png"><img loading="lazy" alt="便签不透明度 · 修复后" src="images/window-frames/after/note-alpha.png"></a></figure></div></article>
+<article id="note-screen"><h3><small>31</small>固定便签显示器</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/note-screen.png"><img loading="lazy" alt="固定便签显示器 · 原版" src="images/window-frames/before/note-screen.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/note-screen.png"><img loading="lazy" alt="固定便签显示器 · 修复后" src="images/window-frames/after/note-screen.png"></a></figure></div></article></section>
+<section id="part3"><h2>格子与整理规则</h2><p>核对格子重命名、搜索、不透明度，以及新建和编辑规则窗口。观察标题图标、关闭按钮和窗口外缘。</p>
+<article id="rename"><h3><small>32</small>重命名格子</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/rename.png"><img loading="lazy" alt="重命名格子 · 原版" src="images/window-frames/before/rename.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/rename.png"><img loading="lazy" alt="重命名格子 · 修复后" src="images/window-frames/after/rename.png"></a></figure></div></article>
+<article id="filter"><h3><small>33</small>格内搜索</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/filter.png"><img loading="lazy" alt="格内搜索 · 原版" src="images/window-frames/before/filter.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/filter.png"><img loading="lazy" alt="格内搜索 · 修复后" src="images/window-frames/after/filter.png"></a></figure></div></article>
+<article id="alpha"><h3><small>34</small>格子不透明度</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/alpha.png"><img loading="lazy" alt="格子不透明度 · 原版" src="images/window-frames/before/alpha.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/alpha.png"><img loading="lazy" alt="格子不透明度 · 修复后" src="images/window-frames/after/alpha.png"></a></figure></div></article>
+<article id="rule-new"><h3><small>35</small>新增分类规则</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/rule-new.png"><img loading="lazy" alt="新增分类规则 · 原版" src="images/window-frames/before/rule-new.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/rule-new.png"><img loading="lazy" alt="新增分类规则 · 修复后" src="images/window-frames/after/rule-new.png"></a></figure></div></article>
+<article id="rule-edit"><h3><small>36</small>编辑分类规则</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/rule-edit.png"><img loading="lazy" alt="编辑分类规则 · 原版" src="images/window-frames/before/rule-edit.png"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/window-frames/after/rule-edit.png"><img loading="lazy" alt="编辑分类规则 · 修复后" src="images/window-frames/after/rule-edit.png"></a></figure></div></article></section>
+<section id="part4"><h2>系统对话框</h2><p>确认、警告、更新和文件选择窗口由 Windows 绘制。保留系统图标和按钮语义，文件选择器只打开并取消。</p>
+<article id="fence-dissolve"><h3><small>37</small>解散格子</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/fence-dissolve.png"><img loading="lazy" alt="解散格子 · 原版" src="images/window-frames/before/fence-dissolve.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/fence-dissolve.png"><img loading="lazy" alt="解散格子 · 复拍 · 保留" src="images/window-frames/after/fence-dissolve.png"></a></figure></div></article>
+<article id="fence-unmap"><h3><small>38</small>取消映射</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/fence-unmap.png"><img loading="lazy" alt="取消映射 · 原版" src="images/window-frames/before/fence-unmap.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/fence-unmap.png"><img loading="lazy" alt="取消映射 · 复拍 · 保留" src="images/window-frames/after/fence-unmap.png"></a></figure></div></article>
+<article id="conflict"><h3><small>39</small>启动冲突</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/conflict.png"><img loading="lazy" alt="启动冲突 · 原版" src="images/window-frames/before/conflict.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/conflict.png"><img loading="lazy" alt="启动冲突 · 复拍 · 保留" src="images/window-frames/after/conflict.png"></a></figure></div></article>
+<article id="note-error"><h3><small>40</small>便签不透明度越界</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/note-error.png"><img loading="lazy" alt="便签不透明度越界 · 原版" src="images/window-frames/before/note-error.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/note-error.png"><img loading="lazy" alt="便签不透明度越界 · 复拍 · 保留" src="images/window-frames/after/note-error.png"></a></figure></div></article>
+<article id="todo-edit-invalid"><h3><small>41</small>待办时间无效</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/todo-edit-invalid.png"><img loading="lazy" alt="待办时间无效 · 原版" src="images/window-frames/before/todo-edit-invalid.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/todo-edit-invalid.png"><img loading="lazy" alt="待办时间无效 · 复拍 · 保留" src="images/window-frames/after/todo-edit-invalid.png"></a></figure></div></article>
+<article id="updatedemo"><h3><small>42</small>发现更新</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/updatedemo.png"><img loading="lazy" alt="发现更新 · 原版" src="images/window-frames/before/updatedemo.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/updatedemo.png"><img loading="lazy" alt="发现更新 · 复拍 · 保留" src="images/window-frames/after/updatedemo.png"></a></figure></div></article>
+<article id="updatecurrent"><h3><small>43</small>已是最新版本</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/updatecurrent.png"><img loading="lazy" alt="已是最新版本 · 原版" src="images/window-frames/before/updatecurrent.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/updatecurrent.png"><img loading="lazy" alt="已是最新版本 · 复拍 · 保留" src="images/window-frames/after/updatecurrent.png"></a></figure></div></article>
+<article id="updatereal"><h3><small>44</small>更新检查失败</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/updatereal.png"><img loading="lazy" alt="更新检查失败 · 原版" src="images/window-frames/before/updatereal.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/updatereal.png"><img loading="lazy" alt="更新检查失败 · 复拍 · 保留" src="images/window-frames/after/updatereal.png"></a></figure></div></article>
+<article id="export"><h3><small>45</small>导出布局与规则备份</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/export.png"><img loading="lazy" alt="导出布局与规则备份 · 原版" src="images/window-frames/before/export.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/export.png"><img loading="lazy" alt="导出布局与规则备份 · 复拍 · 保留" src="images/window-frames/after/export.png"></a></figure></div></article>
+<article id="import"><h3><small>46</small>导入布局与规则备份</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/import.png"><img loading="lazy" alt="导入布局与规则备份 · 原版" src="images/window-frames/before/import.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/import.png"><img loading="lazy" alt="导入布局与规则备份 · 复拍 · 保留" src="images/window-frames/after/import.png"></a></figure></div></article>
+<article id="folder"><h3><small>47</small>选择轻办公同步目录</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/folder.png"><img loading="lazy" alt="选择轻办公同步目录 · 原版" src="images/window-frames/before/folder.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/folder.png"><img loading="lazy" alt="选择轻办公同步目录 · 复拍 · 保留" src="images/window-frames/after/folder.png"></a></figure></div></article></section>
+<section id="part5"><h2>无框组件与菜单</h2><p>桌面组件、搜索浮层和弹出菜单继续沿用各自的交互方式。复拍用于检查是否意外出现第二条标题栏或额外关闭按钮。</p>
+<article id="fence"><h3><small>48</small>桌面格子</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/fence.png"><img loading="lazy" alt="桌面格子 · 原版" src="images/window-frames/before/fence.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/fence.png"><img loading="lazy" alt="桌面格子 · 复拍 · 保留" src="images/window-frames/after/fence.png"></a></figure></div></article>
+<article id="note"><h3><small>49</small>桌面便签</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/note.png"><img loading="lazy" alt="桌面便签 · 原版" src="images/window-frames/before/note.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/note.png"><img loading="lazy" alt="桌面便签 · 复拍 · 保留" src="images/window-frames/after/note.png"></a></figure></div></article>
+<article id="todo"><h3><small>50</small>待办 · 默认宽度</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/todo.png"><img loading="lazy" alt="待办 · 默认宽度 · 原版" src="images/window-frames/before/todo.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/todo.png"><img loading="lazy" alt="待办 · 默认宽度 · 复拍 · 保留" src="images/window-frames/after/todo.png"></a></figure></div></article>
+<article id="narrow"><h3><small>51</small>待办 · 180 DIP 窄窗</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/narrow.png"><img loading="lazy" alt="待办 · 180 DIP 窄窗 · 原版" src="images/window-frames/before/narrow.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/narrow.png"><img loading="lazy" alt="待办 · 180 DIP 窄窗 · 复拍 · 保留" src="images/window-frames/after/narrow.png"></a></figure></div></article>
+<article id="calendar"><h3><small>52</small>桌面月历</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/calendar.png"><img loading="lazy" alt="桌面月历 · 原版" src="images/window-frames/before/calendar.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/calendar.png"><img loading="lazy" alt="桌面月历 · 复拍 · 保留" src="images/window-frames/after/calendar.png"></a></figure></div></article>
+<article id="search"><h3><small>53</small>搜索 · 初始</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/search.png"><img loading="lazy" alt="搜索 · 初始 · 原版" src="images/window-frames/before/search.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/search.png"><img loading="lazy" alt="搜索 · 初始 · 复拍 · 保留" src="images/window-frames/after/search.png"></a></figure></div></article>
+<article id="result"><h3><small>54</small>搜索 · 有结果</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/result.png"><img loading="lazy" alt="搜索 · 有结果 · 原版" src="images/window-frames/before/result.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/result.png"><img loading="lazy" alt="搜索 · 有结果 · 复拍 · 保留" src="images/window-frames/after/result.png"></a></figure></div></article>
+<article id="empty"><h3><small>55</small>搜索 · 无匹配</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/empty.png"><img loading="lazy" alt="搜索 · 无匹配 · 原版" src="images/window-frames/before/empty.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/empty.png"><img loading="lazy" alt="搜索 · 无匹配 · 复拍 · 保留" src="images/window-frames/after/empty.png"></a></figure></div></article>
+<article id="fence-menu"><h3><small>56</small>格子菜单</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/fence-menu.png"><img loading="lazy" alt="格子菜单 · 原版" src="images/window-frames/before/fence-menu.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/fence-menu.png"><img loading="lazy" alt="格子菜单 · 复拍 · 保留" src="images/window-frames/after/fence-menu.png"></a></figure></div></article>
+<article id="note-menu"><h3><small>57</small>便签菜单</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/note-menu.png"><img loading="lazy" alt="便签菜单 · 原版" src="images/window-frames/before/note-menu.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/note-menu.png"><img loading="lazy" alt="便签菜单 · 复拍 · 保留" src="images/window-frames/after/note-menu.png"></a></figure></div></article>
+<article id="tray-menu"><h3><small>58</small>托盘菜单</h3>
+<div><figure><figcaption>原版</figcaption><a href="images/window-frames/before/tray-menu.png"><img loading="lazy" alt="托盘菜单 · 原版" src="images/window-frames/before/tray-menu.png"></a></figure>
+<figure><figcaption>复拍 · 保留</figcaption><a href="images/window-frames/after/tray-menu.png"><img loading="lazy" alt="托盘菜单 · 复拍 · 保留" src="images/window-frames/after/tray-menu.png"></a></figure></div></article></section>
+<footer><a href="#top">返回顶部</a></footer></body></html>

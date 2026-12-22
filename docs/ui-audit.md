@@ -1,5 +1,7 @@
 # DeskKit 界面一致性审计
 
+[查看窗口框架的 58 组前后实拍](window-frames.html)。本轮使用 Windows 沙盒 96 DPI，对照标准标题栏、关闭热区、应用图标、圆角和阴影，并复核无框组件。
+
 [查看设置中心、提醒和缩放复核](scaled-ui.html)。包含 52 个状态的两档模拟对照和 30 个标准缩放实拍。系统窗口按 96 DPI 标注。
 
 2026-12-22 · 依据 [DESIGN.md](../DESIGN.md) 和[视觉令牌](../openspec/specs/design-tokens.md) · Windows x64，96 DPI
