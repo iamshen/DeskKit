@@ -4,8 +4,11 @@ internal sealed class NativeDialogTemplate : IDisposable
 {
     private readonly MemoryStream stream = new();
     private readonly BinaryWriter writer;
+    private readonly short width, height;
     internal NativeDialogTemplate(string title, short width, short height, ushort count)
     {
+        this.width = width;
+        this.height = height;
         writer = new BinaryWriter(stream);
         writer.Write(0x80C80840u);
         writer.Write(0x80u);
@@ -45,6 +48,15 @@ internal sealed class NativeDialogTemplate : IDisposable
         Text(title);
         writer.Write((ushort)0);
     }
+    internal void Actions(string primary)
+    {
+        const short margin = 8, gap = 5, buttonWidth = 46, buttonHeight = 16;
+        short cancel = (short)(width - margin - buttonWidth);
+        short top = (short)(height - margin - buttonHeight);
+        Item((short)(cancel - gap - buttonWidth), top, buttonWidth, buttonHeight, 1, 0x80, primary, 0x50010001);
+        Item(cancel, top, buttonWidth, buttonHeight, 2, 0x80, "取消", 0x50010000);
+    }
+
     internal byte[] Bytes() => stream.ToArray();
     public void Dispose() => writer.Dispose();
 }

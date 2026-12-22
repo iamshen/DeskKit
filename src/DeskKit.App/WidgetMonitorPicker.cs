@@ -24,12 +24,11 @@ internal static unsafe class WidgetMonitorPicker
             }
         }
 
-        using var template = new NativeDialogTemplate(title, 230, 93, 4);
+        using var template = new NativeDialogTemplate(title, 230, 98, 4);
         const uint child = 0x50000000, tab = 0x10000;
         template.Item(8, 8, 214, 12, 340, 0x82, "显示器", child);
-        template.Item(8, 22, 214, 44, DisplayList, 0x83, "", child | tab | 0x200001, 0x200);
-        template.Item(125, 70, 46, 15, 1, 0x80, "确定", child | tab | 1);
-        template.Item(176, 70, 46, 15, 2, 0x80, "取消", child | tab);
+        template.Item(8, 22, 214, 44, DisplayList, 0x83, "", child | tab | 0x200101, 0x200);
+        template.Actions("确定");
 
         GCHandle data = GCHandle.Alloc(new Options(choices, initial));
         try

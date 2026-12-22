@@ -33,7 +33,7 @@ internal sealed unsafe partial class CalendarPanel
     private void EditMilestone()
     {
         using var modal = new WidgetLiveSync.ModalEdit();
-        using var template = new NativeDialogTemplate("倒数日或纪念日", 246, 104, 9);
+        using var template = new NativeDialogTemplate("倒数日或纪念日", 246, 106, 9);
         const uint child = 0x50000000, tab = 0x10000;
         template.Item(8, 9, 64, 12, 301, 0x82, "名称", child);
         template.Item(74, 7, 164, 15, MilestoneNameId, 0x81, "", child | tab | 0x80, 0x200);
@@ -42,8 +42,7 @@ internal sealed unsafe partial class CalendarPanel
         template.Item(74, 48, 164, 16, MilestoneAnnualId, 0x80, "每年重复（纪念日）", child | tab | 3);
         template.Item(8, 66, 230, 13, MilestoneErrorId, 0x82, "", child);
         template.Item(8, 82, 61, 16, ClearMilestoneId, 0x80, "清除卡片", child | tab);
-        template.Item(136, 82, 49, 16, 1, 0x80, "保存", child | tab | 1);
-        template.Item(189, 82, 49, 16, 2, 0x80, "取消", child | tab);
+        template.Actions("保存");
         fixed (byte* data = template.Bytes())
         {
             nint result = DialogBoxIndirectParamW(GetModuleHandleW(null), data, window, &MilestoneProc, GCHandle.ToIntPtr(self));

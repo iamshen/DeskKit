@@ -12,11 +12,10 @@ internal sealed unsafe class FenceRenameDialog
     internal static string? Show(nint owner, string original, bool search = false)
     {
         const uint child = 0x50000000, tab = 0x10000;
-        using var template = new NativeDialogTemplate(search ? "格内搜索" : "重命名格子", 185, 65, 4);
-        template.Item(8, 6, 169, 12, 311, 0x82, search ? "文件名（留空显示全部）" : "格子名称", child);
-        template.Item(8, 20, 169, 16, Field, 0x81, original, child | tab | 0x80, 0x200);
-        template.Item(82, 43, 44, 16, 1, 0x80, search ? "搜索" : "保存", child | tab | 1);
-        template.Item(133, 43, 44, 16, 2, 0x80, "取消", child | tab);
+        using var template = new NativeDialogTemplate(search ? "格内搜索" : "重命名格子", 185, 68, 4);
+        template.Item(8, 8, 169, 12, 311, 0x82, search ? "文件名（留空显示全部）" : "格子名称", child);
+        template.Item(8, 21, 169, 16, Field, 0x81, original, child | tab | 0x80, 0x200);
+        template.Actions(search ? "搜索" : "保存");
         var dialog = new FenceRenameDialog { allowEmpty = search };
         var state = GCHandle.Alloc(dialog);
         try

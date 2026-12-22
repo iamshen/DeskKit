@@ -215,7 +215,7 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         writer.Write((ushort)(mode switch { DialogMode.Panel => desktop ? 11 : 10, DialogMode.Details => 12, _ => 4 }));
         writer.Write(0); // x/y
         writer.Write((short)216);
-        writer.Write((short)(mode switch { DialogMode.Panel => 224, DialogMode.Details => 196, _ => 70 }));
+        writer.Write((short)(mode switch { DialogMode.Panel => 224, DialogMode.Details => 196, _ => 69 }));
         writer.Write(0); // No menu or custom class.
         Text(mode switch { DialogMode.NewList => "新建清单", DialogMode.MoveList => "移到清单", DialogMode.Details => "编辑待办", _ => "待办" });
         writer.Write((ushort)9);
@@ -239,11 +239,11 @@ internal sealed unsafe partial class TodoPanel : IDisposable
         if (mode != DialogMode.Panel)
         {
             bool chooseList = mode == DialogMode.MoveList;
-            Item(6, 6, 200, 10, InputLabelId, 0x82, chooseList ? "目标清单" : "清单名称", visibleChild);
-            Item(6, 17, 200, (short)(chooseList ? 90 : 15), InputId, (ushort)(chooseList ? 0x85 : 0x81), "",
+            Item(8, 8, 200, 12, InputLabelId, 0x82, chooseList ? "目标清单" : "清单名称", visibleChild);
+            Item(8, 21, 200, (short)(chooseList ? 90 : 16), InputId, (ushort)(chooseList ? 0x85 : 0x81), "",
                 visibleChild | tabStop | (chooseList ? 0x200003u : 0x80u), chooseList ? 0u : 0x200u);
-            Item(104, 45, 48, 15, 1, 0x80, chooseList ? "移动" : "创建", visibleChild | tabStop | 1);
-            Item(158, 45, 48, 15, 2, 0x80, "取消", visibleChild | tabStop);
+            Item(111, 45, 46, 16, 1, 0x80, chooseList ? "移动" : "创建", visibleChild | tabStop | 1);
+            Item(162, 45, 46, 16, 2, 0x80, "取消", visibleChild | tabStop);
             return stream.ToArray();
         }
         uint labelStyle = desktop ? 0xDu : 0u; // SS_OWNERDRAW

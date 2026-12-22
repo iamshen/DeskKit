@@ -11,13 +11,12 @@ internal static unsafe class FenceOpacityDialog
     {
         SettingsCenter.InitializeSliderClass();
         const uint child = 0x50000000, tab = 0x10000;
-        using var template = new NativeDialogTemplate("格子不透明度", 185, 67, 6);
-        template.Item(8, 6, 100, 12, 303, 0x82, "不透明度", child);
-        template.Item(8, 21, 142, 18, Slider, 0, "不透明度", child | tab | 0x10, className: "msctls_trackbar32");
-        template.Item(152, 23, 30, 12, Value, 0x82, "", child);
-        template.Item(8, 44, 64, 16, Inherit, 0x80, "恢复全局", child | tab);
-        template.Item(82, 44, 43, 16, 1, 0x80, "保存", child | tab | 1);
-        template.Item(132, 44, 45, 16, 2, 0x80, "取消", child | tab);
+        using var template = new NativeDialogTemplate("格子不透明度", 185, 71, 6);
+        template.Item(8, 8, 100, 12, 303, 0x82, "不透明度", child);
+        template.Item(8, 21, 137, 18, Slider, 0, "不透明度", child | tab | 0x10, className: "msctls_trackbar32");
+        template.Item(147, 23, 30, 12, Value, 0x82, "", child);
+        template.Item(8, 47, 64, 16, Inherit, 0x80, "恢复全局", child | tab);
+        template.Actions("保存");
         nint result;
         fixed (byte* bytes = template.Bytes())
             result = DialogBoxIndirectParamW(GetModuleHandleW(null), bytes, owner, &OnMessage, (nint)Math.Round(current * 100));

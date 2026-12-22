@@ -53,13 +53,12 @@ internal sealed unsafe partial class NoteWindow
     private void EditOpacity()
     {
         int current = (int)Math.Round(Math.Clamp(note.Opacity, 0, 1) * 100);
-        using var template = new NativeDialogTemplate("便签不透明度", 148, 52, 4);
+        using var template = new NativeDialogTemplate("便签不透明度", 148, 56, 4);
         const uint child = 0x50000000, tab = 0x10000;
-        template.Item(8, 11, 78, 13, 320, 0x82, "不透明度（0–100%）", child);
-        template.Item(89, 9, 51, 14, OpacityValueId, 0x81,
+        template.Item(8, 10, 78, 13, 320, 0x82, "不透明度（0–100%）", child);
+        template.Item(89, 8, 51, 16, OpacityValueId, 0x81,
             current.ToString(CultureInfo.InvariantCulture), child | tab | 0x2000, 0x200);
-        template.Item(43, 29, 46, 15, 1, 0x80, "保存", child | tab | 1);
-        template.Item(94, 29, 46, 15, 2, 0x80, "取消", child | tab);
+        template.Actions("保存");
 
         nint result;
         fixed (byte* bytes = template.Bytes())
