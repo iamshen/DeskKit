@@ -172,7 +172,7 @@ internal sealed unsafe partial class TrayIcon
     {
         using var template = new NativeDialogTemplate(title, 236, 101, 2);
         const uint control = 0x50010000, readOnlyMultiline = 0x00200844;
-        template.Item(10, 10, 216, 57, 200, 0x81, body, control | readOnlyMultiline, 0x200);
+        template.Item(10, 10, 216, 57, 200, 0x81, body, control | readOnlyMultiline);
         template.Item(175, 74, 51, 17, 1, 0x80, "确定", control | 1);
         fixed (byte* buffer = template.Bytes())
             return DialogBoxIndirectParamW(module, buffer, window, &QuietReminderProc, 0) == 1;
@@ -184,6 +184,7 @@ internal sealed unsafe partial class TrayIcon
         if (message == 0x110) // WM_INITDIALOG
         {
             WindowIcon.Apply(hwnd);
+            FitReminder(hwnd);
             SetFocus(GetDlgItem(hwnd, 1));
             return 0;
         }
@@ -194,6 +195,39 @@ internal sealed unsafe partial class TrayIcon
         }
         return 0;
     }
+
+    private static void FitReminder(nint dialog)
+    {
+        nint body = GetDlgItem(dialog, 200);
+        int lines = (int)SendMessageW(body, 0xba, 0, 0); // EM_GETLINECOUNT includes wrapped lines.
+        if (lines is < 1 or > 7) return;
+
+        // A dialog font line is 8 DLU. At the limit verify the actual wrapped line height.
+        int height = Math.Min(57, lines * 9 + 3);
+        var bodyRect = new Rect { Left = 10, Top = 10, Right = 216, Bottom = height };
+        var button = new Rect { Left = 175, Top = 17 + height, Bottom = 57 - height };
+        if (!MapDialogRect(dialog, ref bodyRect) || !MapDialogRect(dialog, ref button) ||
+            !GetWindowRect(dialog, out var outer)) return;
+
+        if (lines > 1)
+        {
+            nint second = SendMessageW(body, 0xbb, 1, 0); // EM_LINEINDEX
+            int lineHeight = (int)SendMessageW(body, 0xd6, (nuint)second, 0) >> 16; // EM_POSFROMCHAR
+            if (lineHeight <= 0 || lineHeight * lines > bodyRect.Bottom) return;
+        }
+        ShowScrollBar(body, 1, false);
+        SetWindowPos(body, 0, bodyRect.Left, bodyRect.Top, bodyRect.Right, bodyRect.Bottom, 0x14);
+        SetWindowPos(GetDlgItem(dialog, 1), 0, button.Left, button.Top, 0, 0, 0x15);
+        SetWindowPos(dialog, 0, outer.Left, outer.Top + button.Bottom / 2,
+            outer.Right - outer.Left, outer.Bottom - outer.Top - button.Bottom, 0x14);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32")] private static extern bool MapDialogRect(nint dialog, ref Rect rect);
+    [DllImport("user32")] private static extern bool GetWindowRect(nint window, out Rect rect);
+    [DllImport("user32")] private static extern bool ShowScrollBar(nint window, int bar, bool show);
+    [DllImport("user32")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32", SetLastError = true)]
     private static extern nuint SetTimer(nint hwnd, nuint id, uint milliseconds, nint callback);
