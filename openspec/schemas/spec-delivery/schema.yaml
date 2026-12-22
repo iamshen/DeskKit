@@ -22,9 +22,9 @@ artifacts:
     requires: [proposal]
   - id: tasks
     generates: "tasks.md"
-    description: 列出涉及文件、验收命令及预期结果
+    description: 列出涉及文件、验收操作及预期结果
     template: tasks.md
-    instruction: 列出涉及文件、验收命令及预期结果。
+    instruction: 列出涉及文件、验收操作及预期结果。代码改动按需编译、实际运行和人工核对，可复用已有测试。仅在用户明确要求时安排新增或扩充测试。
     requires: [specs, design]
   - id: delivery
     generates: "delivery.md"

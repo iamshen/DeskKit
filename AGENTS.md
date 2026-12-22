@@ -5,11 +5,17 @@
 - 桌面格子、便签、待办、日历、Alt+X 面板必须遵循 PRD §3.6 与 openspec/specs/design-tokens.md 的 Direct2D / DirectWrite 排版、几何尺寸、明暗色板，以 96 DPI 为基准，按 Per-Monitor DPI V2 缩放，支持 0%～100% 透明度与单格样式覆盖。禁止自行改变色值和像素间距。格子内文件右键 100% 透传原生 IContextMenu / IContextMenu3，跨应用拖拽使用标准 OLE（CF_HDROP）。
 - 锁定 net11.0 / net11.0-windows、C# 15、可执行产品项目 <PublishAot>true</PublishAot>，开启裁剪与 AOT 分析器警告。引入任何第三方 NuGet 包（含 CsWin32、SQLite AOT 封装）必须实测 dotnet publish AOT 通过。union / closed 等语法以真实 dotnet build 结果为准，禁止凭记忆猜测。
 - 产品 DeskKit，主程序 DeskKit.exe，互斥锁 Global\DeskKit_SingleInstance。数据在 %APPDATA%\DeskKit\，缓存与日志在 %LOCALAPPDATA%\DeskKit\。程序旁存在 portable.flag 时分别切换到 ./data/、./cache/。严格保持 Core / Host / Shell / Widgets / Search / App / Cli 七项目边界，职责见 README。
-- 代码改动前核对 openspec/ 基线和当前提案，只改当前 Task 涉及模块。每项完成后勾选 tasks.md 并附实际构建、测试或冒烟输出。失败项保持未勾选。Stage 0 由主控验收，AOT 通过后自主推进 M1 至 M5，无需逐里程碑人工审批。
+- 代码改动前核对 openspec/ 基线和当前提案，只改当前 Task 涉及模块。每项完成后勾选 tasks.md 并记录实际验收结果与未验证项。失败项保持未勾选。Stage 0 由主控验收，AOT 通过后自主推进 M1 至 M5，无需逐里程碑人工审批。
 - 使用简体中文沟通。项目工作前阅读 HANDOFF.MD，记录可复用且已验证的经验。UI 保持简洁、一致和可访问，保留必要控件标签与可访问名称，重要状态不能仅依赖颜色。
 - 页面设计时明确容器内边距、控件间距和分组留白，实现时按设计规格对齐。重点检查格子标题栏与分类栏之间的垂直间隔、工具图标间距及两侧留白。验收时在不同窗口宽度和 DPI 缩放下对照实际截图，确保文字、图标和选中下划线不贴边、不拥挤、不重叠。
 
 - 一项可独立验收的成果一份 OpenSpec 提案，按 openspec/README.md 办理。主控可委派子 Agent 独立验收；主控复核证据及差异，通过后本地提交并快进合并 main，连续推进至产品交付指标达标。
+
+## 测试与验收
+
+- 以下规则用于后续任务。进行中的任务沿用原范围和验收清单。
+- 优先交付产品功能。保留现有测试，按需运行。仅在用户明确要求时，才在指定范围内新增或扩充单元测试、集成测试或测试脚本。
+- 按改动范围编译、从真实入口运行并做必要的人工核对。记录操作、预期与实际结果。适用的 AOT、性能及发布要求继续执行。
 
 ## Git 工作树管理
 
