@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskKit · 缩放与原生窗口审计</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172333;font:15px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif}main{max-width:1510px;margin:auto;padding:42px 5vw 80px}h1{margin:6px 0 12px;font-size:clamp(28px,4vw,42px);line-height:1.25;letter-spacing:-1px}h2{font-size:23px;margin:0 0 6px}p{margin:0 0 15px;color:#536174;max-width:78em}small{font-size:12px;letter-spacing:1px;color:#325b94;font-weight:650}nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0}button,select{font:inherit;border:1px solid #cfdae7;border-radius:8px;padding:7px 14px;color:inherit;background:white;cursor:pointer}button[aria-pressed=true]{background:#1c54af;border-color:#1c54af;color:white}select{max-width:100%;margin-left:auto}button:hover{border-color:#285497}header{position:sticky;top:0;background:#f4f6faf5;z-index:2;padding:2px 0;border-bottom:1px solid #dce3ed}header nav{margin:8px 0}article{background:white;border:1px solid #dbe2ec;border-radius:14px;padding:24px;margin:18px 0;break-inside:avoid;scroll-margin-top:92px}article small{display:block;margin-bottom:6px}div.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}figure{margin:0}figcaption{color:#52647a;font-size:13px;padding:5px 0 10px}img{display:block;max-width:100%;height:auto}details{background:#e8effa;padding:10px 16px;border-radius:8px;margin:12px 0 16px}summary{font-weight:600;color:#214574;cursor:pointer}section{padding:12px 0}b{color:#193450}a{color:#1c54af}label{display:flex;gap:6px;align-items:center}input{width:17px;height:17px;accent-color:#1c54af}footer{display:flex;justify-content:space-between;align-items:center}
+@media(max-width:780px){div.pair{grid-template-columns:1fr}main{padding:24px 12px}article{padding:14px}select{margin:0}header{position:static}button{padding:5px 10px}}@media print{nav,header{display:none}}
+</style></head><body id="top"><main>
+<small>DESKKIT　 /　WINDOWS　 /　2026.12.22</small>
+<h1>设置与提醒，逐窗对照</h1>
+<p>52 个界面与状态。先看设置中心的六页，再看提醒、确认和长标题。点击图片查看原尺寸。可按类别筛选，也可以只看改动项。</p>
+<details open><summary>125% 和 150% 是应用布局模拟，系统实际为 96 DPI</summary>
+<section>沙盒的显示驱动只提供 100%。隔离副本把应用的 DPI 读取切换为 120 或 144，原生对话框的 9 pt 字体按整点分别取 11 和 14 pt，重新创建窗口、排版和截屏。150% 的目标是 13.5 pt，14 pt 会略大。边框、菜单和系统消息仍按 96 DPI 绘制。图中没有对原图做放大处理。100% 页展示未加入模拟代码的修复版。</section></details>
+<header><nav><button data-scale="125">125% 模拟</button><button data-scale="150">150% 模拟</button><button data-scale="100">100% 实拍</button>
+<select id="group" aria-label="界面类别"><option value="-1">全部类别</option></select>
+<label><input id="changed" type="checkbox">只看改动</label></nav></header>
+<section id="count" aria-live="polite"></section><div id="content"></div>
+<footer><a href="#top" >返回顶部</a><a href="#limits">验收范围</a></footer>
+<h2 id="limits">拍摄方法与限制</h2>
+<ol><li>在断网 Windows 沙盒内使用独立便携目录。基线为 08a82b2，默认浅色、单屏 2032 × 1074。通过实际应用的托盘命令、预览入口和原生控件消息打开窗口，截取窗口边界。</li>
+<li>两轮使用相同示例内容，时间、焦点和壁纸可能变化。长摘要包含 Markdown。列表窄窗按 180 DIP 设置。逐页检查标签、选项、箭头、日期、正文末行与操作区。</li>
+<li>临时进程模拟桌面冲突。断网错误使用原始网络路径，发现新版和无新版使用离线发布列表。所有确认均取消。没有下载、安装或更改宿主桌面。</li>
+<li>本报告覆盖已列出的 52 个状态。未覆盖全部异常分支、系统文件选择器、真实多屏缩放、热插拔、高对比度、完整键盘及读屏流程和提示音听感。只读列表名称与键盘焦点通过源码复核，不能代替读屏实测。</li></ol>
+<script>
+const groups=[["设置中心",[["settings0","常用","把启动、桌面和数据目录分组。导航与底部动作区分开，备份动作共用一个标签。"],["settings391","外观与格子","主题、材质、配色、图标大小和字体分成等宽双列。下拉字段及选项使用 18 DIP 行高。"],["font","外观 · 最长字体选项","选择「等宽（Consolas）」。格子字体字段从原来的短输入区移到独立列，检查完整选项和下拉箭头。"],["settings392","轻办公组件","统一子页标题和返回常用的导航状态。核对便签配色和字号、同步目录与操作位置。"],["settings1","桌面整理","增加规则列表高度。检查新建、编辑、删除和排序操作是否同排。"],["settings2","快捷搜索","检查三组快捷键、索引路径和重建入口。输入框保留独立名称。"],["settings3","关于","突出版本号，保留本地存储说明，不增加装饰信息。"]]],["提醒和确认",[["todoalert","待办提醒 · 有声","原版使用系统消息框。改为与静音共用的原生窗口，时间和正文分行。","mixed"],["eventalert","日程提醒 · 有声","保留系统提示音调用，检查提醒来源与会议名称的层级。","mixed"],["todoquiet","待办提醒 · 静音","时间使用次要文字色，正文使用较大字号，确认按钮右对齐。"],["eventquiet","日程提醒 · 静音","对照相同的事件名称，时间随截图时钟变化。"],["todolongquiet","长提醒 · 首屏","最多展示七行正文。核对滚动条和确认按钮之间的距离。"],["long-end","长提醒 · 末尾","滚动到末尾。正文可选取和复制，时间保持可见。"],["conflict","启动冲突","用临时进程模拟冲突。提示先说明原因，再列出处理办法和工具名。","os"],["fence-dissolve","解散格子","显示格子名以及文件是否保留，默认取消。","os"],["fence-unmap","取消映射","用「停止映射」替换含糊的是非选择，说明原文件仍保留。","os"],["updatedemo","发现更新","操作改为「下载并升级」，取消为默认项。使用离线发布数据，未执行下载。","os"],["updatecurrent","已是最新版本","空发布列表。版本号与检查结果分开显示。","os"],["updatereal","更新检查失败","沙盒断网，保留真实失败路径与重试建议。","os"],["note-error","便签不透明度越界","输入 101，检查标题、合法范围和警告语义。","os"],["todo-edit-invalid","待办时间无效","输入不存在的日期。提示指明截止时间，并提供可照填的本地时间示例。","os"]]],["便签与格子",[["note-all","全部便签","长摘要原先在右边缘直接截断。按实际宽度省略，保留原生列表名称与选中状态。"],["note-bin","便签回收站","复用摘要绘制，左右各留 4 DIP。"],["note","桌面便签"],["note-preview","便签预览"],["note-screen","固定便签显示器"],["note-alpha","便签不透明度"],["fence","桌面格子"],["rename","重命名格子"],["filter","格内搜索"],["alpha","格子不透明度"]]],["待办与日历",[["todo","待办 · 默认宽度"],["narrow","待办 · 180 DIP 窄窗","超长任务在末尾省略，筛选器独立成行。核对复选框、列表和底部输入区。","keep"],["todo-edit","编辑待办"],["new-list","新建清单"],["move-list","移到清单"],["todo-screen","固定待办显示器"],["calendar","桌面月历"],["event-new","新建日程"],["event-invalid","日程日期错误"],["date","倒数日或纪念日"],["date-error","倒数日日期错误"],["name-error","倒数日名称留空"],["calendar-screen","固定月历显示器"]]],["搜索、规则与菜单",[["search","搜索 · 初始"],["result","搜索 · 有结果"],["empty","搜索 · 无匹配"],["rule-new","新增分类规则"],["rule-edit","编辑分类规则"],["tray-menu","托盘菜单","检查分组、勾选和快捷键。","menu"],["fence-menu","格子菜单","格子标题栏右键。","menu"],["note-menu","便签菜单","便签菜单按钮。","menu"]]]], originals=["calendar","empty","eventalert","eventquiet","fence-dissolve","fence-menu","fence-unmap","fence","font","long-end","narrow","note-all","note-bin","note-menu","note-preview","note","result","search","settings0","settings1","settings2","settings3","settings391","settings392","todo-edit-invalid","todo-edit","todo","todoalert","todolongquiet","todoquiet"];
+const get=id=>document.getElementById(id), group=get('group'), changed=get('changed');
+let scale="150";
+groups.forEach(([name],i)=>group.add(new Option(name,i)));
+function render(){
+ let n=0,html='',idx=0;
+ document.querySelectorAll('[data-scale]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scale===scale));
+ groups.forEach(([name,rows],i)=>rows.forEach(([key,title,note,type])=>{
+ idx++;
+ let edited=!!note&&type!=='keep'&&type!=='menu';
+ if((group.value!=-1&&group.value!=i)||(changed.checked&&!edited)||(scale==="100"&&!originals.includes(key)))return;
+ let system=type==='os'||type==='menu';
+ let flag=scale==="100"?'正式构建 · 96 DPI':system?'系统窗口 · 96 DPI':type==='mixed'?'原版系统窗口 96 DPI → 新版应用模拟':'应用布局模拟 · '+scale+'%';
+ n++;
+ html+='<article id="'+key+'"><small>'+String(idx).padStart(2,'0')+'　'+name+'　 /　'+flag+'</small><h2>'+title+'</h2><p>'+(note||'两档模拟下未观察到影响操作的文字裁切或控件重叠，保留当前布局。')+'</p><div class="pair">';
+ (scale==="100"?['after']:['before','after']).forEach(stage=>{
+ let path='images/scaled-ui/'+scale+'/'+stage+'/'+key+'.png';
+ let label=stage==='before'?'原版':edited?'修复后':'复拍 · 保留';
+ html+='<figure><figcaption>'+label+'</figcaption><a href="'+path+'"><img loading="lazy" alt="'+title+' · '+label+'" src="'+path+'"></a></figure>';
+ });
+ html+='</div></article>';
+ }));
+ get('content').innerHTML=html;
+ get('count').textContent='当前显示 '+n+' 个状态'+(scale==="100"?'，仅列出本次正式构建抽查项。':'。标记为系统窗口的图片仅用于核对 100% 下的外观。');
+}
+document.querySelectorAll('[data-scale]').forEach(b=>b.onclick=()=>{scale=b.dataset.scale;render()});
+group.onchange=changed.onchange=render;render();
+</script></main></body></html>
