@@ -9,26 +9,27 @@ public sealed unsafe partial class ShellFileDrop : IFolderDropTarget, IDisposabl
     private readonly Predicate<string> accepts;
     private readonly Func<IReadOnlyList<string>, bool> import;
     private bool registered, entered;
-    private ShellFileDrop(nint window, Predicate<string> accepts, Func<IReadOnlyList<string>, bool> import)
-        => (this.window, this.accepts, this.import) = (window, accepts, import);
+    private readonly uint effectMask;
+    private ShellFileDrop(nint window, Predicate<string> accepts, Func<IReadOnlyList<string>, bool> import, bool move)
+        => (this.window, this.accepts, this.import, effectMask) = (window, accepts, import, move ? 2u : 1u);
 
-    public static ShellFileDrop? TryRegister(nint window, Predicate<string> accepts, Func<IReadOnlyList<string>, bool> import)
+    public static ShellFileDrop? TryRegister(nint window, Predicate<string> accepts, Func<IReadOnlyList<string>, bool> import, bool move = false)
     {
-        var handler = new ShellFileDrop(window, accepts, import);
+        var handler = new ShellFileDrop(window, accepts, import, move);
         handler.registered = DropRegistration.TryRegister(window, handler);
         return handler.registered ? handler : null;
     }
 
     int IFolderDropTarget.DragEnter(nint data, uint keys, DropPoint point, ref uint effect)
     {
-        entered = registered && (effect & 1) != 0 && ReadPaths(data).Count > 0;
-        effect = entered ? 1u : 0;
+        entered = registered && (effect & effectMask) != 0 && ReadPaths(data).Count > 0;
+        effect = entered ? effectMask : 0;
         return 0;
     }
 
     int IFolderDropTarget.DragOver(uint keys, DropPoint point, ref uint effect)
     {
-        effect = entered ? effect & 1u : 0;
+        effect = entered ? effect & effectMask : 0;
         return 0;
     }
 
@@ -36,13 +37,13 @@ public sealed unsafe partial class ShellFileDrop : IFolderDropTarget, IDisposabl
 
     int IFolderDropTarget.Drop(nint data, uint keys, DropPoint point, ref uint effect)
     {
-        bool allowed = registered && entered && (effect & 1) != 0;
+        bool allowed = registered && entered && (effect & effectMask) != 0;
         entered = false;
         effect = 0;
         if (allowed)
         {
             var paths = ReadPaths(data);
-            if (paths.Count > 0 && import(paths)) effect = 1;
+            if (paths.Count > 0 && import(paths)) effect = effectMask;
         }
         return 0;
     }
@@ -67,7 +68,7 @@ public sealed unsafe partial class ShellFileDrop : IFolderDropTarget, IDisposabl
                 {
                     if (DragQueryFileW(medium.Handle, i, path, length + 1) != length) continue;
                     string value = new(path, 0, (int)length);
-                    if (Path.IsPathFullyQualified(value) && accepts(value) && File.Exists(value)) paths.Add(value);
+                    if (Path.IsPathFullyQualified(value) && accepts(value) && (File.Exists(value) || (effectMask == 2 && Directory.Exists(value)))) paths.Add(value);
                 }
             }
             return paths;

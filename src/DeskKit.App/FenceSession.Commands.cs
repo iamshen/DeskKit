@@ -47,7 +47,9 @@ internal sealed partial class FenceSession
             obstacles.AddRange(next.Resolve(monitors.Select(m => m.Display).ToArray())
                 .Where(item => item.Display == display).Select(item => item.Fence.IsCollapsed
                     ? item.Fence.Bounds with { Height = Math.Min(32, item.Fence.Bounds.Height) } : item.Fence.Bounds));
-            next.AddFence(display, FencePlacementPolicy.Find(work, obstacles), title, mappedDirectory);
+            var bounds = FencePlacementPolicy.Find(work, obstacles);
+            if (mappedDirectory is null) next.AddEmptyFence(display, bounds, title);
+            else next.AddFence(display, bounds, title, mappedDirectory);
             return true;
         });
     }
@@ -124,8 +126,8 @@ internal sealed partial class FenceSession
                     if (releasesDesktop)
                     {
                         var remaining = next.Resolve(FenceMonitors.Read().Select(screen => screen.Display).ToArray());
-                        if (remaining.Count != 0 && !remaining.Any(item => item.Fence.Tabs.Count == 0 ||
-                            item.Fence.Tabs.Any(tab => !tab.IsMappedFolder && LayoutStore.CategoryOf(tab) is null)))
+                        if (remaining.Count != 0 && LayoutStore.DefaultDesktopTab(remaining.Select(item => item.Fence)) is null &&
+                            !remaining.Any(item => item.Fence.Tabs.Any(tab => LayoutStore.CategoryOf(tab) is not null)))
                             next.AddFence(view.Display, view.Placement.Bounds, "桌面");
                     }
                     return true;

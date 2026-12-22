@@ -80,19 +80,28 @@ internal sealed partial class FenceSession
         StartWatching();
     }
 
+    private string? desktopTab;
+    private IReadOnlyDictionary<string, string> itemOwners = new Dictionary<string, string>();
+
     private FenceItem[] ReadViewItems(DirectorySource[] roots, FencePlacement placement)
     {
-        string? category = LayoutStore.CategoryOf(placement.ActiveTab);
-        if (ReferenceEquals(placement, unfiled))
-            return ReadItems(roots, include: entry =>
-                (!classifier.AutoOrganizeNewFiles && !organizedPaths.Contains(entry.FullPath)) ||
-                classifier.Classify(entry.Name, entry.IsDirectory).TargetFenceId is not { } target ||
-                !categoryIds!.Contains(target));
-        if (category is null)
+        if (placement.ActiveTab is { IsMappedFolder: true })
             return ReadItems(roots, placement: placement);
-        return ReadItems(roots, placement: placement, include: entry =>
-            (classifier.AutoOrganizeNewFiles || organizedPaths.Contains(entry.FullPath)) &&
-            classifier.Classify(entry.Name, entry.IsDirectory).TargetFenceId == category);
+
+        bool loose = ReferenceEquals(placement, unfiled);
+        string? category = LayoutStore.CategoryOf(placement.ActiveTab);
+        string tab = LayoutStore.DesktopTabId(placement);
+        return ReadItems(roots, placement: loose ? null : placement, include: entry =>
+        {
+            if (itemOwners.TryGetValue(entry.FullPath, out var owner))
+                return !loose && owner == tab;
+            if (categoryIds is null)
+                return loose || tab == desktopTab;
+            if (!loose && category is null) return false;
+            string? target = classifier.AutoOrganizeNewFiles || organizedPaths.Contains(entry.FullPath)
+                ? classifier.Classify(entry.Name, entry.IsDirectory).TargetFenceId : null;
+            return loose ? target is null || !categoryIds.Contains(target) : category == target;
+        });
     }
 
     public bool CanUndoOrganization() => layout.CanUndoOrganization;

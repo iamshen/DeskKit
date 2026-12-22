@@ -33,6 +33,50 @@ public sealed class LayoutStoreTests : IDisposable
     private string LayoutPath => Path.Combine(root.FullName, "layout.json");
 
     [Fact]
+    public void ManualOwnersFollowTabsAcrossMergeRestartAndDissolve()
+    {
+        var store = LayoutStore.Load(root.FullName);
+        LayoutDisplay display = new("Primary", 1920, 1080, 1, new(0, 0, 1920, 1040));
+        LayoutRect bounds = new(32, 40, 320, 450);
+        var desktop = store.AddInitialDesktopFence(display, bounds, "桌面");
+        var extra = store.AddEmptyFence(display, bounds, "新建格子");
+        var other = store.AddEmptyFence(display, bounds, "新建格子");
+        Assert.Null(LayoutStore.DefaultDesktopTab([extra, other]));
+        Assert.Equal(desktop.ActiveTab!.Id, LayoutStore.DefaultDesktopTab([other, extra, desktop]));
+        string path = Path.Combine(root.FullName, "Example.lnk");
+        store.SetItemOwner(path, extra.ActiveTab!.Id);
+        store.SetItemOwner(path.ToUpperInvariant(), other.ActiveTab!.Id);
+        Assert.True(store.MergeFences(display, other.Id, display, extra.Id));
+        store.Save();
+
+        store = LayoutStore.Load(root.FullName);
+        var fences = store.Resolve([display]).Select(item => item.Fence).ToArray();
+        var owners = store.ReadItemOwners(fences);
+        Assert.Single(owners);
+        Assert.Equal(other.ActiveTab.Id, owners[path]);
+        Assert.Empty(store.ReadItemOwners([desktop]));
+        Assert.True(store.RemoveFence(extra.Id));
+        store.Save();
+        Assert.Empty(LayoutStore.Load(root.FullName).ReadItemOwners(fences));
+    }
+
+    [Fact]
+    public void ReturningAnIconReleasesOnlyItsOwnPath()
+    {
+        var store = LayoutStore.Load(root.FullName);
+        LayoutDisplay display = new("Primary", 1920, 1080, 1, new(0, 0, 1920, 1040));
+        var extra = store.AddEmptyFence(display, new(0, 0, 300, 400), "新建格子");
+        string first = Path.Combine(root.FullName, "user", "same.lnk");
+        string second = Path.Combine(root.FullName, "public", "same.lnk");
+        store.SetItemOwner(first, extra.ActiveTab!.Id);
+        store.SetItemOwner(second, extra.ActiveTab.Id);
+        store.SetItemOwner(first.ToUpperInvariant(), null);
+        store.Save();
+        var owners = LayoutStore.Load(root.FullName).ReadItemOwners([extra]);
+        Assert.Equal(second, Assert.Single(owners).Key);
+    }
+
+    [Fact]
     public void AnEmptyProfileDoesNotWriteWhenLoaded()
     {
         var store = LayoutStore.Load(root.FullName);

@@ -115,6 +115,9 @@ internal sealed partial class FenceSession : IDisposable
                 false, true, false, null, "icon_grid", []))];
         }
 
+        var fences = placements.Select(item => item.Fence);
+        desktopTab = LayoutStore.DefaultDesktopTab(fences);
+        itemOwners = layout.ReadItemOwners(fences);
         unfiled = null;
         projectedDisplay = null;
         categoryIds = null;
@@ -127,6 +130,8 @@ internal sealed partial class FenceSession : IDisposable
                 .Select(LayoutStore.CategoryOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
             placements = AddUnfiledIcons(primary, placements);
         }
+        else if (desktop.Length != 0 && desktopTab is null && placements.Any(p => p.Fence.Tabs.Any(t => !t.IsMappedFolder)))
+            placements = AddUnfiledIcons(monitors.FirstOrDefault(m => m.Display.IsPrimary, monitors[0]).Display, placements);
         LayoutTheme globalTheme = layout.Theme;
         foreach (ResolvedFence fence in placements)
         {
@@ -166,7 +171,7 @@ internal sealed partial class FenceSession : IDisposable
             window.FileDragRequested += path => RunCommand(window.Hwnd, () =>
             {
                 if (preview && traceFrames) Console.WriteLine("ole file drag started");
-                bool dropped = ShellFileDrag.Start(window.Hwnd, path);
+                bool dropped = DragItem(view, path);
                 if (preview && traceFrames) Console.WriteLine($"ole file drag dropped={dropped}");
             });
             if (placement.SortBy == FenceSort.Manual)

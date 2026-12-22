@@ -1,0 +1,3 @@
+- [x] 1. 存储与恢复图标归属。LayoutStoreTests 覆盖同名不同目录、路径大小写、合并标签、重启、拖回和解散。
+- [x] 2. 接入 OLE 跨格拖动。Windows Sandbox 96 DPI 运行 tests/smoke/fence-transfer.ps1 -Exe <发布程序>，托盘新建为空；旧布局两格双向拖动均 source_empty=True target_present=True file_unchanged=True，restart_preserved_item_owner=True。fence-position.ps1 -CursorFeedback 同轮 PASS，启动器退出 0、沙盒进程清零。
+- [x] 3. .NET 11.0.100，dotnet build DeskKit.slnx -c Release --no-restore 退出 0，0 警告 0 错误；dotnet test DeskKit.slnx -c Release --no-build 退出 0，Core 73、Engine 1 全部通过。dotnet publish src/DeskKit.App -c Release -r win-x64 成功生成 Native AOT。沙盒另验标题栏、筛选和滚动脚本退出 0。未覆盖物理双屏和混合 DPI。
