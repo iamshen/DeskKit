@@ -4,6 +4,13 @@ public sealed unsafe partial class DesktopFenceWindow
 {
     public event Action<string, int, int>? ItemMenuRequested;
 
+    public void ClearSelection()
+    {
+        if (selection < 0) return;
+        selection = -1;
+        Redraw();
+    }
+
     private bool ShowContextMenu(nint parameter)
     {
         if (dpi == 0)
@@ -41,6 +48,7 @@ public sealed unsafe partial class DesktopFenceWindow
         }
         if (header && HeaderMenuRequested is { } showHeaderMenu)
         {
+            ClearSelection();
             showHeaderMenu(screen.X, screen.Y);
             return true;
         }

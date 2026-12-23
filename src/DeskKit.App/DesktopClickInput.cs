@@ -9,10 +9,12 @@ namespace DeskKit.App;
 internal sealed unsafe class DesktopClickInput : IDisposable
 {
     private readonly DesktopClickPair clicks = new();
-    private readonly Action toggle;
+    private readonly Action clearSelection;
+    private readonly Action? toggle;
 
-    public DesktopClickInput(nint target, Action toggle)
+    public DesktopClickInput(nint target, Action clearSelection, Action? toggle)
     {
+        this.clearSelection = clearSelection;
         this.toggle = toggle;
         var request = new RawDevice { Page = 1, Usage = 2, Flags = 0x100, Window = target };
         if (!RegisterRawInputDevices(ref request, 1, (uint)sizeof(RawDevice)))
@@ -24,11 +26,17 @@ internal sealed unsafe class DesktopClickInput : IDisposable
         RawMousePacket packet = default;
         uint length = (uint)sizeof(RawMousePacket);
         if (GetRawInputData(raw, 0x10000003, &packet, ref length, (uint)sizeof(RawHeader)) != length ||
-            packet.Header.Type != 0 || (packet.Buttons & 1) == 0)
+            packet.Header.Type != 0 || (packet.Buttons & 5) == 0) // Left or right button down
             return;
         uint packed = GetMessagePos();
         var position = new Point(unchecked((short)packed), unchecked((short)(packed >> 16)));
-        if (clicks.Press(DesktopManager.IsBlankDesktopPoint(position), position.X, position.Y,
+        bool blank = DesktopManager.IsBlankDesktopPoint(position);
+        if (blank)
+        {
+            clearSelection();
+            DesktopManager.ClearHiddenIconSelection();
+        }
+        if (toggle is not null && clicks.Press(blank && (packet.Buttons & 1) != 0, position.X, position.Y,
                 unchecked((uint)GetMessageTime()), GetDoubleClickTime(), GetSystemMetrics(36), GetSystemMetrics(37)))
             toggle();
     }

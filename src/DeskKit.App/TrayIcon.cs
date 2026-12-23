@@ -63,10 +63,10 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     public void RetryWidgetSync() => SetTimer(window, WidgetSyncRetryTimer, 750, 0);
     public void ReportWidgetSync(string message) => NotifyReminder("轻办公同步", message);
 
-    public void SetDesktopDoubleClick(Action? toggle)
+    public void SetDesktopClicks(Action? clearSelection, Action? toggle)
     {
         desktopClicks?.Dispose();
-        desktopClicks = toggle is null ? null : new DesktopClickInput(window, toggle);
+        desktopClicks = clearSelection is null ? null : new DesktopClickInput(window, clearSelection, toggle);
     }
 
     public TrayIcon(nint host, Action? restart, Action<nint>? newFence = null, Action<nint>? mapFolder = null)

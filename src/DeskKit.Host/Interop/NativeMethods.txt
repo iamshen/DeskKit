@@ -5,3 +5,9 @@ IDWriteTextLayout
 IWICImagingFactory
 DWRITE_FACTORY_TYPE
 IDesktopWallpaper
+IShellWindows
+Windows.Win32.System.Com.IServiceProvider
+IFolderView
+CoCreateInstance
+CoInitializeEx
+CoUninitialize

@@ -62,6 +62,7 @@ internal static partial class DesktopIconPreference
         {
             throw new IOException("无法确认 Explorer 已更新原生桌面图标的可见性。");
         }
+        if (hidden) ClearHiddenSelection(list);
     }
 
     private static bool ApplyWindowVisibility(nint list, bool hidden)
@@ -166,7 +167,7 @@ internal static partial class DesktopIconPreference
     private static partial nint GetShellWindow();
 
     [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial nint SendMessageTimeout(nint window, uint message, nuint wParam, string lParam, uint flags, uint timeout, out nuint result);
+    private static partial nint SendMessageTimeout(nint window, uint message, nuint wParam, string? lParam, uint flags, uint timeout, out nuint result);
 
     [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint FindWindowEx(nint parent, nint after, string? className, string? title);

@@ -61,6 +61,12 @@ internal sealed partial class FenceSession : IDisposable
     public bool DoubleClickEnabled => layout.DoubleClickHideIcons;
     public bool DoubleClickHideWidgets => layout.DoubleClickHideWidgets;
 
+    public void ClearSelection()
+    {
+        foreach (View view in views)
+            view.Window.ClearSelection();
+    }
+
     public void ToggleVisibility()
     {
         visible = !visible;

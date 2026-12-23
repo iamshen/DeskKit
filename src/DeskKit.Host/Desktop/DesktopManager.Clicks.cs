@@ -16,5 +16,7 @@ public static unsafe partial class DesktopManager
             (hit == layer.Parent || hit == layer.Icons || hit == layer.Wallpaper);
     }
 
+    public static void ClearHiddenIconSelection() => DesktopIconPreference.ClearHiddenSelection(_iconList);
+
     [DllImport("user32")] private static extern nint WindowFromPoint(DrawingPoint point);
 }

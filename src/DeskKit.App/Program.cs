@@ -387,7 +387,8 @@ internal sealed class MountedDesktop : IDisposable
 
     private void ApplyDesktopDoubleClick(bool enabled, bool widgets)
     {
-        tray.SetDesktopDoubleClick(enabled && fences.HasWindows ? () => ToggleDesktopVisibility(doubleClickWidgets) : null);
+        tray.SetDesktopClicks(fences.HasWindows ? fences.ClearSelection : null,
+            enabled && fences.HasWindows ? () => ToggleDesktopVisibility(doubleClickWidgets) : null);
         doubleClickEnabled = enabled;
         doubleClickWidgets = widgets;
         if (!enabled || !widgets || !fences.HasWindows)
