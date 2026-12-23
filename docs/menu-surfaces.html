@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskKit · 命令菜单与悬浮提示</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:78px}body{margin:auto;padding:36px 4vw 80px;max-width:1600px;background:#f5f7fa;color:#172637;font:15px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif}
+h1{font-size:clamp(28px,4vw,42px);margin:8px 0 12px;line-height:1.25}h2{font-size:25px;margin:38px 0 4px}h3{font-size:18px;margin:0 0 16px}small{font-weight:600;color:#456083;letter-spacing:.08em}p{color:#4b5e76;margin:0 0 16px;max-width:78em}
+nav{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:#f5f7faf5;padding:16px 0;border-bottom:1px solid #d2dbe6;z-index:2}
+a{color:#20549a;text-decoration:none}a:hover{text-decoration:underline}article{background:#fff;padding:20px 24px 26px;border-radius:14px;border:1px solid #dfe6ee;margin:14px 0;break-inside:avoid}
+h3 small{font-size:13px;margin-right:14px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}figure{margin:0}figcaption{font-size:13px;color:#516783;margin-bottom:6px}
+img{max-width:100%;height:auto;display:block}footer{margin-top:32px;padding:18px 0}li{margin:6px 0}summary{cursor:pointer;color:#20549a}details{margin:16px 0}
+@media(max-width:770px){body{padding:22px 12px}nav{position:static}article{padding:14px}div{grid-template-columns:1fr}html{scroll-padding-top:8px}}@media print{nav{display:none}}
+</style></head>
+<body><header><small>DeskKit　/　界面验收</small><h1>命令菜单与悬浮提示</h1><p>Windows 11 沙盒 · 96 DPI · 选取截图查看原图。修复前使用公测第 8 版，修复后使用本地 Native AOT 构建。<br>主对照为同一入口的两次实拍。窄窗、模拟缩放与系统高对比单列。</p></header><nav>
+<a href="#menu">命令菜单</a>
+<a href="#fence">格子工具栏</a>
+<a href="#widgets">桌面组件</a>
+<a href="#edge">窄格子与点击</a>
+<a href="#dpi">缩放模拟</a>
+<a href="#hc">系统高对比</a>
+</nav><main>
+<section id="menu"><h2>命令菜单</h2><p>分组、快捷键与当前状态。格内文件菜单由资源管理器提供，未改变。</p>
+<article><h3>托盘 · 指向设置中心</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/tray-hot.png"><img loading="lazy" src="images/menu-surfaces/before-100/tray-hot.png" alt="托盘 · 指向设置中心 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/tray-hot.png"><img loading="lazy" src="images/menu-surfaces/check-100/tray-hot.png" alt="托盘 · 指向设置中心 · 修复后"></a></figure>
+</div></article>
+<article><h3>托盘 · 打开</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/tray-menu.png"><img loading="lazy" src="images/menu-surfaces/before-100/tray-menu.png" alt="托盘 · 打开 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/tray-menu.png"><img loading="lazy" src="images/menu-surfaces/check-100/tray-menu.png" alt="托盘 · 打开 · 修复后"></a></figure>
+</div></article>
+<article><h3>映射格子 · 右键</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/fence-menu.png"><img loading="lazy" src="images/menu-surfaces/before-100/fence-menu.png" alt="映射格子 · 右键 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/fence-menu.png"><img loading="lazy" src="images/menu-surfaces/check-100/fence-menu.png" alt="映射格子 · 右键 · 修复后"></a></figure>
+</div></article>
+<article><h3>视图 · 当前值</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/view.png"><img loading="lazy" src="images/menu-surfaces/before-100/view.png" alt="视图 · 当前值 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/view.png"><img loading="lazy" src="images/menu-surfaces/check-100/view.png" alt="视图 · 当前值 · 修复后"></a></figure>
+</div></article>
+<article><h3>配色 · 14 项</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/palette.png"><img loading="lazy" src="images/menu-surfaces/before-100/palette.png" alt="配色 · 14 项 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/palette.png"><img loading="lazy" src="images/menu-surfaces/check-100/palette.png" alt="配色 · 14 项 · 修复后"></a></figure>
+</div></article>
+<article><h3>折叠与贴边</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/rollup.png"><img loading="lazy" src="images/menu-surfaces/before-100/rollup.png" alt="折叠与贴边 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/rollup.png"><img loading="lazy" src="images/menu-surfaces/check-100/rollup.png" alt="折叠与贴边 · 修复后"></a></figure>
+</div></article>
+</section>
+<section id="fence"><h2>格子工具栏</h2><p>原来的图标保持原位。提示跟随按钮名称，移开后关闭。</p>
+<article><h3>收起格子</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/fence310.png"><img loading="lazy" src="images/menu-surfaces/before-100/fence310.png" alt="收起格子 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/fence310.png"><img loading="lazy" src="images/menu-surfaces/check-100/fence310.png" alt="收起格子 · 修复后"></a></figure>
+</div></article>
+<article><h3>格子设置</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/fence311.png"><img loading="lazy" src="images/menu-surfaces/before-100/fence311.png" alt="格子设置 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/fence311.png"><img loading="lazy" src="images/menu-surfaces/check-100/fence311.png" alt="格子设置 · 修复后"></a></figure>
+</div></article>
+<article><h3>锁定格子</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/fence312.png"><img loading="lazy" src="images/menu-surfaces/before-100/fence312.png" alt="锁定格子 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/fence312.png"><img loading="lazy" src="images/menu-surfaces/check-100/fence312.png" alt="锁定格子 · 修复后"></a></figure>
+</div></article>
+<article><h3>切换视图</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/fence313.png"><img loading="lazy" src="images/menu-surfaces/before-100/fence313.png" alt="切换视图 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/fence313.png"><img loading="lazy" src="images/menu-surfaces/check-100/fence313.png" alt="切换视图 · 修复后"></a></figure>
+</div></article>
+<article><h3>格内搜索</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/fence314.png"><img loading="lazy" src="images/menu-surfaces/before-100/fence314.png" alt="格内搜索 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/fence314.png"><img loading="lazy" src="images/menu-surfaces/check-100/fence314.png" alt="格内搜索 · 修复后"></a></figure>
+</div></article>
+</section>
+<section id="widgets"><h2>桌面组件</h2><p>窗口中的日期与时间取拍摄时的系统值。</p>
+<article><h3>待办菜单</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/todo112.png"><img loading="lazy" src="images/menu-surfaces/before-100/todo112.png" alt="待办菜单 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/todo112.png"><img loading="lazy" src="images/menu-surfaces/check-100/todo112.png" alt="待办菜单 · 修复后"></a></figure>
+</div></article>
+<article><h3>关闭待办</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/todo113.png"><img loading="lazy" src="images/menu-surfaces/before-100/todo113.png" alt="关闭待办 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/todo113.png"><img loading="lazy" src="images/menu-surfaces/check-100/todo113.png" alt="关闭待办 · 修复后"></a></figure>
+</div></article>
+<article><h3>添加待办</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/todo114.png"><img loading="lazy" src="images/menu-surfaces/before-100/todo114.png" alt="添加待办 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/todo114.png"><img loading="lazy" src="images/menu-surfaces/check-100/todo114.png" alt="添加待办 · 修复后"></a></figure>
+</div></article>
+<article><h3>上周</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/calendar1.png"><img loading="lazy" src="images/menu-surfaces/before-100/calendar1.png" alt="上周 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/calendar1.png"><img loading="lazy" src="images/menu-surfaces/check-100/calendar1.png" alt="上周 · 修复后"></a></figure>
+</div></article>
+<article><h3>下周</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/calendar2.png"><img loading="lazy" src="images/menu-surfaces/before-100/calendar2.png" alt="下周 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/calendar2.png"><img loading="lazy" src="images/menu-surfaces/check-100/calendar2.png" alt="下周 · 修复后"></a></figure>
+</div></article>
+<article><h3>月历菜单</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/calendar18.png"><img loading="lazy" src="images/menu-surfaces/before-100/calendar18.png" alt="月历菜单 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/calendar18.png"><img loading="lazy" src="images/menu-surfaces/check-100/calendar18.png" alt="月历菜单 · 修复后"></a></figure>
+</div></article>
+<article><h3>关闭月历</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/calendar17.png"><img loading="lazy" src="images/menu-surfaces/before-100/calendar17.png" alt="关闭月历 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/calendar17.png"><img loading="lazy" src="images/menu-surfaces/check-100/calendar17.png" alt="关闭月历 · 修复后"></a></figure>
+</div></article>
+<article><h3>便签菜单</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/note309.png"><img loading="lazy" src="images/menu-surfaces/before-100/note309.png" alt="便签菜单 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/note309.png"><img loading="lazy" src="images/menu-surfaces/check-100/note309.png" alt="便签菜单 · 修复后"></a></figure>
+</div></article>
+<article><h3>新建便签</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/note310.png"><img loading="lazy" src="images/menu-surfaces/before-100/note310.png" alt="新建便签 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/note310.png"><img loading="lazy" src="images/menu-surfaces/check-100/note310.png" alt="新建便签 · 修复后"></a></figure>
+</div></article>
+<article><h3>便签置顶</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/menu-surfaces/before-100/note311.png"><img loading="lazy" src="images/menu-surfaces/before-100/note311.png" alt="便签置顶 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/menu-surfaces/check-100/note311.png"><img loading="lazy" src="images/menu-surfaces/check-100/note311.png" alt="便签置顶 · 修复后"></a></figure>
+</div></article>
+</section>
+<section id="edge"><h2>窄格子与点击</h2><p>缩窄初始布局，核对长提示。点击设置按钮后，悬浮文字随即关闭。</p>
+<article><h3>切换视图</h3><div>
+<figure><figcaption>窄窗</figcaption><a href="images/menu-surfaces/narrow-100/fence313.png"><img loading="lazy" src="images/menu-surfaces/narrow-100/fence313.png" alt="切换视图 · 窄窗"></a></figure>
+</div></article>
+<article><h3>点击设置</h3><div>
+<figure><figcaption>窄窗</figcaption><a href="images/menu-surfaces/narrow-100/narrow-menu.png"><img loading="lazy" src="images/menu-surfaces/narrow-100/narrow-menu.png" alt="点击设置 · 窄窗"></a></figure>
+</div></article>
+</section>
+<section id="dpi"><h2>缩放模拟</h2><p>隔离副本只改变菜单及提示的 DIP 换算，桌面、图标和系统箭头仍为 96 DPI。</p>
+<article><h3>托盘</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/menu-surfaces/check-125/tray-hot.png"><img loading="lazy" src="images/menu-surfaces/check-125/tray-hot.png" alt="托盘 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/menu-surfaces/check-150/tray-hot.png"><img loading="lazy" src="images/menu-surfaces/check-150/tray-hot.png" alt="托盘 · 模拟 150%"></a></figure>
+</div></article>
+<article><h3>视图</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/menu-surfaces/check-125/view.png"><img loading="lazy" src="images/menu-surfaces/check-125/view.png" alt="视图 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/menu-surfaces/check-150/view.png"><img loading="lazy" src="images/menu-surfaces/check-150/view.png" alt="视图 · 模拟 150%"></a></figure>
+</div></article>
+<article><h3>配色</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/menu-surfaces/check-125/palette.png"><img loading="lazy" src="images/menu-surfaces/check-125/palette.png" alt="配色 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/menu-surfaces/check-150/palette.png"><img loading="lazy" src="images/menu-surfaces/check-150/palette.png" alt="配色 · 模拟 150%"></a></figure>
+</div></article>
+<article><h3>长提示</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/menu-surfaces/check-125/fence313.png"><img loading="lazy" src="images/menu-surfaces/check-125/fence313.png" alt="长提示 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/menu-surfaces/check-150/fence313.png"><img loading="lazy" src="images/menu-surfaces/check-150/fence313.png" alt="长提示 · 模拟 150%"></a></figure>
+</div></article>
+</section>
+<section id="hc"><h2>系统高对比</h2><p>在来宾中开启系统高对比。检查原生菜单回退和提示颜色。</p>
+<article><h3>托盘</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/menu-surfaces/check-100/tray-hot.png"><img loading="lazy" src="images/menu-surfaces/check-100/tray-hot.png" alt="托盘 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/menu-surfaces/check-contrast/tray-hot.png"><img loading="lazy" src="images/menu-surfaces/check-contrast/tray-hot.png" alt="托盘 · 高对比"></a></figure>
+</div></article>
+<article><h3>视图</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/menu-surfaces/check-100/view.png"><img loading="lazy" src="images/menu-surfaces/check-100/view.png" alt="视图 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/menu-surfaces/check-contrast/view.png"><img loading="lazy" src="images/menu-surfaces/check-contrast/view.png" alt="视图 · 高对比"></a></figure>
+</div></article>
+<article><h3>配色</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/menu-surfaces/check-100/palette.png"><img loading="lazy" src="images/menu-surfaces/check-100/palette.png" alt="配色 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/menu-surfaces/check-contrast/palette.png"><img loading="lazy" src="images/menu-surfaces/check-contrast/palette.png" alt="配色 · 高对比"></a></figure>
+</div></article>
+<article><h3>长提示</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/menu-surfaces/check-100/fence313.png"><img loading="lazy" src="images/menu-surfaces/check-100/fence313.png" alt="长提示 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/menu-surfaces/check-contrast/fence313.png"><img loading="lazy" src="images/menu-surfaces/check-contrast/fence313.png" alt="长提示 · 高对比"></a></figure>
+</div></article>
+</section>
+</main></body></html>
