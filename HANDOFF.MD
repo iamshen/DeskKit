@@ -1,5 +1,10 @@
 # 工程交接
 
+## 桌面空白处与残留选区
+
+- 格子高亮与 Explorer 的隐藏图标选区互相独立。原生列表隐藏后仍可用 LVM_GETSELECTEDCOUNT 读取选中数。仅在确认列表隐藏且有选中时，通过桌面 IFolderView.SelectItem(-1, SVSI_DESELECTOTHERS) 取消选择。空白左右键处理须独立于双击开关。
+- win-x64 AOT 沙盒关闭双击隐藏，选中格内图片并在隐藏列表另选一项，点击空白。旧版高亮保留且原生选中数为 1，修复后高亮消失且计数为 0。重新选中后直接右键也归零。两版普通及 Shift 右键均显示桌面菜单，未复现实机弹出图片菜单，不能仅凭高亮判定菜单来源。
+
 ## 本地 OpenSpec 提案
 
 - 切换到仍跟踪提案的旧分支可能覆盖被忽略的同名文件。先备份 openspec/changes/，切换时使用 `git switch --no-overwrite-ignore`。用 `git ls-files openspec/changes` 确认无跟踪项，用 `git check-ignore -v openspec/changes/archive/` 核对忽略规则。
