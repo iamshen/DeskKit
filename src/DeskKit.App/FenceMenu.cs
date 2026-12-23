@@ -46,6 +46,7 @@ internal static partial class FenceMenu
         {
             AppendMenu(menu, 0, (nuint)FenceMenuCommand.Rename, "重命名格子…");
             AppendMenu(menu, 0, (nuint)FenceMenuCommand.NewTab, "新建标签页…");
+            AppendMenu(menu, 0x800, 0, "");
             AddOptions(menu, "视图", (uint)FenceViewOption.Grid, ["图标网格", "紧凑列表"], placement.ViewMode == "list" ? 1 : 0);
             AddOptions(menu, "图标大小", (uint)FenceViewOption.Small, ["小（24）", "中（32）", "大（48）", "超大（64）"],
                 iconSize switch { 24 => 0, 48 => 2, 64 => 3, _ => 1 });
@@ -59,6 +60,7 @@ internal static partial class FenceMenu
             AddOptions(menu, "格子配色", FirstPaletteCommand, Palettes.Select(item => item.Key is null ? "跟随全局" : item.Name).ToArray(), preset);
             AppendMenu(menu, 0, (nuint)FenceMenuCommand.EditOpacity, "格子不透明度…");
             AddRollupMenu(menu, placement);
+            if (canGoBack || mapped) AppendMenu(menu, 0x800, 0, "");
             if (canGoBack)
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Back, "返回上一级");
             if (mapped)
@@ -68,9 +70,11 @@ internal static partial class FenceMenu
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Retarget, "更改映射路径…");
                 AppendMenu(menu, 0, (nuint)FenceMenuCommand.Unmap, "取消映射");
             }
+            AppendMenu(menu, 0x800, 0, "");
             AppendMenu(menu, placement.IsLocked ? 0x0008u : 0, (nuint)FenceMenuCommand.LockPosition, "锁定位置与大小");
             AppendMenu(menu, 0, (nuint)FenceMenuCommand.Dissolve, "解散格子…");
             SetForegroundWindow(owner);
+            using var surface = new NativeControls.MenuSurface(owner, menu, screenX, screenY);
             TrackPopupMenu(menu, 0x0002, screenX, screenY, 0, owner, 0);
         }
         finally

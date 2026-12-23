@@ -238,7 +238,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             AppendMenuW(menu, 0, ExitCommand, DesktopMenuActions.ExitLabel);
             GetCursorPos(out Point point);
             SetForegroundWindow(window);
-            uint command = TrackPopupMenu(menu, 0x102, point.X, point.Y, 0, window, 0);
+            uint command;
+            using (new NativeControls.MenuSurface(window, menu, point.X, point.Y))
+                command = TrackPopupMenu(menu, 0x102, point.X, point.Y, 0, window, 0);
             PostMessageW(window, 0, 0, 0);
             Command(command);
         }
