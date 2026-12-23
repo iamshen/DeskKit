@@ -55,7 +55,7 @@ public sealed unsafe partial class DesktopFenceWindow
         else
         {
             hover = -1;
-            rollup.Leave(Hwnd);
+            if (renameEdit == 0) rollup.Leave(Hwnd);
         }
     }
 

@@ -266,13 +266,22 @@ internal sealed partial class FenceSession
         return name.Length == 0 ? path : name;
     }
 
-    private void RenameItem(nint owner, string path)
+    private string? RenameItem(string path, string name)
     {
-        string original = Path.GetFileName(path);
-        bool folder = File.GetAttributes(path).HasFlag(FileAttributes.Directory);
-        int dot = original.LastIndexOf('.');
-        string? name = FenceRenameDialog.Show(owner, original, selectionLength: !folder && dot > 0 ? dot : original.Length);
-        if (name is null || name == original) return;
+        try
+        {
+            ApplyRename(path, name);
+            return null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or
+                                      InvalidOperationException or Win32Exception or InvalidDataException)
+        {
+            return error.Message;
+        }
+    }
+
+    private void ApplyRename(string path, string name)
+    {
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.EndsWith('.'))
             throw new ArgumentException("名称不能包含非法字符或以句点结尾。");
 

@@ -182,7 +182,7 @@ internal sealed partial class FenceSession : IDisposable
             });
             if (placement.SortBy == FenceSort.Manual)
                 window.ManualOrderCommitted += order => SaveManualFileOrder(view, order);
-            window.ItemRenameRequested += path => RunCommand(window.Hwnd, () => RenameItem(window.Hwnd, path));
+            window.ItemRenameRequested += RenameItem;
             window.ItemInvoked += path => OpenItem(view, path);
             window.ItemMenuRequested += (path, screenX, screenY) => RunCommand(window.Hwnd,
                 () => FileContextMenu.Show(window.Hwnd, path, screenX, screenY));

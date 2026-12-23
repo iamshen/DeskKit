@@ -357,7 +357,7 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
         }
     }
 
-    private static float ListMetadataWidth(float labelWidth) => labelWidth >= 150 ? 70 : 0;
+    internal static float ListMetadataWidth(float labelWidth) => labelWidth >= 150 ? 70 : 0;
 
     private ID2D1Bitmap* Icon(FenceItem item, IReadOnlyDictionary<FenceItem, FenceIconPixels?> pixels)
     {
