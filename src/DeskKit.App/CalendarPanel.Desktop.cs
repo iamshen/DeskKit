@@ -58,6 +58,7 @@ internal sealed unsafe partial class CalendarPanel
 
     private void InitializeDesktopSurface()
     {
+        foreach (int id in new[] { 1, 2, CalendarMenuId, CalendarCloseId }) ActionHint.Attach(GetDlgItem(window, id));
         nint state = GCHandle.ToIntPtr(self);
         foreach (int id in new[] { 4, 5, 9, 16, ClockId, CalendarCloseId, CalendarMenuId, 20, 21, 22, 23, 24, 25, 26 })
             if (!SetWindowSubclass(GetDlgItem(window, id), &FooterKeyProc, 1, state)) throw new Win32Exception();

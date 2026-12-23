@@ -18,7 +18,11 @@ internal sealed unsafe partial class TodoPanel
     private void InitializeDesktop()
     {
         foreach (int id in new[] { DesktopMenuId, DesktopCloseId, AddId })
-            if (!SetWindowSubclass(GetDlgItem(window, id), &ControlProc, 1, GCHandle.ToIntPtr(self))) throw new Win32Exception();
+        {
+            nint button = GetDlgItem(window, id);
+            if (!SetWindowSubclass(button, &ControlProc, 1, GCHandle.ToIntPtr(self))) throw new Win32Exception();
+            ActionHint.Attach(button);
+        }
         SetWindowLongPtrW(window, -16, GetWindowLongPtrW(window, -16) & ~0x00C40000);
         if (!SetWindowPos(window, 0, 0, 0, DesktopDip(340), DesktopDip(410), 0x36)) throw new Win32Exception();
         nint menu = GetSystemMenu(window, false);

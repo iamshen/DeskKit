@@ -29,6 +29,7 @@ public sealed unsafe partial class DesktopFenceWindow
         if (mappedSearch) searchButton = CreateHeaderButton(SearchButtonId, "格内搜索");
         headerButtons = mappedSearch ? [collapseButton, searchButton, lockButton, viewButton, settingsButton] :
             [collapseButton, lockButton, viewButton, settingsButton];
+        foreach (nint button in headerButtons) ActionHint.Attach(button);
         if (CategoryCount != 0)
         {
             categoryButtons = CategoryNames.Select((name, i) => CreateHeaderButton(CategoryButtonId + i, name)).ToArray();

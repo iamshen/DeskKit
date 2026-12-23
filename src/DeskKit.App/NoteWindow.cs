@@ -134,6 +134,9 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             {
                 headerNewNote = Child("BUTTON", "新建便签", VisibleChild | 0x10000 | 0xB, HeaderNewNoteId);
                 headerPin = Child("BUTTON", note.Topmost ? "取消便签置顶" : "便签置顶", VisibleChild | 0x10000 | 0xB, HeaderPinId);
+                ActionHint.Attach(headerNewNote);
+                ActionHint.Attach(headerPin);
+                ActionHint.Attach(noteActions);
                 foreach (nint control in new[] { headerNewNote, headerPin })
                     if (!SetWindowSubclass(control, &ControlProc, 1, (nuint)GCHandle.ToIntPtr(self))) throw new Win32Exception();
                 ShowWindow(colorPreset, 0);
