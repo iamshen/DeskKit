@@ -35,13 +35,13 @@ internal static unsafe partial class NativeControls
     // One temporary scope per TrackPopupMenu. Never apply to Explorer or system menus.
     internal sealed class MenuSurface : IDisposable
     {
-        private readonly record struct Entry(string Label, string Shortcut, int Width, bool Submenu);
+        private readonly record struct Entry(string Label, string Shortcut, int Width, bool Submenu, uint? Swatch);
         private readonly List<Entry> entries = [];
         private readonly nint owner, font;
         private readonly int dpi;
         private GCHandle self;
 
-        internal MenuSurface(nint owner, nint menu, int x, int y)
+        internal MenuSurface(nint owner, nint menu, int x, int y, Func<uint, uint?>? swatch = null)
         {
             this.owner = owner;
             if (SystemDrawing()) return;
@@ -57,7 +57,7 @@ internal static unsafe partial class NativeControls
             {
                 self = GCHandle.Alloc(this);
                 nuint token = (nuint)GCHandle.ToIntPtr(self);
-                if (SetWindowSubclass(owner, &MenuProc, token, token)) Prepare(menu, dc);
+                if (SetWindowSubclass(owner, &MenuProc, token, token)) Prepare(menu, dc, swatch);
             }
             finally
             {
@@ -68,7 +68,7 @@ internal static unsafe partial class NativeControls
 
         private int D(int dip) => Dip(dip, dpi);
 
-        private void Prepare(nint menu, nint dc)
+        private void Prepare(nint menu, nint dc, Func<uint, uint?>? swatch)
         {
             var info = new MenuInfo { Size = (uint)sizeof(MenuInfo), Mask = 2, Background = GetStockObject(0) };
             SetMenuInfo(menu, in info);
@@ -76,9 +76,9 @@ internal static unsafe partial class NativeControls
             char* buffer = stackalloc char[256];
             for (uint i = 0; i < count; i++)
             {
-                var item = new MenuItem { Size = (uint)sizeof(MenuItem), Mask = 0x144, Text = buffer, Length = 256 };
+                var item = new MenuItem { Size = (uint)sizeof(MenuItem), Mask = 0x146, Text = buffer, Length = 256 };
                 if (!GetMenuItemInfoW(menu, i, true, ref item)) continue;
-                if (item.Submenu != 0) Prepare(item.Submenu, dc);
+                if (item.Submenu != 0) Prepare(item.Submenu, dc, swatch);
                 bool divider = (item.Type & 0x800) != 0;
                 if ((item.Type & 0x104) != 0 || !divider && (item.Length == 0 || item.Length >= 255)) continue;
                 // Keep MIIM_STRING intact for accessibility and native keyboard navigation.
@@ -88,7 +88,9 @@ internal static unsafe partial class NativeControls
                 string shortcut = tab < 0 ? "" : text[(tab + 1)..];
                 int width = Measure(dc, label) + D(44);
                 if (shortcut.Length > 0) width += D(32) + Measure(dc, shortcut);
-                entries.Add(new(label, shortcut, Math.Max(width, D(144)), item.Submenu != 0));
+                uint? color = divider || item.Submenu != 0 ? null : swatch?.Invoke(item.Id);
+                if (color.HasValue) width += D(28);
+                entries.Add(new(label, shortcut, Math.Max(width, D(144)), item.Submenu != 0, color));
                 item.Mask = 0x120; // MIIM_FTYPE | MIIM_DATA
                 item.Type |= 0x100;
                 item.Data = (nuint)entries.Count;
@@ -174,6 +176,14 @@ internal static unsafe partial class NativeControls
             SetTextColor(dc, disabled ? Muted : active && entry.Submenu ? White : Ink);
             rect.Left += D(28);
             rect.Right -= D(14);
+            if (entry.Swatch is uint rgb)
+            {
+                int top = (rect.Top + rect.Bottom - D(14)) / 2;
+                Rect chip = new() { Left = rect.Right - D(20), Right = rect.Right, Top = top, Bottom = top + D(14) };
+                uint color = (rgb & 0xFF00) | ((rgb & 0xFF) << 16) | (rgb >> 16);
+                Box(dc, chip, D(4), color, StrongLine);
+                rect.Right = chip.Left - D(8);
+            }
             fixed (char* label = entry.Label) DrawTextW(dc, label, entry.Label.Length, ref rect, 0x824);
             if (entry.Shortcut.Length != 0)
             {

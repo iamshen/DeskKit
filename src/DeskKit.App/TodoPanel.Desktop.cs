@@ -15,6 +15,14 @@ internal sealed unsafe partial class TodoPanel
 
     private int DesktopDip(int value) => (int)Math.Round(value * GetDpiForWindow(window) / 96d);
 
+    internal static void AppendListActions(WidgetMenu menu)
+    {
+        menu.Command(CreateListCommand);
+        menu.Command(EditCommand);
+        menu.Command(MoveCommand);
+        menu.Divider();
+    }
+
     private void InitializeDesktop()
     {
         foreach (int id in new[] { DesktopMenuId, DesktopCloseId, AddId })

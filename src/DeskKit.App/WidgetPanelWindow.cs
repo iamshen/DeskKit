@@ -65,9 +65,9 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
             });
             return true;
         }
-        if (embedded && (message == 0x00A5 && key == 2 || message == 0x104 && key == 32))
+        if (desktopHosted && (message == 0x00A5 && key == 2 || message == 0x104 && key == 32))
         {
-            Try(() => ShowSystemMenu(message == 0x104 ? -1 : parameter));
+            ShowSystemMenu(message == 0x104 ? -1 : parameter);
             return true;
         }
         if (message == 0x232) // WM_EXITSIZEMOVE
@@ -333,16 +333,24 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
         var bounds = GetBounds();
         int x = parameter == -1 ? bounds.Left + 8 : unchecked((short)parameter);
         int y = parameter == -1 ? bounds.Top + 24 : unchecked((short)(parameter >> 16));
-        uint chosen = TrackPopupMenuEx(GetSystemMenu(window, false), 0x0102, x, y, window, 0);
-        if (chosen != 0)
-            SendMessageW(window, 0x112, chosen, 0);
+        Try(() => ShowCommands(x, y));
     }
 
-    public void ShowMenu(nint button)
+    public void ShowMenu(nint button) => Try(() =>
     {
         if (!GetWindowRect(button, out Rect bounds)) throw new Win32Exception();
-        uint chosen = TrackPopupMenuEx(GetSystemMenu(window, false), 0x0102, bounds.Left, bounds.Bottom, window, 0);
-        if (chosen != 0) SendMessageW(window, 0x112, chosen, 0);
+        ShowCommands(bounds.Left, bounds.Bottom);
+    });
+
+    private void ShowCommands(int x, int y)
+    {
+        using var menu = new WidgetMenu(window);
+        if (section == "todo_window") TodoPanel.AppendListActions(menu);
+        menu.Command(TopmostCommand);
+        menu.Command(MonitorCommand);
+        menu.Divider();
+        menu.WindowActions(component);
+        menu.Show(x, y);
     }
 
     public void Dispose()
@@ -360,8 +368,6 @@ internal sealed class WidgetPanelWindow(nint window, string directory, string se
     [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern bool AppendMenuW(nint menu, uint flags, nuint command, string text);
     [DllImport("user32")] private static extern uint CheckMenuItem(nint menu, uint command, uint flags);
-    [DllImport("user32")] private static extern uint TrackPopupMenuEx(nint menu, uint flags, int x, int y, nint hwnd, nint parameters);
-    [DllImport("user32", ExactSpelling = true)] private static extern nint SendMessageW(nint hwnd, uint msg, nuint wp, nint lp);
     [DllImport("user32", ExactSpelling = true)] private static extern nint GetWindowLongPtrW(nint hwnd, int index);
     [DllImport("user32", ExactSpelling = true, SetLastError = true)]
     private static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
