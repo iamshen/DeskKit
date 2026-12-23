@@ -82,6 +82,7 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
     public bool HardwareTarget { get; private set; }
     public event Action<long, int, int>? FramePresented;
     public event Action<string>? ItemInvoked;
+    public event Action<string>? ItemRenameRequested;
     public event Action? BackRequested;
     public event Action<int, int>? HeaderMenuRequested;
     public event Action<uint>? HeaderCommandRequested;
@@ -618,6 +619,10 @@ public sealed unsafe partial class DesktopFenceWindow : IDisposable
                 return 0;
             case 0x0100 when wParam == 0x09 && (window.headerActionsVisible || window.categoryVisible): // WM_KEYDOWN / Tab
                 window.MoveControlFocus(window.Hwnd, GetKeyState(0x10) < 0);
+                return 0;
+            case 0x0100 when wParam == 0x71 && (lParam & (1 << 30)) == 0 && // F2, first press
+                GetKeyState(0x10) >= 0 && GetKeyState(0x11) >= 0 && window.SelectedPath is { } path:
+                window.ItemRenameRequested?.Invoke(path);
                 return 0;
             case 0x0100 when wParam == 0x46 && GetKeyState(0x11) < 0 && window.SearchRequested is not null:
                 window.SearchRequested.Invoke();

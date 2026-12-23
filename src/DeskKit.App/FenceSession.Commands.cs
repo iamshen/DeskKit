@@ -266,6 +266,31 @@ internal sealed partial class FenceSession
         return name.Length == 0 ? path : name;
     }
 
+    private void RenameItem(nint owner, string path)
+    {
+        string original = Path.GetFileName(path);
+        bool folder = File.GetAttributes(path).HasFlag(FileAttributes.Directory);
+        int dot = original.LastIndexOf('.');
+        string? name = FenceRenameDialog.Show(owner, original, selectionLength: !folder && dot > 0 ? dot : original.Length);
+        if (name is null || name == original) return;
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.EndsWith('.'))
+            throw new ArgumentException("名称不能包含非法字符或以句点结尾。");
+
+        string target = Path.Combine(Path.GetDirectoryName(path)!, name);
+        var next = LayoutStore.Load(dataDirectory);
+        bool updateLayout = next.RenameItemPath(path, target);
+        if (!MoveFileW(path, target))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        if (updateLayout)
+        {
+            next.Save();
+            ReloadViews(next);
+        }
+    }
+
+    [DllImport("kernel32", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool MoveFileW(string source, string target);
+
     private static void RunCommand(nint owner, Action command)
     {
         try

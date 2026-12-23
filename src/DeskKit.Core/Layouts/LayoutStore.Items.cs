@@ -45,6 +45,39 @@ public sealed partial class LayoutStore
         return result;
     }
 
+    public bool RenameItemPath(string source, string target)
+    {
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        bool changed = false;
+        if (document["item_owners"] is JsonObject owners &&
+            owners.FirstOrDefault(pair => comparer.Equals(pair.Key, source)).Value is JsonValue owner)
+        {
+            string tabId = owner.GetValue<string>();
+            SetItemOwner(source, null);
+            SetItemOwner(target, tabId);
+            changed = true;
+        }
+
+        void ReplacePath(JsonArray? paths)
+        {
+            if (paths is null) return;
+            for (int i = 0; i < paths.Count; i++)
+            {
+                if (!comparer.Equals(paths[i]?.GetValue<string>(), source)) continue;
+                paths[i] = target;
+                changed = true;
+            }
+        }
+
+        ReplacePath(document["organized_paths"] as JsonArray);
+        foreach (Snapshot snapshot in snapshots)
+            foreach (JsonObject fence in snapshot.Fences.OfType<JsonObject>())
+                if (fence["tabs"] is JsonArray tabs)
+                    foreach (JsonObject tab in tabs.OfType<JsonObject>())
+                        ReplacePath(tab[ManualOrderProperty] as JsonArray);
+        return changed;
+    }
+
     public void SetItemOwner(string path, string? tabId)
     {
         if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("需要完整的桌面路径。", nameof(path));

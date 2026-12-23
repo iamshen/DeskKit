@@ -8,15 +8,16 @@ internal sealed unsafe class FenceRenameDialog
     private const ushort Field = 310;
     private string? title;
     private bool allowEmpty;
+    private int? selectionLength;
 
-    internal static string? Show(nint owner, string original, bool search = false)
+    internal static string? Show(nint owner, string original, bool search = false, int? selectionLength = null)
     {
         const uint child = 0x50000000, tab = 0x10000;
-        using var template = new NativeDialogTemplate(search ? "格内搜索" : "重命名格子", 185, 68, 4);
-        template.Item(8, 8, 169, 12, 311, 0x82, search ? "文件名（留空显示全部）" : "格子名称", child);
+        using var template = new NativeDialogTemplate(selectionLength.HasValue ? "重命名" : search ? "格内搜索" : "重命名格子", 185, 68, 4);
+        template.Item(8, 8, 169, 12, 311, 0x82, selectionLength.HasValue ? "新名称" : search ? "文件名（留空显示全部）" : "格子名称", child);
         template.Item(8, 21, 169, 16, Field, 0x81, original, child | tab | 0x80, 0x200);
         template.Actions(search ? "搜索" : "保存");
-        var dialog = new FenceRenameDialog { allowEmpty = search };
+        var dialog = new FenceRenameDialog { allowEmpty = search, selectionLength = selectionLength };
         var state = GCHandle.Alloc(dialog);
         try
         {
@@ -37,6 +38,13 @@ internal sealed unsafe class FenceRenameDialog
             WindowIcon.Apply(hwnd);
             NativeControls.Attach(hwnd);
             SetWindowLongPtrW(hwnd, offset, lp);
+            if (((FenceRenameDialog)GCHandle.FromIntPtr(lp).Target!).selectionLength is int length)
+            {
+                nint edit = GetDlgItem(hwnd, Field);
+                SetFocus(edit);
+                SendMessageW(edit, 0xB1, 0, length); // EM_SETSEL
+                return 0;
+            }
             return 1;
         }
         if (message == 0x10 || (message == 0x111 && wp == 2)) return EndDialog(hwnd, 0);
@@ -58,6 +66,8 @@ internal sealed unsafe class FenceRenameDialog
         return 1;
     }
 
+    [DllImport("user32")] private static extern nint SetFocus(nint hwnd);
+    [DllImport("user32", ExactSpelling = true)] private static extern nint SendMessageW(nint hwnd, uint message, nuint wp, nint lp);
     [DllImport("kernel32", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandleW(string? name);
     [DllImport("user32", SetLastError = true)] private static extern nint DialogBoxIndirectParamW(nint module, byte* bytes, nint owner, delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> proc, nint param);
     [DllImport("user32")] private static extern nint GetDlgItem(nint hwnd, int id);
