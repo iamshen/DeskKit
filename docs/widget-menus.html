@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskKit · 便签、待办与月历菜单</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:78px}body{margin:auto;padding:36px 4vw 80px;max-width:1600px;background:#f5f7fa;color:#172637;font:15px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif}
+h1{font-size:clamp(28px,4vw,42px);margin:8px 0 12px;line-height:1.25}h2{font-size:25px;margin:38px 0 4px}h3{font-size:18px;margin:0 0 16px}small{font-weight:600;color:#456083;letter-spacing:.08em}p{color:#4b5e76;margin:0 0 16px;max-width:78em}
+nav{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:#f5f7faf5;padding:16px 0;border-bottom:1px solid #d2dbe6;z-index:2}
+a{color:#20549a;text-decoration:none}a:hover{text-decoration:underline}article{background:#fff;padding:20px 24px 26px;border-radius:14px;border:1px solid #dfe6ee;margin:14px 0;break-inside:avoid}
+h3 small{font-size:13px;margin-right:14px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}figure{margin:0}figcaption{font-size:13px;color:#516783;margin-bottom:6px}
+img{max-width:100%;height:auto;display:block}footer{margin-top:32px;padding:18px 0}li{margin:6px 0}summary{cursor:pointer;color:#20549a}details{margin:16px 0}
+@media(max-width:770px){body{padding:22px 12px}nav{position:static}article{padding:14px}div{grid-template-columns:1fr}html{scroll-padding-top:8px}}@media print{nav{display:none}}
+</style></head>
+<body><header><small>DeskKit　/　界面验收</small><h1>便签、待办与月历菜单</h1><p>Windows 11 沙盒 · 96 DPI · 选取截图查看原图。修复前使用本地 main 的 d0a5639 构建，修复后使用本地 Native AOT 构建。<br>主对照为同一入口的两次实拍。交互状态、模拟缩放与系统高对比单列。</p></header><nav>
+<a href="#note">便签</a>
+<a href="#todo">待办</a>
+<a href="#calendar">月历</a>
+<a href="#state">交互复核</a>
+<a href="#dpi">缩放模拟</a>
+<a href="#hc">系统高对比</a>
+</nav><main>
+<section id="note"><h2>便签</h2><p>正文、显示与窗口命令分组。色样靠右，选中的配色和字号在左侧打勾。</p>
+<article><h3>标题右键</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/note.png"><img loading="lazy" src="images/widget-menus/before-100/note.png" alt="标题右键 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/note.png"><img loading="lazy" src="images/widget-menus/check-100/note.png" alt="标题右键 · 修复后"></a></figure>
+</div></article>
+<article><h3>快捷菜单</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/quick.png"><img loading="lazy" src="images/widget-menus/before-100/quick.png" alt="快捷菜单 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/quick.png"><img loading="lazy" src="images/widget-menus/check-100/quick.png" alt="快捷菜单 · 修复后"></a></figure>
+</div></article>
+<article><h3>更多配色</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/more.png"><img loading="lazy" src="images/widget-menus/before-100/more.png" alt="更多配色 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/more.png"><img loading="lazy" src="images/widget-menus/check-100/more.png" alt="更多配色 · 修复后"></a></figure>
+</div></article>
+<article><h3>正文格式</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/format.png"><img loading="lazy" src="images/widget-menus/before-100/format.png" alt="正文格式 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/format.png"><img loading="lazy" src="images/widget-menus/check-100/format.png" alt="正文格式 · 修复后"></a></figure>
+</div></article>
+<article><h3>正文格式 · 文字颜色</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/foreground.png"><img loading="lazy" src="images/widget-menus/before-100/foreground.png" alt="正文格式 · 文字颜色 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/foreground.png"><img loading="lazy" src="images/widget-menus/check-100/foreground.png" alt="正文格式 · 文字颜色 · 修复后"></a></figure>
+</div></article>
+<article><h3>正文字号</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/size.png"><img loading="lazy" src="images/widget-menus/before-100/size.png" alt="正文字号 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/size.png"><img loading="lazy" src="images/widget-menus/check-100/size.png" alt="正文字号 · 修复后"></a></figure>
+</div></article>
+</section>
+<section id="todo"><h2>待办</h2><p>比较没有待办和选中任务时编辑命令的可用性。只有一张清单时，移动命令保持禁用。</p>
+<article><h3>标题右键</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/todo.png"><img loading="lazy" src="images/widget-menus/before-100/todo.png" alt="标题右键 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/todo.png"><img loading="lazy" src="images/widget-menus/check-100/todo.png" alt="标题右键 · 修复后"></a></figure>
+</div></article>
+<article><h3>标题菜单按钮</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/todo-button.png"><img loading="lazy" src="images/widget-menus/before-100/todo-button.png" alt="标题菜单按钮 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/todo-button.png"><img loading="lazy" src="images/widget-menus/check-100/todo-button.png" alt="标题菜单按钮 · 修复后"></a></figure>
+</div></article>
+<article><h3>选中待办 · 列表菜单</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/row.png"><img loading="lazy" src="images/widget-menus/before-100/row.png" alt="选中待办 · 列表菜单 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/row.png"><img loading="lazy" src="images/widget-menus/check-100/row.png" alt="选中待办 · 列表菜单 · 修复后"></a></figure>
+</div></article>
+</section>
+<section id="calendar"><h2>月历</h2><p>置顶与固定到显示器排在前面。移动与关闭同组。</p>
+<article><h3>标题右键</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/calendar.png"><img loading="lazy" src="images/widget-menus/before-100/calendar.png" alt="标题右键 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/calendar.png"><img loading="lazy" src="images/widget-menus/check-100/calendar.png" alt="标题右键 · 修复后"></a></figure>
+</div></article>
+<article><h3>标题菜单按钮</h3><div>
+<figure><figcaption>修复前</figcaption><a href="images/widget-menus/before-100/calendar-button.png"><img loading="lazy" src="images/widget-menus/before-100/calendar-button.png" alt="标题菜单按钮 · 修复前"></a></figure>
+<figure><figcaption>修复后</figcaption><a href="images/widget-menus/check-100/calendar-button.png"><img loading="lazy" src="images/widget-menus/check-100/calendar-button.png" alt="标题菜单按钮 · 修复后"></a></figure>
+</div></article>
+</section>
+<section id="state"><h2>交互复核</h2><p>左侧为初次打开，右侧为同一构建展开子菜单或执行命令后重开。</p>
+<article><h3>便签窗口操作</h3><div>
+<figure><figcaption>初始状态</figcaption><a href="images/widget-menus/check-100/note.png"><img loading="lazy" src="images/widget-menus/check-100/note.png" alt="便签窗口操作 · 初始状态"></a></figure>
+<figure><figcaption>操作后</figcaption><a href="images/widget-menus/check-100/note-window.png"><img loading="lazy" src="images/widget-menus/check-100/note-window.png" alt="便签窗口操作 · 操作后"></a></figure>
+</div></article>
+<article><h3>待办窗口操作</h3><div>
+<figure><figcaption>初始状态</figcaption><a href="images/widget-menus/check-100/todo.png"><img loading="lazy" src="images/widget-menus/check-100/todo.png" alt="待办窗口操作 · 初始状态"></a></figure>
+<figure><figcaption>操作后</figcaption><a href="images/widget-menus/check-100/todo-window.png"><img loading="lazy" src="images/widget-menus/check-100/todo-window.png" alt="待办窗口操作 · 操作后"></a></figure>
+</div></article>
+<article><h3>月历置顶</h3><div>
+<figure><figcaption>初始状态</figcaption><a href="images/widget-menus/check-100/calendar.png"><img loading="lazy" src="images/widget-menus/check-100/calendar.png" alt="月历置顶 · 初始状态"></a></figure>
+<figure><figcaption>操作后</figcaption><a href="images/widget-menus/check-100/pinned.png"><img loading="lazy" src="images/widget-menus/check-100/pinned.png" alt="月历置顶 · 操作后"></a></figure>
+</div></article>
+<article><h3>便签切换至薄荷绿</h3><div>
+<figure><figcaption>初始状态</figcaption><a href="images/widget-menus/check-100/quick.png"><img loading="lazy" src="images/widget-menus/check-100/quick.png" alt="便签切换至薄荷绿 · 初始状态"></a></figure>
+<figure><figcaption>操作后</figcaption><a href="images/widget-menus/check-100/green.png"><img loading="lazy" src="images/widget-menus/check-100/green.png" alt="便签切换至薄荷绿 · 操作后"></a></figure>
+</div></article>
+<article><h3>便签切换至 18 DIP</h3><div>
+<figure><figcaption>初始状态</figcaption><a href="images/widget-menus/check-100/size.png"><img loading="lazy" src="images/widget-menus/check-100/size.png" alt="便签切换至 18 DIP · 初始状态"></a></figure>
+<figure><figcaption>操作后</figcaption><a href="images/widget-menus/check-100/size18.png"><img loading="lazy" src="images/widget-menus/check-100/size18.png" alt="便签切换至 18 DIP · 操作后"></a></figure>
+</div></article>
+</section>
+<section id="dpi"><h2>缩放模拟</h2><p>仅菜单几何和字体按比例换算。系统、组件和原生箭头仍为 96 DPI。</p>
+<article><h3>待办</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/widget-menus/check-125/todo.png"><img loading="lazy" src="images/widget-menus/check-125/todo.png" alt="待办 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/widget-menus/check-150/todo.png"><img loading="lazy" src="images/widget-menus/check-150/todo.png" alt="待办 · 模拟 150%"></a></figure>
+</div></article>
+<article><h3>月历</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/widget-menus/check-125/calendar.png"><img loading="lazy" src="images/widget-menus/check-125/calendar.png" alt="月历 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/widget-menus/check-150/calendar.png"><img loading="lazy" src="images/widget-menus/check-150/calendar.png" alt="月历 · 模拟 150%"></a></figure>
+</div></article>
+<article><h3>快捷菜单</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/widget-menus/check-125/quick.png"><img loading="lazy" src="images/widget-menus/check-125/quick.png" alt="快捷菜单 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/widget-menus/check-150/quick.png"><img loading="lazy" src="images/widget-menus/check-150/quick.png" alt="快捷菜单 · 模拟 150%"></a></figure>
+</div></article>
+<article><h3>更多配色</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/widget-menus/check-125/more.png"><img loading="lazy" src="images/widget-menus/check-125/more.png" alt="更多配色 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/widget-menus/check-150/more.png"><img loading="lazy" src="images/widget-menus/check-150/more.png" alt="更多配色 · 模拟 150%"></a></figure>
+</div></article>
+<article><h3>文字颜色</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/widget-menus/check-125/foreground.png"><img loading="lazy" src="images/widget-menus/check-125/foreground.png" alt="文字颜色 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/widget-menus/check-150/foreground.png"><img loading="lazy" src="images/widget-menus/check-150/foreground.png" alt="文字颜色 · 模拟 150%"></a></figure>
+</div></article>
+<article><h3>正文字号</h3><div>
+<figure><figcaption>模拟 125%</figcaption><a href="images/widget-menus/check-125/size.png"><img loading="lazy" src="images/widget-menus/check-125/size.png" alt="正文字号 · 模拟 125%"></a></figure>
+<figure><figcaption>模拟 150%</figcaption><a href="images/widget-menus/check-150/size.png"><img loading="lazy" src="images/widget-menus/check-150/size.png" alt="正文字号 · 模拟 150%"></a></figure>
+</div></article>
+</section>
+<section id="hc"><h2>系统高对比</h2><p>在来宾中启用 Windows 高对比，检查命令名称、选中与禁用状态。</p>
+<article><h3>待办</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/widget-menus/check-100/todo.png"><img loading="lazy" src="images/widget-menus/check-100/todo.png" alt="待办 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/widget-menus/check-contrast/todo.png"><img loading="lazy" src="images/widget-menus/check-contrast/todo.png" alt="待办 · 高对比"></a></figure>
+</div></article>
+<article><h3>月历</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/widget-menus/check-100/calendar.png"><img loading="lazy" src="images/widget-menus/check-100/calendar.png" alt="月历 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/widget-menus/check-contrast/calendar.png"><img loading="lazy" src="images/widget-menus/check-contrast/calendar.png" alt="月历 · 高对比"></a></figure>
+</div></article>
+<article><h3>快捷菜单</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/widget-menus/check-100/quick.png"><img loading="lazy" src="images/widget-menus/check-100/quick.png" alt="快捷菜单 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/widget-menus/check-contrast/quick.png"><img loading="lazy" src="images/widget-menus/check-contrast/quick.png" alt="快捷菜单 · 高对比"></a></figure>
+</div></article>
+<article><h3>文字颜色</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/widget-menus/check-100/foreground.png"><img loading="lazy" src="images/widget-menus/check-100/foreground.png" alt="文字颜色 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/widget-menus/check-contrast/foreground.png"><img loading="lazy" src="images/widget-menus/check-contrast/foreground.png" alt="文字颜色 · 高对比"></a></figure>
+</div></article>
+<article><h3>正文字号</h3><div>
+<figure><figcaption>默认</figcaption><a href="images/widget-menus/check-100/size.png"><img loading="lazy" src="images/widget-menus/check-100/size.png" alt="正文字号 · 默认"></a></figure>
+<figure><figcaption>高对比</figcaption><a href="images/widget-menus/check-contrast/size.png"><img loading="lazy" src="images/widget-menus/check-contrast/size.png" alt="正文字号 · 高对比"></a></figure>
+</div></article>
+</section>
+</main></body></html>
