@@ -219,6 +219,22 @@ internal sealed unsafe partial class FenceDrawing : IDisposable
                 HardwareTarget = false;
             }
             target = drawingTarget;
+            // Hint fence glyphs to the pixel grid without changing DirectWrite wrapping or hit geometry.
+            if (titleText != null)
+            {
+                IDWriteRenderingParams* defaults;
+                write->CreateRenderingParams(&defaults);
+                try
+                {
+                    IDWriteRenderingParams* tuned;
+                    write->CreateCustomRenderingParams(defaults->GetGamma(), defaults->GetEnhancedContrast(), 0,
+                        DWRITE_PIXEL_GEOMETRY.DWRITE_PIXEL_GEOMETRY_FLAT,
+                        DWRITE_RENDERING_MODE.DWRITE_RENDERING_MODE_GDI_NATURAL, &tuned);
+                    target->SetTextRenderingParams(tuned);
+                    tuned->Release();
+                }
+                finally { defaults->Release(); }
+            }
             ID2D1SolidColorBrush* solid;
             D2D1_COLOR_F transparent = default;
             target->CreateSolidColorBrush(&transparent, null, &solid);
