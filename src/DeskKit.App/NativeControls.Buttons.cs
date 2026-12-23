@@ -69,7 +69,7 @@ internal static unsafe partial class NativeControls
 
     private static void PaintCheckMark(nint dc, Rect rect, int dpi, uint color)
     {
-        nint font = CheckMarkFont(-Dip(11, dpi), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe MDL2 Assets");
+        nint font = CreateFontW(-Dip(11, dpi), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe MDL2 Assets");
         if (font == 0) return;
         nint oldFont = SelectObject(dc, font);
         if (oldFont == 0 || oldFont == -1)
@@ -89,7 +89,7 @@ internal static unsafe partial class NativeControls
     }
 
     [DllImport("gdi32", EntryPoint = "CreateFontW", CharSet = CharSet.Unicode)]
-    private static extern nint CheckMarkFont(int height, int width, int escapement, int orientation, int weight,
+    private static extern nint CreateFontW(int height, int width, int escapement, int orientation, int weight,
         uint italic, uint underline, uint strikeout, uint charset, uint outputPrecision, uint clipPrecision,
         uint quality, uint pitchAndFamily, string face);
 }

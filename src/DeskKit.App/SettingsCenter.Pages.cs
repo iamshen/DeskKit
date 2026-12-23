@@ -208,7 +208,7 @@ internal sealed partial class SettingsCenter
         }
         nint title = GetDlgItem(hwnd, PageTitleId);
         SetWindowTextW(title, PageNames[page]);
-        ApplyHeadingFonts(hwnd);
+        ApplySettingsFonts(hwnd);
         ShowWindow(title, page > AboutPage ? 8 : 0);
         if (page == GeneralPage)
         {
@@ -234,7 +234,7 @@ internal sealed partial class SettingsCenter
         if (HasPage(page))
             return;
 
-        var controls = new PageItems(hwnd, GetDlgItem(hwnd, PageTitleId), page <= AboutPage ? 20 : 0);
+        var controls = new PageItems(hwnd, GetDlgItem(hwnd, PageTitleId), page <= AboutPage ? 20 : 0, bodyFont);
         try
         {
             switch (page)
@@ -274,9 +274,9 @@ internal sealed partial class SettingsCenter
         createdPages |= 1 << page;
     }
 
-    private ref struct PageItems(nint dialog, nint previous, int titleOffset)
+    private ref struct PageItems(nint dialog, nint previous, int titleOffset, nint bodyFont)
     {
-        private readonly nint font = SendMessageW(dialog, 0x31, 0, 0); // WM_GETFONT
+        private readonly nint font = bodyFont != 0 ? bodyFont : SendMessageW(dialog, 0x31, 0, 0); // WM_GETFONT
 
         internal void Item(short x, short y, short width, short height, ushort id, string className, string title,
             uint style, uint extended = 0)

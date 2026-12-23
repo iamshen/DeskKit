@@ -273,7 +273,7 @@ internal sealed unsafe partial class SettingsCenter(string directory, Action<Cal
                 }
                 if (message == RefreshDpiMessage)
                 {
-                    center.ApplyHeadingFonts(hwnd);
+                    center.ApplySettingsFonts(hwnd);
                     foreach (int id in new[] { ThemeModeId, MaterialId, PaletteId, IconSizeId, EdgeDistanceId, DelayId,
                         TextSizeId, FontFamilyId, NoteDefaultColorId, NoteDefaultSizeId })
                     {

@@ -13,6 +13,16 @@ internal static unsafe partial class NativeControls
     private const nuint Secondary = 1, Primary = 2, Check = 3, Edit = 4, Combo = 5, Editable = 6, Hot = 16;
     private const nuint StyleId = 0x444B;
 
+    // ANTIALIASED_QUALITY keeps glyph edges neutral on scaled and remote displays.
+    internal static nint CreateUiFont(int height, int weight = 400) =>
+        CreateFontW(-height, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 4, 0, "Microsoft YaHei UI");
+
+    internal static void SetChildFont(nint dialog, nint font)
+    {
+        for (nint child = GetWindow(dialog, 5); child != 0; child = GetWindow(child, 2))
+            SendMessageW(child, 0x30, (nuint)font, 0);
+    }
+
     internal static void Attach(nint dialog, bool emphasizeDefault = true)
     {
         // Direct children only. A combo's internal edit must not acquire a second frame.

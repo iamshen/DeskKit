@@ -25,8 +25,8 @@ internal sealed unsafe partial class SettingsCenter
     private const uint TextColor = 0x37291F;
     private const uint RefreshDpiMessage = 0x8001;
     private nint sidebarBrush;
-    private nint headingFont, versionFont;
-    private uint headingDpi;
+    private nint bodyFont, headingFont, versionFont;
+    private uint fontDpi;
 
     private static bool SystemContrast()
     {
@@ -50,19 +50,26 @@ internal sealed unsafe partial class SettingsCenter
             FillRect(dc, in actions, brush);
     }
 
-    private void ApplyHeadingFonts(nint hwnd)
+    private void ApplySettingsFonts(nint hwnd)
     {
         uint dpi = GetDpiForWindow(hwnd);
         nint oldHeading = 0, oldVersion = 0;
-        if (headingDpi != dpi)
+        if (fontDpi != dpi)
         {
             oldHeading = headingFont;
             oldVersion = versionFont;
-            headingFont = CreateFontW(-(int)((14 * dpi + 48) / 96), 0, 0, 0, 600,
-                0, 0, 0, 1, 0, 0, 5, 0, "Microsoft YaHei UI");
+            // Keep the dialog template font for MapDialogRect and DPI scaling.
+            nint oldBody = bodyFont;
+            bodyFont = NativeControls.CreateUiFont((int)((13 * dpi + 48) / 96));
+            nint dialogFont = SendMessageW(hwnd, 0x31, 0, 0);
+            NativeControls.SetChildFont(hwnd, bodyFont != 0 ? bodyFont : dialogFont);
+            // The read-only path is sized for the narrower dialog font.
+            SendMessageW(GetDlgItem(hwnd, DataDirectoryId), 0x30, (nuint)dialogFont, 0);
+            if (oldBody != 0) DeleteObject(oldBody);
+            headingFont = NativeControls.CreateUiFont((int)((14 * dpi + 48) / 96), 600);
             versionFont = CreateFontW(-(int)((22 * dpi + 48) / 96), 0, 0, 0, 600,
-                0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
-            headingDpi = dpi;
+                0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
+            fontDpi = dpi;
         }
         foreach (int id in new[] { GeneralHeadingId, PageTitleId, DataDirectoryLabelId, AboutVersionId,
             RuleExclusionLabelId, RuleListLabelId, 107, 200 })
@@ -78,6 +85,7 @@ internal sealed unsafe partial class SettingsCenter
 
     private void ReleaseSettingsAppearance()
     {
+        if (bodyFont != 0) DeleteObject(bodyFont);
         if (headingFont != 0) DeleteObject(headingFont);
         if (versionFont != 0) DeleteObject(versionFont);
         if (sidebarBrush != 0) DeleteObject(sidebarBrush);

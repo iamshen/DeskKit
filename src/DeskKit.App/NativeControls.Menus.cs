@@ -48,7 +48,7 @@ internal static unsafe partial class NativeControls
             nint monitor = MonitorFromPoint(new MenuPoint(x, y), 2);
             dpi = monitor != 0 && GetDpiForMonitor(monitor, 0, out uint scale, out _) == 0
                 ? (int)scale : (int)GetDpiForWindow(owner);
-            font = CheckMarkFont(-D(13), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+            font = CreateUiFont(D(13));
             if (font == 0) return;
             nint dc = GetWindowDC(owner);
             if (dc == 0) return;
