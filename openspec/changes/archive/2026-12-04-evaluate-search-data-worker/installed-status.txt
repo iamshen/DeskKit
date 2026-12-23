@@ -1,1 +1,0 @@
-PASS installed four-window A/B, true hotkey, native focus, search results and recovery

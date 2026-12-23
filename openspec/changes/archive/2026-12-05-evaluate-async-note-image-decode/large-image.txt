@@ -1,3 +1,0 @@
-source=9000x6000 (1103088 bytes) c4ba40a670da74e0a3b5c1dd8b9a4d6f4ac14ad89e8e40a68ab04897feaad4ea
-scaled=(2048, 1365) (11182080 bytes) ee8194c01be8eec9846b57e87e3fdab215efb60c2f23bdf91f64d17bfefa1c92
-whole process normal direct=161.076 ms worker=163.452 ms diagnostic delay 2300 ms=2466.358 ms

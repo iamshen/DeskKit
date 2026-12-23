@@ -1,4 +1,0 @@
---- a/tests/smoke/explorer-fence-drop-sandbox.ps1
-+++ b/tests/smoke/explorer-fence-drop-sandbox.ps1
-@@ -125,0 +126 @@
-+            Thread.Sleep(500);

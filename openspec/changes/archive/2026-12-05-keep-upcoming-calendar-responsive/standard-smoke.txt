@@ -1,5 +1,0 @@
-7df695ae33a84b9eadf326c35de667d6
-PASS: collapsed native geometry, upcoming events and tasks, recurrence, chronology, date independence and keyboard focus
-PASS: native milestone validation, countdown, anniversary, cancel, concurrent event, restart and clear
-PASS 42 retained native buttons, actual keyboard focus, MSAA names and PMv2 context
-PASS: clock and midnight notifications refresh native dates and expanded upcoming events

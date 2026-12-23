@@ -1,1 +1,0 @@
-按年度通知逐项维护休息区间及补班日期；普通周末和未收录年份不生成角标。语义色取自 PRD §3.6。来源为[2026 年通知](https://www.beijing.gov.cn/cs/gncs/zcwj/202603/t20260327_4568275.html)和[2027 年通知](https://www.forestry.gov.cn/lyj/1/szxx/20261105/695102.html)。

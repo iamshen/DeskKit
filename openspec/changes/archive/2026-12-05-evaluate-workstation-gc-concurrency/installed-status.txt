@@ -1,1 +1,0 @@
-COMPLETE: see installed.jsonl for per-arm startup, refresh and working set thresholds

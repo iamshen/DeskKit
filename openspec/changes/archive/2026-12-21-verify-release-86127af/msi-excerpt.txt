@@ -1,9 +1,0 @@
-Property(S): ProductCode = {B179C7A4-44AA-40C9-8BA3-8B9532E70941}
-Property(S): ProductVersion = 1.0.14
-MSI (s) (38:60) [14:04:25:204]: MainEngineThread is returning 0
-MSI (c) (14:28) [14:04:25:204]: MainEngineThread is returning 0
-Property(N): ProductVersion = 1.0.13
-Property(S): ProductCode = {B179C7A4-44AA-40C9-8BA3-8B9532E70941}
-Property(S): ProductVersion = 1.0.14
-MSI (s) (14:98) [14:07:03:160]: MainEngineThread is returning 0
-MSI (c) (F8:60) [14:07:03:160]: MainEngineThread is returning 0

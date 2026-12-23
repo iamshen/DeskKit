@@ -1,8 +1,0 @@
-hwnd=852770 parent=65776 pixels=1520x921 dpi=96
-monitorDpis=96
-显示桌面 1 hwnd=852770 parent=65776 pixels=1520x921 dpi=96
-返回桌面 1 hwnd=852770 parent=65776 pixels=1520x921 dpi=96
-显示桌面 2 hwnd=852770 parent=65776 pixels=1520x921 dpi=96
-返回桌面 2 hwnd=852770 parent=65776 pixels=1520x921 dpi=96
-layoutRecovered=True displayNotification=True hwnd=852770 parent=65776 pixels=1520x921 dpi=96
-layoutRecovered=True displayNotification=False hwnd=852770 parent=65776 pixels=1520x921 dpi=96

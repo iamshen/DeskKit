@@ -1,9 +1,0 @@
-Algorithm : SHA256
-Hash      : 10B25547D57F564C025B14C1A8F7EEEEC443CB6D80E771506AAD39B955763B76
-Path      : C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.
-            exe
-
-Algorithm : SHA256
-Hash      : 699A72F4160D0363D267B2971E2EF15891AC72C37FC29E0FC1ADBAE29DED7840
-Path      : C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\deskkit-
-            cli.exe

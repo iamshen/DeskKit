@@ -5,11 +5,13 @@
 - 桌面格子、便签、待办、日历、Alt+X 面板必须遵循 PRD §3.6 与 openspec/specs/design-tokens.md 的 Direct2D / DirectWrite 排版、几何尺寸、明暗色板，以 96 DPI 为基准，按 Per-Monitor DPI V2 缩放，支持 0%～100% 透明度与单格样式覆盖。禁止自行改变色值和像素间距。格子内文件右键 100% 透传原生 IContextMenu / IContextMenu3，跨应用拖拽使用标准 OLE（CF_HDROP）。
 - 锁定 net11.0 / net11.0-windows、C# 15、可执行产品项目 <PublishAot>true</PublishAot>，开启裁剪与 AOT 分析器警告。引入任何第三方 NuGet 包（含 CsWin32、SQLite AOT 封装）必须实测 dotnet publish AOT 通过。union / closed 等语法以真实 dotnet build 结果为准，禁止凭记忆猜测。
 - 产品 DeskKit，主程序 DeskKit.exe，互斥锁 Global\DeskKit_SingleInstance。数据在 %APPDATA%\DeskKit\，缓存与日志在 %LOCALAPPDATA%\DeskKit\。程序旁存在 portable.flag 时分别切换到 ./data/、./cache/。严格保持 Core / Host / Shell / Widgets / Search / App / Cli 七项目边界，职责见 README。
-- 代码改动前核对 openspec/ 基线和当前提案，只改当前 Task 涉及模块。每项完成后勾选 tasks.md 并记录实际验收结果与未验证项。失败项保持未勾选。Stage 0 由主控验收，AOT 通过后自主推进 M1 至 M5，无需逐里程碑人工审批。
+- 代码改动前核对 openspec/ 正式规格和相关本地提案，只改当前 Task 涉及模块。记录实际验收结果与未验证项。有提案时更新 tasks.md，失败项保持未勾选。Stage 0 由主控验收，AOT 通过后自主推进 M1 至 M5，无需逐里程碑人工审批。
 - 使用简体中文沟通。项目工作前阅读 HANDOFF.MD，记录可复用且已验证的经验。UI 保持简洁、一致和可访问，保留必要控件标签与可访问名称，重要状态不能仅依赖颜色。
 - 页面设计时明确容器内边距、控件间距和分组留白，实现时按设计规格对齐。重点检查格子标题栏与分类栏之间的垂直间隔、工具图标间距及两侧留白。验收时在不同窗口宽度和 DPI 缩放下对照实际截图，确保文字、图标和选中下划线不贴边、不拥挤、不重叠。
 
-- 一项可独立验收的成果一份 OpenSpec 提案，按 openspec/README.md 办理。主控可委派子 Agent 独立验收；主控复核证据及差异，通过后本地提交并快进合并 main，连续推进至产品交付指标达标。
+- 仅新功能、架构调整和复杂重构按 [OpenSpec 流程](openspec/README.md) 为每项独立成果建立本地提案。普通修复、小幅 UI 调整和文档维护可直接实施。
+- `openspec/changes/`（含归档）仅保存在本地，禁止强制添加到 Git。正式规格、配置、模板和工程文档继续随代码提交。重要验收缺口和可复用经验写入 HANDOFF.MD。
+- 主控可委派子 Agent 独立验收；主控复核证据及差异，通过后本地提交并快进合并 main，连续推进至产品交付指标达标。
 
 ## 测试与验收
 
@@ -28,11 +30,11 @@
 
 | 角色 | 模型 | 推理强度 | 职责 |
 | --- | --- | --- | --- |
-| 主控 | gpt-6.2-astra | low | 拆分提案、判断风险、最终审阅与集成 |
-| 常规实现 | gpt-6.2-sol | medium | 按已明确的提案实施并自测 |
+| 主控 | gpt-6.2-astra | low | 划分任务、判断风险、最终审阅与集成 |
+| 常规实现 | gpt-6.2-sol | medium | 按已明确的范围实施并自测 |
 | 独立验收 | gpt-6.2-sol | low | 独立核对差异、复跑验收命令并报告证据 |
 
-主控按需派发子任务，显式指定对应模型和推理强度。遇到复杂问题，由主控根据风险与排障证据决定是否提高推理强度或升级至 Astra 专项分析。若产生新的可独立验收成果或需要扩大原提案范围，由主控另立关联提案。
+主控按需派发子任务，显式指定对应模型和推理强度。遇到复杂问题，由主控根据风险与排障证据决定是否提高推理强度或升级至 Astra 专项分析。范围扩大时由主控重新判断是否需要提案。
 
 ## Windows 沙盒验收
 

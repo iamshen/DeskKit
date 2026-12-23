@@ -1,3 +1,0 @@
---runtimeknob:System.GC.Gen0MaxBudget=1572864
---order:E:\Repos\DeskKit-gc-concurrency\src\DeskKit.App/NativeLayout/win-x64.order
---method-layout:explicit

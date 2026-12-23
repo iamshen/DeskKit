@@ -1,1 +1,0 @@
-- [x] dotnet publish src/DeskKit.App -c Release -r win-x64 与 fence-mapping.ps1 通过。实际目录选择器取消后路径不变，确认后布局中原格子 ID、标签 ID 对应新文件夹，重建窗口已注册 OLE。原文件存在，解绑仅移除映射，正常退出码 0。

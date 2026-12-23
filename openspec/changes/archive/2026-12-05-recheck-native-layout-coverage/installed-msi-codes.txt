@@ -1,8 +1,0 @@
-1-baseline-install.log return 0
-1-baseline-uninstall.log return 0
-1-candidate-install.log return 0
-1-candidate-uninstall.log return 0
-2-baseline-install.log return 0
-2-baseline-uninstall.log return 0
-2-candidate-install.log return 0
-2-candidate-uninstall.log return 0

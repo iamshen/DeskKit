@@ -1,1 +1,0 @@
-- [x] win-x64 Native AOT 发布成功。fence-smooth-scroll.py 两轮捕获半格滚量的 3 和 4 个不同文件帧；悬停滚动条、离开隐藏、半行后的双击目标、末行边界均通过。fence-grid-spacing.py 回归通过。

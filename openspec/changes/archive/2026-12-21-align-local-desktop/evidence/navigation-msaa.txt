@@ -1,2 +1,0 @@
-search root input=C:\Users\WDAGUT~1\AppData\Local\Temp\DeskKit-settings-pages-irh54qgf\测试索引范围 resolved=C:\Users\WDAGUtilityAccount\AppData\Local\Temp\DeskKit-settings-pages-irh54qgf\测试索引范围 saved=C:\Users\WDAGUtilityAccount\AppData\Local\Temp\DeskKit-settings-pages-irh54qgf\测试索引范围
-PASS: lazy native pages, MSAA names, keyboard order, cross-page drafts, unopened settings, Save/Cancel and window destruction

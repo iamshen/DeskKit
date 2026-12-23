@@ -1,3 +1,0 @@
-PASS portable ZIP CRC, empty marker, native CLI and isolated SQLite round trip
-DeskKit-ded1a31-win-x64-portable.zip 6546551
-DeskKit-ded1a31-win-x64.msi 5394432

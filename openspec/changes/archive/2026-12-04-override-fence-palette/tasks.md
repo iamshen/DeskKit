@@ -1,1 +1,0 @@
-- [x] App win-x64 Native AOT 发布成功。fence-opacity-settings.py 向真实映射格子窗口投递菜单 WM_COMMAND，两个 HWND 的格子正文像素确认仅目标改色，清除后跟随全局。JSON 读回验证保留其他主题覆盖，旧字符串配色可清除，重启像素一致。

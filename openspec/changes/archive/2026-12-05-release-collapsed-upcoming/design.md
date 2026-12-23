@@ -1,1 +1,0 @@
-在现有 ToggleUpcoming 成功调整窗口并隐藏列表后发送已有的 LB_RESETCONTENT。展开仍走 RefreshUpcoming，不额外查询或保留第二份标签。

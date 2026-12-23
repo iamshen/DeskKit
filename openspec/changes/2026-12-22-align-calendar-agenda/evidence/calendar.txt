@@ -1,1 +1,0 @@
-PASS clock, weekday/date separation, agenda alignment and empty/one/overflow/deleted rows, expanded footer, dimensions=308x274, month=454, native close

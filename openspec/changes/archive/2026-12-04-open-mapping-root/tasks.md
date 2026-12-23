@@ -1,1 +1,0 @@
-- [x] win-x64 Native AOT 发布、两轮 fence-mapping.ps1 通过。进入夹具子目录后发送标题菜单命令，Shell.Application 读回 Explorer 实际文件夹为映射根。格子标题保留子目录，后续文件打开、返回、重映射、解绑及正常退出通过。

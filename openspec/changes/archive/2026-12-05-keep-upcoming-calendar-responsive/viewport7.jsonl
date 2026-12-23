@@ -1,4 +1,0 @@
-{"mode": "baseline", "first_viewport_ms": 845.4973, "complete_ms": 845.5748, "first_count": 12003, "final_count": 12003, "matched_full_sha256": "4057c576e4051eccc9b921367ad2790e5db691ca14ca9f2dcdb59e0d2b16fec5"}
-{"mode": "candidate", "first_viewport_ms": 153.0742, "complete_ms": 749.3862, "first_count": 256, "final_count": 12003, "matched_full_sha256": "4057c576e4051eccc9b921367ad2790e5db691ca14ca9f2dcdb59e0d2b16fec5"}
-{"mode": "candidate", "first_viewport_ms": 143.3476, "complete_ms": 717.1518, "first_count": 320, "final_count": 12003, "matched_full_sha256": "4057c576e4051eccc9b921367ad2790e5db691ca14ca9f2dcdb59e0d2b16fec5"}
-{"mode": "baseline", "first_viewport_ms": 808.0169, "complete_ms": 808.0833, "first_count": 12003, "final_count": 12003, "matched_full_sha256": "4057c576e4051eccc9b921367ad2790e5db691ca14ca9f2dcdb59e0d2b16fec5"}

@@ -1,2 +1,0 @@
-- [x] Windows Sandbox 22621，正常零格子便携入口，真实 Alt+X、输入焦点、点击独立原生外窗并读回前台。相同脚本 A/B：基线在 600 ms 后搜索 HWND 仍存，候选已销毁。
-- [x] win-x64 Native AOT 候选，search-dismiss-sandbox.py 退出 0。真实搜索临时文件，在编辑框、结果列表分别转移前台均销毁；内部切换到结果列表仍可用，重开后 Esc 销毁，托盘退出 0。

@@ -1,4 +1,0 @@
-Explorer desktop ready, PID 4148
-Normal host attached and Explorer icons hidden
-Menu enabled through the product settings
-Explorer submenu before=None, root rows=['查看(V)', '排序方式(O)', '刷新(E)', '', '粘贴(P)', 'DeskKit 桌匣', '在此处打开 Powershell 窗口(S)', '', '新建(W)', '', '显示设置(D)', '个性化(R)'], open popup labels=[]

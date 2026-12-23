@@ -1,6 +1,0 @@
-starting 1 ulw
-starting 1 dcomp
-completed 1, pixel differences [{'changed': 0, 'beyond_three': 0, 'maximum': 0}, {'changed': 0, 'beyond_three': 0, 'maximum': 0}]
-starting 2 dcomp
-starting 2 ulw
-completed 2, pixel differences [{'changed': 0, 'beyond_three': 0, 'maximum': 0}, {'changed': 0, 'beyond_three': 0, 'maximum': 0}]

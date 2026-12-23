@@ -1,2 +1,0 @@
-- [x] Windows 11 22631，单屏 96 DPI；直接读回 Explorer 原生列表 WS_VISIBLE 为 0。f2adaf5 的 win-x64 Native AOT 发布成功；note-layer.py、widget-panel-window.py 和 --calendar 三条均退出 0。验证真实父层/顺序、独立置顶、重启位置与原生控件操作。
-- [x] 列表可见时要求在 DefView 下方；22621 来宾的实际显示与隐藏切换已经在 restore-mounted-fence-hit-testing 案按四个窗的真实兄弟顺序验收。本轮仅使用主机既有的隐藏状态。

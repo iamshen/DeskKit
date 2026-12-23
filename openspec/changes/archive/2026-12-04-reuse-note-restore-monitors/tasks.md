@@ -1,3 +1,0 @@
-- [x] SDK 11.0.100、Windows 22631，App/CLI win-x64 Native AOT 退出 0。
-- [x] 使用 CLI 在临时数据库创建 12 张便签，基线与候选交替启动 --preview-notes。计至全部 12 个 HWND 存在且托盘响应 WM_NULL。基线 280.4 / 283.1 / 284.6 ms，候选 262.0 / 252.3 / 254.2 ms。按标题比较所有窗口 GetWindowRect，六次完全一致。
-- [x] note-monitor.py：真实选择器、取消、固定目标持久化、主屏回退、拓扑通知及取消固定通过。单屏，未实测混合 DPI。

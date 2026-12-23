@@ -1,5 +1,9 @@
 # 工程交接
 
+## 本地 OpenSpec 提案
+
+- 切换到仍跟踪提案的旧分支可能覆盖被忽略的同名文件。先备份 openspec/changes/，切换时使用 `git switch --no-overwrite-ignore`。用 `git ls-files openspec/changes` 确认无跟踪项，用 `git check-ignore -v openspec/changes/archive/` 核对忽略规则。
+
 ## 原生命令菜单与图标提示
 
 - 为自有 HMENU 加 MFT_OWNERDRAW 时保留 MIIM_STRING。系统在 WM_DRAWITEM 后补画选中子菜单的白箭头，浅底会吞掉箭头。激活的子菜单入口用深底，普通行仍用浅底。用 GetMenuItemRect 实际指向视图与配色，检查勾选和箭头。高对比跳过自绘。
@@ -104,47 +108,47 @@ WS_EX_TOOLWINDOW 会隐藏标题图标并缩小关闭按钮，即使大小图标
 - 产品只显示 DeskKit。图标资源由 scripts/draw-app-icon.ps1 生成，scripts/checks/app-icon.py 对照发布 EXE。小尺寸不能全部用 PNG，实测会额外驻留 windowscodecs.dll 和 iconcodecservice.dll。改用 32 位 DIB 后两者不再驻留，新装 MSI 从 25,071,616 降至 24,522,752 B。验收菜单时应核对截图与实际点击记录，工作区尺寸不匹配可能跳过点击。
 - 本地对照案依次为搜索 8ef627d、外观 5a8bf57、交互 1bf5421、轻办公 6de6e14、四页免登录设置 a66472c 和一级菜单 6e850cf。正式发行仍为 1.0.21。一级菜单已在沙盒实测。发布带一级菜单的安装包需受信签名，普通包保留经典入口。
 - 原生窗口出现时 WM_INITDIALOG 可能仍在填充控件。等待可见、选中项与按钮就绪，操作后回读。重启后还须等置顶恢复。OLE 复制要在 Explorer 收到鼠标释放后再松 Ctrl，并核对两端哈希。四页设置的提醒开关由常用页 392 打开。
-- Native AOT 复训用 SDK 的 `-p:_InstrumentReachability=true` 加临时 `--codegenopt:JitNoInline=1`。仅传 `--reachabilityinstrument` 无法生成 reach.mprof。分阶段排序用 SymEnumSymbols 批量取 RVA，与逐方法查询结果一致。复训保留原 3,937 项前缀作为输入，完整顺序 19,148 项。见 [排序复验](openspec/changes/2026-12-21-align-local-desktop/native-layout.md)，性能只测非插桩成品。
+- Native AOT 复训用 SDK 的 `-p:_InstrumentReachability=true` 加临时 `--codegenopt:JitNoInline=1`。仅传 `--reachabilityinstrument` 无法生成 reach.mprof。分阶段排序用 SymEnumSymbols 批量取 RVA，与逐方法查询结果一致。复训保留原 3,937 项前缀作为输入，完整顺序 19,148 项。见 [排序复验](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-align-local-desktop/native-layout.md)，性能只测非插桩成品。
 - 沙盒 TEMP 可能含 WDAGUT~1，设置写入绝对路径会展开为 WDAGUtilityAccount。settings-navigation.py 先检查根目录恰有一个且为绝对路径，再用 samefile 核对真实目录，其他设置仍逐项比较。原生自绘列表保留 LBS_HASSTRINGS，配合 MSAA、方向键和 check-navigation.ps1 的实屏色带共同验收。
 - 断网升级验收见 2026-12-21-align-local-desktop 的 verify-offline.py。整理撤销替换 layout.json 时可能短暂独占文件；在原超时内重新读取，缺失或锁定都不能判为已恢复。首次连续操作、重启与带资料升级须分列，合计包含守护。整分钟日历刷新也会重建绘图资源，用 WM_TIMER 0xD403 单独复现，核对时钟文本、屏幕和 residency-clock-tick.json，不能只看常规静置截图。
 - 原生格子重命名/搜索复用同一对话框时，EDIT 的初始 EN_CHANGE 可能早于 WM_INITDIALOG 设置 GCHandle。消息处理先检查窗口状态非零，防止 Native AOT 在未初始化句柄回调中以 C0000409 退出。用 `tests/smoke/fence-rename.py` 和 `tests/smoke/fence-filter-actions.py` 复验原生输入、空重命名拒绝、空搜索清除、取消与真实目录变化。
 - 映射格在可见时注册 OLE 目标，隐藏和销毁前撤销。在拖入时才绑定当前目录的 Shell 目标；Shell 优化移动可返回效果 0。用原生 `tests/smoke/ole-file-data --drop-target` 复验目标变更及解绑，用 `tests/smoke/explorer-fence-drop-sandbox.ps1` 验证来宾 Explorer 的复制、移动、冲突和取消。DefView 即使原生列表隐藏仍能拦鼠标，列表可见的空格布局还可能遮住独立组件。透明底板保留在 DefView 后，只有自有有限交互子窗口放到前面。便签在切换顶层与桌面子层后须重建 WS_EX_LAYERED 和原 LWA_ALPHA，再首显同步重绘，否则可能命中自身 HWND 却只有壁纸、PrintWindow 为黑。22621 来宾 180910 修复后空格便签中心实际命中，屏幕 #FAF8EA、PrintWindow #F2EEDF，暖黄色体像素通过。原生菜单探针须并查命中与实际颜色；用 `tests/smoke/browser-file-drop-sandbox.ps1` 核对 Win+D、Edge 拖放和原生图标恢复。
-- 仓库 E:\Repos\DeskKit，1.0.21 发布源码基线 7026d0e，交接和验收文档另有提交。先核对 git status -sb、git log -5 --oneline、git worktree list、openspec list。旧工作树数量多，部分旧引用损坏，不批量清理。使用 git -c gc.auto=0 commit 和 git -c gc.auto=0 merge --ff-only。不要从旧工作树继续发布。
+- 仓库 E:\Repos\DeskKit，1.0.21 发布源码基线 7026d0e，交接和验收文档另有提交。先核对 git status -sb、git log -5 --oneline、git worktree list，有本地提案时再运行 openspec list。旧工作树数量多，部分旧引用损坏，不批量清理。使用 git -c gc.auto=0 commit 和 git -c gc.auto=0 merge --ff-only。不要从旧工作树继续发布。
 - 先读 AGENTS.md、openspec/README.md、docs/specs/DeskKit-PRD-v1.md §8 和当前任务相关正式规格。用户已授权主控按仓库模型分工自主验收、本地提交和快进，逐案无需询问。保留真实桌面文件、剪贴板和设置。遵守 f14074d 沙盒规则，只能主控串行用 scripts/run-sandbox.ps1，确认启动器和客户端都退出，禁止直接开 .wsb。混合 DPI 双屏、手动锁屏和热插拔按实际覆盖记录，不要求用户准备设备。
-- M1～M3 父案已归档。M2 旧案中的 20 MB 已调整为优化目标，单映射格静置五秒的宿主加守护门槛为 23,000,000 B。M3 的 [Explorer 拖入](openspec/changes/archive/2026-12-04-verify-explorer-drop-into-fence/delivery.md)和 [Shell 父案](openspec/changes/archive/2026-12-04-deliver-shell-integration/tasks.md)有实测。M4 [父案](openspec/changes/archive/2026-12-04-deliver-widget-suite/tasks.md) 已归档，30/31，4.19 已通过，4.6 副屏固定、跨 DPI 和重启仍未实测。M5 [1.0.18 搜索六组回归](openspec/changes/archive/2026-12-21-verify-mounted-everything/delivery.md)已验证无参宿主 Everything 和禁用后的 FTS5。预览缓存为 data/cache，便携宿主为根目录 cache。缺席与超时使用隔离预览。
-- 最新 [1.0.21 发布证据](openspec/changes/archive/2026-12-21-verify-release-7026d0e/delivery.md)。SDK 11.0.100，主工作树 publish/DeskKit-7026d0e-win-x64.msi 和同前缀 -portable.zip。先运行 python -B openspec/changes/archive/2026-12-21-verify-release-7026d0e/verify.py publish 及同目录 verify-host.py publish。22621 六轮安装态四窗最高 24,338,432 B、362.44 ms，最慢像素 167.3151 ms。1.0.20 原位升级后 24,391,680 B，余量 608,320 B。22631 单格最高 21,241,856 B、189.9294 ms。
-- [分数缩放越界修复](openspec/changes/archive/2026-12-21-clamp-widget-physical-bounds/delivery.md) 已在 1.0.21 验收。窗口位置和尺寸分别取整可多出 1 px，按最终物理工作区限制，dotnet run --project tests/smoke/widget-placement -c Release 可复验 150 组模拟几何。
-- [1.0.19 交付清单](openspec/changes/archive/2026-12-21-audit-release-1-0-19/delivery.md) 已关联五阶段历史证据、同包单格与实装记录。[PRD §7 离屏图标 LRU](openspec/changes/archive/2026-12-21-bound-fence-icon-lru/delivery.md) 已实现，每格 16 项及 64 KiB 上限，已通过 1.0.20 正式包回滚测试。回滚比较先恢复相同悬停状态，读取超时仅在临时副本运行 inject-first-request.py 后测。[规则格式预置](openspec/changes/archive/2026-12-21-add-archive-media-rule-presets/delivery.md) 已进入 1.0.19。[M2 提前拆批修复](openspec/changes/archive/2026-12-21-respect-directory-merge-window/delivery.md) 已进入正式包。1.0.17 [原始 CLI](openspec/changes/archive/2026-12-21-check-directory-batch-boundary/delivery.md) 40 组有一组提前拆批。Timer 回调须用单调时钟补等剩余时间，不能仅依赖名义 100 ms。修后 40/40 合并，三轮宿主最高 21,319,680 B、134.4098 ms。历史暖目录 [206.0849 ms 超限及复测](openspec/changes/archive/2026-12-21-trace-warm-folder-latency/delivery.md) 与提前拆批的关联未证实。保留原像素上界，不扣 PrintWindow。
+- M1～M3 父案已归档。M2 旧案中的 20 MB 已调整为优化目标，单映射格静置五秒的宿主加守护门槛为 23,000,000 B。M3 的 [Explorer 拖入](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-verify-explorer-drop-into-fence/delivery.md)和 [Shell 父案](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-deliver-shell-integration/tasks.md)有实测。M4 [父案](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-deliver-widget-suite/tasks.md) 已归档，30/31，4.19 已通过，4.6 副屏固定、跨 DPI 和重启仍未实测。M5 [1.0.18 搜索六组回归](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-verify-mounted-everything/delivery.md)已验证无参宿主 Everything 和禁用后的 FTS5。预览缓存为 data/cache，便携宿主为根目录 cache。缺席与超时使用隔离预览。
+- [1.0.21 发布证据](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-verify-release-7026d0e/delivery.md)。SDK 11.0.100，主工作树 publish/DeskKit-7026d0e-win-x64.msi 和同前缀 -portable.zip。历史复验脚本见该提交的同目录，当前发布检查见 scripts/checks/。22621 六轮安装态四窗最高 24,338,432 B、362.44 ms，最慢像素 167.3151 ms。1.0.20 原位升级后 24,391,680 B，余量 608,320 B。22631 单格最高 21,241,856 B、189.9294 ms。
+- [分数缩放越界修复](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-clamp-widget-physical-bounds/delivery.md) 已在 1.0.21 验收。窗口位置和尺寸分别取整可多出 1 px，按最终物理工作区限制，dotnet run --project tests/smoke/widget-placement -c Release 可复验 150 组模拟几何。
+- [1.0.19 交付清单](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-audit-release-1-0-19/delivery.md) 已关联五阶段历史证据、同包单格与实装记录。[PRD §7 离屏图标 LRU](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-bound-fence-icon-lru/delivery.md) 已实现，每格 16 项及 64 KiB 上限，已通过 1.0.20 正式包回滚测试。回滚比较先恢复相同悬停状态，读取超时仅在临时副本运行 inject-first-request.py 后测。[规则格式预置](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-add-archive-media-rule-presets/delivery.md) 已进入 1.0.19。[M2 提前拆批修复](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-respect-directory-merge-window/delivery.md) 已进入正式包。1.0.17 [原始 CLI](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-check-directory-batch-boundary/delivery.md) 40 组有一组提前拆批。Timer 回调须用单调时钟补等剩余时间，不能仅依赖名义 100 ms。修后 40/40 合并，三轮宿主最高 21,319,680 B、134.4098 ms。历史暖目录 [206.0849 ms 超限及复测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-trace-warm-folder-latency/delivery.md) 与提前拆批的关联未证实。保留原像素上界，不扣 PrintWindow。
 - **下一步** 1.0.21 已核对至 64a47d1，后续从最新 main 检查增量，按 PRD 逐项对照正常入口、原始证据及本地 main。若产品变化则重建 win-x64 Native AOT 双发布和正式包，复测 ≤25,000,000 B、冷启动 <500 ms、退出恢复和升级。不要把环境缺口勾成通过，也不要重复已通过且基线不变的沙盒测试。
 
 ## 可复用经验
 
 - WPS 12.1.0.26373 x64 参考调研需单独授权联网。在干净来宾用 ksolaunch.exe /kdesktop /StartFrom=desktop_shortcut 下载 office6\wpsdesktop.exe，核验金山签名后直接运行并点击开始整理。仅见进程不代表已启用。关机前在映射外校验截图，finally 使用 shutdown.exe /s /t 0，最小来宾和装机轮均 lost=False、退出码 0、双进程归零。此前强制关机出现过 0x80072746，因果未确认。
 
-- 最小映射格实测退出后，临时 EXE 可能短暂拒绝删除。仅对本轮 TemporaryDirectory 的 PermissionError 每 100 ms 重试，3 秒后仍失败则上报。用 [清理测试](openspec/changes/archive/2026-12-21-trace-warm-folder-latency/check-cleanup.py) 加便携 EXE 路径验证临时占用与持续失败。
+- 最小映射格实测退出后，临时 EXE 可能短暂拒绝删除。仅对本轮 TemporaryDirectory 的 PermissionError 每 100 ms 重试，3 秒后仍失败则上报。用 [清理测试](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-trace-warm-folder-latency/check-cleanup.py) 加便携 EXE 路径验证临时占用与持续失败。
 
-- 缺省安装实测首次可用前有 7 个文件缺失异常，失败读取到捕获合计约 0.25–0.28 ms。Win32 预检的同源 MSI 反序与已有配置对照没有稳定收益。并发换配置夹具用同卷父目录暂存后原子替换，停止写线程再枚举文件，避免夹具本身的 WinError 2。见[启动缺省文件实测](openspec/changes/archive/2026-12-04-measure-missing-startup-files/delivery.md)。
+- 缺省安装实测首次可用前有 7 个文件缺失异常，失败读取到捕获合计约 0.25–0.28 ms。Win32 预检的同源 MSI 反序与已有配置对照没有稳定收益。并发换配置夹具用同卷父目录暂存后原子替换，停止写线程再枚举文件，避免夹具本身的 WinError 2。见[启动缺省文件实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-measure-missing-startup-files/delivery.md)。
 
 - 提醒扫描只读，回执表在真正投递后按需写入。稳定回滚库可缓存首次可能提醒的下界，须同时核对文件标识和事务代数。达到下界、WAL 或未知版本时恢复原扫描。不可持久打开 SQLite。安装复验用 `run-installed-reminder-polling-sandbox.ps1 -VerifyTimers` 读五秒周期计数并覆盖同尺寸同 mtime 换库。
 
-- 待办折叠读取用一条 SQLite 语句共享窄匹配集，计数、搜索定位和显示行处于同一快照。复验须覆盖仅有历史的清单、旧数据 NULL、并发 WAL 及搜索命中完成项。[折叠读取与窗口实测](openspec/changes/archive/2026-12-05-read-folded-todo-summary/delivery.md)。
+- 待办折叠读取用一条 SQLite 语句共享窄匹配集，计数、搜索定位和显示行处于同一快照。复验须覆盖仅有历史的清单、旧数据 NULL、并发 WAL 及搜索命中完成项。[折叠读取与窗口实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-read-folded-todo-summary/delivery.md)。
 
-- 实际 MSI 四窗可在 Sandbox 登录命令给安装探针增加 `-WorkingSetPages`，连续读宿主原始合计和分类，之后才做便签 `PrintWindow`。22621 的像素读回短时触达约 3.1–3.3 MB，静置样本须在调用前记录。带保护页的私有区仅作候选栈线索。见[1.0.11 页归因](openspec/changes/archive/2026-12-05-attribute-current-installed-m5/delivery.md)。
+- 实际 MSI 四窗可在 Sandbox 登录命令给安装探针增加 `-WorkingSetPages`，连续读宿主原始合计和分类，之后才做便签 `PrintWindow`。22621 的像素读回短时触达约 3.1–3.3 MB，静置样本须在调用前记录。带保护页的私有区仅作候选栈线索。见[1.0.11 页归因](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-attribute-current-installed-m5/delivery.md)。
 
-- 每用户 MSI 升级验证按固定 UpgradeCode 用 Windows Installer API 读前后唯一产品和版本。Sandbox 的 HKCU 卸载显示名可能查不到已成功安装的产品。先用旧版正常打开便签，再对 SQLite、配置、布局和原图做升级前后指纹，最后以新版正常入口复核窗口及图标恢复。[1.0.13 升级证据](openspec/changes/archive/2026-12-05-verify-release-1fc086d/delivery.md)。
+- 每用户 MSI 升级验证按固定 UpgradeCode 用 Windows Installer API 读前后唯一产品和版本。Sandbox 的 HKCU 卸载显示名可能查不到已成功安装的产品。先用旧版正常打开便签，再对 SQLite、配置、布局和原图做升级前后指纹，最后以新版正常入口复核窗口及图标恢复。[1.0.13 升级证据](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-verify-release-1fc086d/delivery.md)。
 
 - 图片便签四窗用 `run-installed-desktop-sandbox.ps1 -ImageNoteSha256 <安装包应用哈希>`。同真实 MSI 在来宾内粘贴 1080p PNG，先采宿主与守护，再读图像像素和屏幕命中。首次可用计时在粘贴之前。1520×873 工作区让较高窗口先摆放，可保留真实四窗尺寸和无遮挡验证。快速重开若托盘曾出现后消失，先读原生错误对话框；安装态已定位到固定 `.bin.tmp` 的 CreateFile 打开失败，发生于便签恢复前。恢复写入使用本次 GUID 的 CreateNew 暂存；用 `run-installed-recovery-restart.ps1 -StagingBoundaries` 复验锁住旧文件、清理孤立暂存和真实桌面恢复。
 
 - 输入归因用普通安装的独立置顶便签区分无焦点显示、取焦、真实输入和失焦。搜索实际失焦可能自动销毁，探针发送关闭前先读回 HWND 是否有效。设置常规页本身就可能触达共享输入映像，首次成本需按窗口顺序测。
 
-- 同进程短寿命 STA 试验在来宾真实点击原生 EDIT 并输入 Z。关窗、退出辅助 STA 消息泵及 OleUninitialize 后三个进程均仍保有 2.68 MB 输入映像，主 STA OLE 正常；保留现有编辑窗口结构。[辅助 STA 实测](openspec/changes/archive/2026-12-05-measure-short-sta-input-residency/delivery.md)。
+- 同进程短寿命 STA 试验在来宾真实点击原生 EDIT 并输入 Z。关窗、退出辅助 STA 消息泵及 OleUninitialize 后三个进程均仍保有 2.68 MB 输入映像，主 STA OLE 正常；保留现有编辑窗口结构。[辅助 STA 实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-measure-short-sta-input-residency/delivery.md)。
 
 - 单个十二文件格加守护的静置测量用 `tests/smoke/minimal-fence-residency.py`。先读进程原始工作集再跑 IPC 和像素，避免把诊断调用触碰的页算入静置。真实 MSI 零便签用隔离来宾，Windows 22621 来宾与 22631 主机安全挂载分别报告。四窗实际 MSI 的刷新从静态采样后开始，用同一路径的实际稳定 Shell 位图校准，比较合成 RGB 并忽略未用的 alpha。刷新错误在三轮工作集和恢复均写出后汇总。 无参 MSI 的慢像素可从外部逐次记录文件操作、PrintWindow 和拷贝的 QPC 及实际匹配。读回区间用于判断观测成本，不能反推窗口提交时刻。
 
 - Windows 11 22631 的 Desktop Acrylic DWM 属性在普通和分层子 HWND 均返回 `0x80070006`。格子使用只读 `IDesktopWallpaper` + WIC 取样，在现有 D2D 路径合成真实壁纸模糊；`python -X utf8 -B tests/smoke/fence-material.py --verify-system-wallpaper --evidence <新目录>` 用合成硬边保存原生对照，不导出用户壁纸。
 
 - 设置中心的原生控件 ID 跨页保持，冒烟先用 `tests/smoke/settings_window.py` 选择页面再操作。跨进程读取编辑框当前草稿用 `WM_GETTEXT`；`GetWindowTextW` 可能只读到旧窗口文字。
-- 设置页的动态原生控件用对话框当前字体及 MapDialogRect 定位，保持直接子窗顺序可保留 Tab 和 MSAA 标签查找。装机对照常规页子窗 75→19、首次可用快约 33–40 ms。全页切换会支付创建成本，全页驻留收益不稳定。见[设置页按需创建实测](openspec/changes/archive/2026-12-05-defer-settings-page-controls/delivery.md)。
+- 设置页的动态原生控件用对话框当前字体及 MapDialogRect 定位，保持直接子窗顺序可保留 Tab 和 MSAA 标签查找。装机对照常规页子窗 75→19、首次可用快约 33–40 ms。全页切换会支付创建成本，全页驻留收益不稳定。见[设置页按需创建实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-defer-settings-page-controls/delivery.md)。
 
 - 整理规则的原生列表拖动用 `python -B tests/smoke/rules-editor.py` 验证。若当前线程无法读取输入桌面的鼠标位置，`GetCursorPos` 可返回 5；将 `DESKKIT_RULE_SMOKE_KEYBOARD_ONLY=1` 可继续验证原生上下移动按钮、持久化和分类刷新，输出明确标记未执行鼠标路径。
 
@@ -193,29 +197,29 @@ WS_EX_TOOLWINDOW 会隐藏标题图标并缩小关闭按钮，即使大小图标
 - 格子逐像素透明层采用 Direct2D BGRA 预乘、DC 目标与 UpdateLayeredWindow。截图捕获屏幕 DC 不可用时，可用独立预览的 --frame 输出验证同一合成缓冲。fence-render.ps1 对照浅/深色、0%/100% 透明度、真实 DPI 与 Shell 图标。格子目录监听应在建立监听后再读一次，跨根合并以完整路径为准。
 
 - 格子工作集的大头可来自硬件驱动和 Shell 图标扩展，单独删 DIB 不够。UpdateLayeredWindow 后可释放自有 DC、DIB 和 D2D/DWrite 目标，按需重建硬件帧。Shell 图标批量放进短生命周期同 exe 子进程，仍保留原生图标和覆盖。fence-memory.ps1 读真实工作集、捕获静置后选中重绘并复查无子进程残留。
-- 原生 Shell 图标去重复核按每个真实路径的宽、高与全部 BGRA 字节，不能用后缀。默认 320×450 格子实见 20 个图标，十二文件正式夹具重复上界 45,056 B；D2D 位图已随绘图闲置释放。保留缓存，见[图标重复实测](openspec/changes/archive/2026-12-05-measure-fence-icon-duplication/delivery.md)。
-- 格子的 DirectComposition 独立试验用相同的 320×450 位图，22631 硬件和 22621 WARP 均增加静置工作集。透明角需显式窗口区域，WARP 释放设备后未保持改动像素。检查 WindowFromPoint 时确保自有窗位于无遮挡区域。见[合成路径对照](openspec/changes/archive/2026-12-05-record-fence-composition-trial/delivery.md)。
+- 原生 Shell 图标去重复核按每个真实路径的宽、高与全部 BGRA 字节，不能用后缀。默认 320×450 格子实见 20 个图标，十二文件正式夹具重复上界 45,056 B；D2D 位图已随绘图闲置释放。保留缓存，见[图标重复实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-measure-fence-icon-duplication/delivery.md)。
+- 格子的 DirectComposition 独立试验用相同的 320×450 位图，22631 硬件和 22621 WARP 均增加静置工作集。透明角需显式窗口区域，WARP 释放设备后未保持改动像素。检查 WindowFromPoint 时确保自有窗位于无遮挡区域。见[合成路径对照](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-record-fence-composition-trial/delivery.md)。
 
-- 22631 远程四窗探针观测到屏幕大小的同一共享映射随重排、隐藏和重显变化约 4.6 MB。结合 VirtualQueryEx 分配基址、页 Shared 标记和实际窗口状态分析，不从预算扣除映射。当前两轮 35 秒静置的私有无持续增长。[远程四窗驻留](openspec/changes/archive/2026-12-05-attribute-four-window-shared-residency/delivery.md)。
+- 22631 远程四窗探针观测到屏幕大小的同一共享映射随重排、隐藏和重显变化约 4.6 MB。结合 VirtualQueryEx 分配基址、页 Shared 标记和实际窗口状态分析，不从预算扣除映射。当前两轮 35 秒静置的私有无持续增长。[远程四窗驻留](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-attribute-four-window-shared-residency/delivery.md)。
 - 四窗短流程可能一直没有自然 GC。用 `GC.GetTotalMemory(false)`、代际收集计数和 `QueryWorkingSet` 区分托管堆与绘图页。App 的 `System.GC.Gen0MaxBudget` 在 ILC 响应文件中核对，再用 `mounted-host-performance.py` 对照原始工作集、首次可用和文件名增删。
-- 工作站并发 GC 可在 Native AOT 中用 DOTNET_gcConcurrent 实际切换。相同 MSI 并发关闭的普通四窗一降一升，两种大库静置都更高且一轮正式冷启动超线。后续采样保留默认模式，按实测后台收集及完整工作集判断。 [工作站 GC 对照](openspec/changes/archive/2026-12-05-evaluate-workstation-gc-concurrency/delivery.md)。
-- SQLite 同源 MSVC /O1 在两对正式安装都减少 307,200 B DLL 驻留，四窗仍超 25 MB，保留 NuGet 依赖。复查同类试验时保存 QueryWorkingSet RVA，核对 CFG 的实际 FID 表、旧库和完整守护口径。 [原生 SQLite 对照](openspec/changes/archive/2026-12-05-evaluate-native-sqlite-size/delivery.md)。
+- 工作站并发 GC 可在 Native AOT 中用 DOTNET_gcConcurrent 实际切换。相同 MSI 并发关闭的普通四窗一降一升，两种大库静置都更高且一轮正式冷启动超线。后续采样保留默认模式，按实测后台收集及完整工作集判断。 [工作站 GC 对照](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-evaluate-workstation-gc-concurrency/delivery.md)。
+- SQLite 同源 MSVC /O1 在两对正式安装都减少 307,200 B DLL 驻留，四窗仍超 25 MB，保留 NuGet 依赖。复查同类试验时保存 QueryWorkingSet RVA，核对 CFG 的实际 FID 表、旧库和完整守护口径。 [原生 SQLite 对照](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-evaluate-native-sqlite-size/delivery.md)。
 - 用 `widget-private-page-attribution.py` 先读驻留，再按归档诊断补丁核对 Win32 活跃堆、托管标记区及 SQLite 分配。月历原生堆的活跃增量远小于驻留增量，搜索关闭释放了 SQLite 和绘图，主要新增的是尚未自然回收的托管区驻留。安全挂载和 MSI 的绝对值分别报告。
-- 月历初开最大短时增量发生在首个真实 Direct2D EndDraw；待办共享目标已活跃时仍增加约 0.53–0.59 MB 私有页和 0.48 MB WARP 映像，之后现有闲置释放卸载。按窗口阶段复验，别把首绘峰值视为四窗最终可释放量。[月历首绘分段](openspec/changes/archive/2026-12-05-attribute-calendar-first-show/delivery.md)。
+- 月历初开最大短时增量发生在首个真实 Direct2D EndDraw；待办共享目标已活跃时仍增加约 0.53–0.59 MB 私有页和 0.48 MB WARP 映像，之后现有闲置释放卸载。按窗口阶段复验，别把首绘峰值视为四窗最终可释放量。[月历首绘分段](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-attribute-calendar-first-show/delivery.md)。
 
-- 在同一工作树撤回临时 AOT 诊断插桩时，复制回具有旧修改时间的源码可能令增量发布继续复用带探针的 EXE。更新时间或清理目标后重新生成原生代码，并核对产物哈希及诊断标记。[月历近期列表对照](openspec/changes/archive/2026-12-05-merge-calendar-upcoming/delivery.md)。
-- 月历默认堆的 `HeapOptimizeResources` 在装机三组均短时减驻留，首个方向键或关窗再重开即失去稳定收益。单次 API 小于 0.11 ms，首次方向键响应增加 1.18–7.14 ms。复查同类优化须同时记录无堆走查组和再用阶段。见[月历默认堆实测](openspec/changes/archive/2026-12-04-measure-calendar-default-heap/delivery.md)。
+- 在同一工作树撤回临时 AOT 诊断插桩时，复制回具有旧修改时间的源码可能令增量发布继续复用带探针的 EXE。更新时间或清理目标后重新生成原生代码，并核对产物哈希及诊断标记。[月历近期列表对照](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-merge-calendar-upcoming/delivery.md)。
+- 月历默认堆的 `HeapOptimizeResources` 在装机三组均短时减驻留，首个方向键或关窗再重开即失去稳定收益。单次 API 小于 0.11 ms，首次方向键响应增加 1.18–7.14 ms。复查同类优化须同时记录无堆走查组和再用阶段。见[月历默认堆实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-measure-calendar-default-heap/delivery.md)。
 - 应用快捷入口流式枚举在实际开始菜单 233 条时每次少分配约 26.7 KB，关窗驻留两对一升一降。保留原实现，避免把相邻预览重叠的样本计入结论。
 - App 的 win-x64 Native AOT 发布默认使用 ILC 可达性训练顺序，三组同源真实 MSI 对照的四窗合计少 0.58–1.02 MB。可用 `-p:DeskKitUseTrainedNativeLayout=false` 禁用默认顺序，或用 `-p:IlcOrderFile=<路径>` 覆盖。源码或 SDK 更新后复训，在维护验收中用 `native-layout-order.py --check` 核对顺序和方法集。 MSTAT 可精确核对重载与泛型身份；已发布 AOT 对照的 3,183 个未匹配命中均无普通版独立体，驻留页共现不能补成执行覆盖。旧 Size 和稀疏采样未取得稳定收益。先用成品 PDB 确认 RVA，再用 `aot-image-layout.py` 和 `working_set_pages.py` 读原始驻留。Windows 22631 自带 SQLite 缺 FTS5，不能直接替换发行版。 3980b53 复训命中 87 个现订单外方法，主机少 25–29 个 .text 页，但总驻留未稳定下降，真实安装候选有一轮刷新超限。复训必须分别读 App 映像和宿主加守护的整体验收指标。
-- Windows Native AOT 比较代码体积时，固定方法排序并检查 ILC 响应文件。SDK 11 的 `OptimizationPreference=Size` 配合 `IlcDehydrate=false` 只增加 `--Os`。三对真实 MSI 的 EXE 小 130,560 B，但 App 映像驻留各增加约 53–57 KB，四窗合计一减两增。见[代码生成对照](openspec/changes/archive/2026-12-04-measure-aot-size-code/delivery.md)。
+- Windows Native AOT 比较代码体积时，固定方法排序并检查 ILC 响应文件。SDK 11 的 `OptimizationPreference=Size` 配合 `IlcDehydrate=false` 只增加 `--Os`。三对真实 MSI 的 EXE 小 130,560 B，但 App 映像驻留各增加约 53–57 KB，四窗合计一减两增。见[代码生成对照](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-measure-aot-size-code/delivery.md)。
 - 月历同月方向键只更新旧、新选择的日期，系统时间通知仍全量恢复日期名称。用原生计数区分 42 日期重复重绘和共享绘图目标建立，用 MSAA Name、真实焦点和今天环像素保留原生按钮行为。
 
 - 同一桌面线程的待办行与月历格使用相同的软件 Direct2D 目标。共享时各次绘制重新绑定目标 HDC，最后一个绘图生命周期释放资源。用正式四窗交替配对核验私有工作集，再用 `widget-drawing-idle.py` 验证关闭月历后待办还能正常重绘。
-- 待办行与月历格的系统色板按各自绘图生命周期复用，Windows 主题通知由顶层托盘转发给嵌入面板。来宾可比对通知前后窗口实际像素、焦点和主题查询计数。见[系统色板实测](openspec/changes/archive/2026-12-04-reuse-widget-theme-palette/delivery.md)。
+- 待办行与月历格的系统色板按各自绘图生命周期复用，Windows 主题通知由顶层托盘转发给嵌入面板。来宾可比对通知前后窗口实际像素、焦点和主题查询计数。见[系统色板实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-reuse-widget-theme-palette/delivery.md)。
 
 - 目录格子的 100 ms 合并窗口可用于提前恢复冷 Direct2D 资源。窗口线程先提交文件名和删除，异步 Shell 结果只补当前可见项。fence-refresh.py 以 QPC 标记实际层窗口提交，并以 PrintWindow 验证名称、图标和删除像素；采样上界与帧提交分开记录。冷 Shell 图标只有提前发送当前视口可容纳的实际路径才获得稳定减量。每批只尝试一个，读取器忙时跳过，发布时按可见文件完整身份采用。
 
-- 22631 的分层格子 PrintWindow 2 单次约 70–82 ms，忙轮询可把约 110 ms 的真实提交误读到 250 ms。安全挂载先等本次原生提交，再验证同样名称、图标与删除像素，保留文件调用前 QPC 和未舍入像素上界。旧版仍能检出一次真实冷图标提交超过 200 ms。见[刷新计量分解](openspec/changes/archive/2026-12-05-verify-mapped-fence-refresh-timing/delivery.md)。
+- 22631 的分层格子 PrintWindow 2 单次约 70–82 ms，忙轮询可把约 110 ms 的真实提交误读到 250 ms。安全挂载先等本次原生提交，再验证同样名称、图标与删除像素，保留文件调用前 QPC 和未舍入像素上界。旧版仍能检出一次真实冷图标提交超过 200 ms。见[刷新计量分解](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-verify-mapped-fence-refresh-timing/delivery.md)。
 
 - 启动图标读回用 `fence-startup-pairs.py` 同基线交替验证完整原生首帧、正文像素及托盘可用，另验空白、折叠、双格和读取器空闲退出。提前开进程或提前提交第一批路径的单格小幅变化无法跨到双格稳定复现。 读取器自退后须在已有请求门闩内按实例回收父进程的两端管道与进程句柄。用空闲前后 Windows 句柄快照验证，子 PID 从列表消失本身无法判定父端已回收。
 - 同步监听首帧离群用 `tests/smoke/mounted-first-frame-trace.py` 记录同一 QPC 的原生提交、可见观察、首帧图标数和同步锁。同步锁在可用探针结束后观察。超过两秒且首帧缺图标时，用图标协议超时分段核对。
@@ -231,34 +235,34 @@ WS_EX_TOOLWINDOW 会隐藏标题图标并缩小关闭按钮，即使大小图标
 - 便签高亮或文字色跨越 Markdown 强调的一端时，按已配对边界写出相邻目标片段。保留原强调和字面分隔符，整组选区一次替换支持原生 Undo。用 `tests/smoke/note-crossing-formats.py` 复验取消和改色，`note-image-export.py --crossing-highlight` 验证真实导出。
 - 同一个完整便签 HWND 可在普通顶层编辑期间提交微软拼音。只搬 EDIT 的独立顶层实验仍无提交。实际 Win+D 可能让 WorkerW 取前台而便签继续可见，编辑时以本窗口定时器读回并恢复原层级。用 `installed-note-ime-window-sandbox.py --require-interaction` 验证保存的置顶偏好、两张便签、Win+D 和原生图片粘贴。
 - 多行原生 EDIT 的 `WM_SETTEXT` 不触发用户编辑的 `EN_CHANGE`。便签冒烟用 `EM_REPLACESEL` 验证防抖保存和关窗冲刷。`tests/smoke/note-windows.ps1` 验证原生 `WM_PASTE` 与 WIC。Windows 合成的 CF_DIBV5 可在 V5 头后重复 12 字节 RGB 掩码。先取得经典 DIB，再取得 V5，以经典 DIB 像素交叉验证 BMP 偏移。`tests/smoke/note-screenshot-sandbox.ps1` 在关闭剪贴板重定向的来宾中校验真实截图、Ctrl+V 和像素。
-- 便签剪贴板图片使用一次流式复制，复制后释放剪贴板，再刷新文件和登记 SQLite。复验锁等待时，先等原生新建命令及位置写入结束，再从另一连接 BEGIN IMMEDIATE。见[来宾剪贴板与写锁证据](openspec/changes/archive/2026-12-05-release-note-clipboard-before-write/delivery.md)。
+- 便签剪贴板图片使用一次流式复制，复制后释放剪贴板，再刷新文件和登记 SQLite。复验锁等待时，先等原生新建命令及位置写入结束，再从另一连接 BEGIN IMMEDIATE。见[来宾剪贴板与写锁证据](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-release-note-clipboard-before-write/delivery.md)。
 - 便签 DirectWrite 正文保留工厂默认行距，避免用零高度和基线重设行距触发参数异常。 清单预览用 DirectWrite 同一排版的字形框定位，按 DPI 与滚动换算，失败框保留空位。用 note-preview-checklist.py 复验点击、键盘、撤销及原文。分层窗口的子控件像素用父窗 `PrintWindow` 后按子控件裁剪，见 `tests/smoke/note-preview.py`。
 - 便签 `WM_SIZE` 只布局，拖动结束、DPI 变化和展开才触发图片读取。同一文件和视口复用当前降采样预览，卷帘收起释放像素。采样时等满 1 秒的绘图资源清退后再比较，用 `tests/smoke/note-residency.py` 分开私有驻留、映像页和窗口对象。
-- 图片便签 PNG 解码完成后，验证有效 STA 并按非零宽限两次 COM 清退，WindowsCodecs 映射和约 520–532 KB 驻留均保持到关窗。有图像时优先定位模块生命周期而非看总驻留。见[真实 PNG 对照](openspec/changes/archive/2026-12-05-measure-released-note-codecs/delivery.md)。
-- 单张便签的窗口已存在时复用，首次显示按未删除 ID 点查，和全量枚举共用映射。大库原生夹具先启动空资料，再注入其余记录，可测新建、搜索和回收而不启动成千上万窗口。见[主键点查实测](openspec/changes/archive/2026-12-05-open-note-by-id/delivery.md)。
+- 图片便签 PNG 解码完成后，验证有效 STA 并按非零宽限两次 COM 清退，WindowsCodecs 映射和约 520–532 KB 驻留均保持到关窗。有图像时优先定位模块生命周期而非看总驻留。见[真实 PNG 对照](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-measure-released-note-codecs/delivery.md)。
+- 单张便签的窗口已存在时复用，首次显示按未删除 ID 点查，和全量枚举共用映射。大库原生夹具先启动空资料，再注入其余记录，可测新建、搜索和回收而不启动成千上万窗口。见[主键点查实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-open-note-by-id/delivery.md)。
 
-- 便签附件异步 WIC 进程仅返回目标 BGRA。宿主或请求结束时关闭输入管道写端，子进程退出。完成消息先按全局编号、当前文件元数据、视口和 DPI 校验；同路径替换重新读取，坏图或删除终止。本机冒烟排开 UI 消息返回与实际像素到达时间。[验证和装机证据](openspec/changes/archive/2026-12-05-evaluate-async-note-image-decode/delivery.md)。
+- 便签附件异步 WIC 进程仅返回目标 BGRA。宿主或请求结束时关闭输入管道写端，子进程退出。完成消息先按全局编号、当前文件元数据、视口和 DPI 校验；同路径替换重新读取，坏图或删除终止。本机冒烟排开 UI 消息返回与实际像素到达时间。[验证和装机证据](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-evaluate-async-note-image-decode/delivery.md)。
 
 - 轻办公快照用 SQLite Online Backup 捕获 WAL 已提交页，副本规范为 DELETE 日志模式。运行中导入先保留 SQLite 写事务，再复核本地提交版本并在同一事务导入，SQLite 自行管理活动 WAL。桌面嵌入后，子窗口的禁用状态不足以识别模态编辑，实际编辑作用域须覆盖对话框与保存。用 `python -X utf8 -B tests/smoke/widget-sync-live.py --mounted` 复验草稿、活动 WAL、并发写和同进程刷新。
 
-- 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。M2 当前同源完整产品用 `minimal-fence-residency.py --default-only --measure-refresh` 测试。M2 按 23,000,000 B 上限逐轮验收，优化目标 20,000,000 B。实际 MSI 来宾 17.10–17.46 MB，22631 安全挂载 22.39–22.52 MB。可见分层窗口固定和随像素变化的两个私有区合计 2,764,800 B，均未命中已枚举 Win32 堆区。[M2 同源装机、挂载和像素](openspec/changes/archive/2026-12-04-remeasure-m2-mapped-fence/delivery.md)。
+- 托盘的 Shell32 调用采用按次加载与释放，隔离宿主的 Shell32 和 Windows Storage 驻留随之消失。恢复守护绕过 CRT 入口时需保留安全 Cookie 初始化和 CFG。M2 当前同源完整产品用 `minimal-fence-residency.py --default-only --measure-refresh` 测试。M2 按 23,000,000 B 上限逐轮验收，优化目标 20,000,000 B。实际 MSI 来宾 17.10–17.46 MB，22631 安全挂载 22.39–22.52 MB。可见分层窗口固定和随像素变化的两个私有区合计 2,764,800 B，均未命中已枚举 Win32 堆区。[M2 同源装机、挂载和像素](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-remeasure-m2-mapped-fence/delivery.md)。
 
 - 正常宿主在缺少布局快照时会创建默认桌面格子并接管图标。便携测试若要保持真实桌面不变，应使用 tests/smoke/portable_fixture.py 预置含一个显示器、零个格子的布局快照；仅创建 portable.flag 或空 data 目录不足以隔离桌面。用 tests/smoke/portable-startup.py 测进程创建到托盘响应及恢复便签响应，勿将此空布局读数当作全功能启动指标。
 
-- 搜索关闭后系统 Recent 的 Shell 映像页仍可驻留。用 tests/smoke/recent-residency.py 分测缺失目录、空目录和有效 .lnk。Recent 子进程在关闭或超时后停止，宿主按请求显式释放已取出的 stdin/stdout 底层流，避免 Process.Dispose 后遗留管道。复验用 tests/smoke/recent-worker.py 和[原生句柄对照](openspec/changes/archive/2026-12-05-release-recent-worker-streams/delivery.md)。
+- 搜索关闭后系统 Recent 的 Shell 映像页仍可驻留。用 tests/smoke/recent-residency.py 分测缺失目录、空目录和有效 .lnk。Recent 子进程在关闭或超时后停止，宿主按请求显式释放已取出的 stdin/stdout 底层流，避免 Process.Dispose 后遗留管道。复验用 tests/smoke/recent-worker.py 和[原生句柄对照](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-release-recent-worker-streams/delivery.md)。
 - 同步刷新会替换打开搜索的索引任务。必须取消旧构建，等任务结束再释放取消源与可能生成的索引。用 `tests/smoke/search-sync-index.py` 连续投递真实快照，并暂停测试宿主自己的 Recent 子进程，复验旧进程退出、最新结果和关闭重开。
 
 - 分层格子的标题动作使用原生 BUTTON 提供 MSAA，但按钮自身默认绘制会盖住已合成的像素。由 Direct2D 父窗统一绘制，子控件保留原生输入与可访问性并跳过绘制。鼠标在父窗与按钮之间转移时重新登记离开跟踪。fence-header-actions.py 用 PrintWindow、MSAA、原生菜单与隔离布局复验。
 
 - 搜索查询已知文件夹在安全挂载夹具新增约 1.10 MB Shell32 / Windows Storage 页，真实 Explorer 接管早已加载这些页。先按 search-known-folders-residency.py 的正常非便携 Sandbox 入口复验，再决定是否迁移系统路径查询。
-- 按需功能进程对照在打开、关闭、四窗和最终静置分别归总宿主、守护和所有后代。复查独立搜索时，秒级慢点早于控制读和索引入队，宿主内也能出现。实际物理前台固定后，专用读线程和无 owner 均没有稳定收益。外置打开时多约 17.6 MB，真实拼音后四窗仍超 25 MB，保留宿主内搜索。[控制等待与建窗证据](openspec/changes/archive/2026-12-05-diagnose-search-control-dispatch/delivery.md)。
-- 保留原生搜索窗、仅将面板 FTS 数据移至按需 CLI 的装机对照避免秒级首次响应。计入 CLI 与 `conhost.exe` 后打开期间多 27.60–28.14 MB，按打开前读数对齐后，四窗总驻留一升一降。见[搜索数据进程试验](openspec/changes/archive/2026-12-04-evaluate-search-data-worker/delivery.md)。
-- 面板 trigram 延迟到首个长词有短词打开收益，但 12,005 条待办实际装机短转长由约 6 ms 升至 343–384 ms，关窗私有驻留也增加。保留打开即在后台构建。复查须用物理 Alt+X 测短、长和转换，见[按需三元索引实测](openspec/changes/archive/2026-12-05-evaluate-lazy-panel-trigram/delivery.md)。
+- 按需功能进程对照在打开、关闭、四窗和最终静置分别归总宿主、守护和所有后代。复查独立搜索时，秒级慢点早于控制读和索引入队，宿主内也能出现。实际物理前台固定后，专用读线程和无 owner 均没有稳定收益。外置打开时多约 17.6 MB，真实拼音后四窗仍超 25 MB，保留宿主内搜索。[控制等待与建窗证据](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-diagnose-search-control-dispatch/delivery.md)。
+- 保留原生搜索窗、仅将面板 FTS 数据移至按需 CLI 的装机对照避免秒级首次响应。计入 CLI 与 `conhost.exe` 后打开期间多 27.60–28.14 MB，按打开前读数对齐后，四窗总驻留一升一降。见[搜索数据进程试验](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-evaluate-search-data-worker/delivery.md)。
+- 面板 trigram 延迟到首个长词有短词打开收益，但 12,005 条待办实际装机短转长由约 6 ms 升至 343–384 ms，关窗私有驻留也增加。保留打开即在后台构建。复查须用物理 Alt+X 测短、长和转换，见[按需三元索引实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-evaluate-lazy-panel-trigram/delivery.md)。
 - 核对 Direct2D 调用的 HRESULT 时先查看本仓库实际生成的 CsWin32 包装。以临时目录为 CompilerGeneratedFilesOutputPath，用 dotnet build src/DeskKit.Host -c Release -t:Rebuild -p:EmitCompilerGeneratedFiles=true 生成源码；ID2D1RenderTarget.CreateBitmap 的 void 包装会调用 ThrowOnFailure()，失败时后续缓存写入不会执行。
 
-- Windows Sandbox 关机后映射输出有时仍保留原长度，内容却全是 NUL。来宾在关机前等主机确认，主机读取退出码与末行 PASS、排除 NUL 并将内容写入映射外独立副本后再放行。见[格外图标实测](openspec/changes/archive/2026-12-05-keep-unfiled-desktop-items/native-session.txt)。
+- Windows Sandbox 关机后映射输出有时仍保留原长度，内容却全是 NUL。来宾在关机前等主机确认，主机读取退出码与末行 PASS、排除 NUL 并将内容写入映射外独立副本后再放行。见[格外图标实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-05-keep-unfiled-desktop-items/native-session.txt)。
 
-- 复测图标进程托管分配必须匹配控制台状态。继承控制台时双管道默认启动约 22 KB，脱离控制台约 47 KB。对纯二进制 BaseStream 显式指定无 BOM UTF-8，脱离控制台也约 22 KB。用中文路径、补充平面字符及真实工作进程异常退出核对协议。[实测](openspec/changes/archive/2026-12-21-measure-icon-worker-launch/delivery.md)
+- 复测图标进程托管分配必须匹配控制台状态。继承控制台时双管道默认启动约 22 KB，脱离控制台约 47 KB。对纯二进制 BaseStream 显式指定无 BOM UTF-8，脱离控制台也约 22 KB。用中文路径、补充平面字符及真实工作进程异常退出核对协议。[实测](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-21-measure-icon-worker-launch/delivery.md)
 
 ## 新对话提示词
 

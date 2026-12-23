@@ -1,5 +1,0 @@
-Traceback (most recent call last):
-  File "C:\fixture\measure-pairs.py", line 52, in <module>
-    from ctypes import wintypes as w
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: Guest display cannot fit the existing four-window fixture

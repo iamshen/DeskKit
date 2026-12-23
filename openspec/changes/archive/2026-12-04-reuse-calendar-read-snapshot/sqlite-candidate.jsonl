@@ -1,3 +1,0 @@
-{"stage":"day","operations":300,"allocated_per":7944,"sqlite_peak":159000,"operation_ms":0.2533}
-{"stage":"upcoming","operations":300,"allocated_per":18896,"sqlite_peak":160928,"operation_ms":0.3322}
-{"stage":"day\u002Bupcoming","operations":300,"allocated_per":23457.6,"sqlite_peak":160928,"operation_ms":0.3525}

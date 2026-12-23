@@ -1,8 +1,0 @@
-ordinary_and_mapped_saved=True; cancelled_picker_preserved_layout=True
-two_fences_hidden=True; reload_preserved_hidden=True; two_fences_restored=True
-ole_mapped_only=True; ole_released_when_hidden=True; ole_restored_when_shown=True
-explorer_opened_mapped_root_from_child=True
-entered_directory=True; watched_file_opened=True; returned_to_root=True
-retarget_cancel_confirm_preserve_fence_tab=True
-unmap_removed_only_layout=True; source_files_preserved=True
-preview_exit=0

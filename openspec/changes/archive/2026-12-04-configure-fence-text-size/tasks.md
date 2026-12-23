@@ -1,1 +1,0 @@
-- [x] dotnet publish src/DeskKit.App -c Release -r win-x64 成功。python -B tests/smoke/fence-opacity-settings.py 对相同原生 HWND 采集标题像素，12/14/16 DIP 各不相同，单格 12 DIP 覆盖保持原样，取消与重新启动读回均通过。

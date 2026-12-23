@@ -1,2 +1,0 @@
-- [x] Windows 11 22631、96 DPI，旧版原生程序实测在新增排序靠前的文件后未能保留原项高亮。修改后 win-x64 Native AOT 成功发布，fence-refresh.py 从两个单元格采样像素，验证选择随原路径移动，删除原路径后不误选剩余项；同路径图标回归也通过。
-- [x] 同脚本五轮新增与删除的像素上界最大 189.2 ms；完整 Shell 图标单列最大 218.9 ms。fence-context-menu.ps1 -InspectOnly 通过文件、标题及键盘原生菜单冒烟。

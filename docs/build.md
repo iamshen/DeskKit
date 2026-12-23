@@ -9,7 +9,7 @@ dotnet build
 dotnet publish src/DeskKit.App -c Release -r win-x64
 ~~~
 
-发布目录为 src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/。便携标记放在 DeskKit.exe 旁，约定见 portable.flag.example。规格原稿存档见 docs/specs/DeskKit-PRD-v1.md，M1 实测结果见[桌面宿主基座验收记录](../openspec/changes/archive/2026-12-04-m1-desktop-host-foundation/tasks.md)。
+发布目录为 src/DeskKit.App/bin/Release/net11.0-windows/win-x64/publish/。便携标记放在 DeskKit.exe 旁，约定见 portable.flag.example。规格原稿存档见 docs/specs/DeskKit-PRD-v1.md，M1 实测结果见[桌面宿主基座验收记录](https://github.com/iamshen/DeskKit/blob/c7e5565afa05994fc342e97cead8c459de45cd77/openspec/changes/archive/2026-12-04-m1-desktop-host-foundation/tasks.md)。
 
 解决方案只包含产品项目。发布所需的图标、签名输入和分发渠道检查位于 `scripts/checks/`。本地构建日志和截图可放在仓库根目录的 `artifacts/`，该目录由 Git 忽略。正式打包输出在 `publish/`。
 

@@ -1,4 +1,0 @@
-PASS: real monitor picker, cancel, persisted target, bounded primary fallback, topology notification and unpin. mounted=True
-PASS: real Explorer desktop-layer parent/order, independent topmost, HWND/content/position/opacity and restart.
-PASS: 待办 desktop child, topmost, native actions, monitor choice, disconnect fallback and restart
-PASS: 月历 desktop child, topmost, native actions, monitor choice, disconnect fallback and restart

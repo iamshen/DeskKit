@@ -1,6 +1,0 @@
-note-image-export  exit 0
-Native save dialog: cancel and export passed byte-identical original
-
-
-note-image-export --markdown exit 0
-Native save dialog: cancel and export passed Markdown with original link

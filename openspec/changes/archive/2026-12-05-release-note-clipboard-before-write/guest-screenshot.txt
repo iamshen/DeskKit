@@ -1,7 +1,0 @@
-﻿guest Windows 22H2 22621.3296
-DeskKit.exe SHA256 6C1124A32968D432D2FA95A95F2ADC18E7A5380C9CC9EB9B9CCBB7475CA5548E
-guest clipboard PNG=False DIB=True DIBV5=True
-guest editor hit=Edit hwnd=525032 expected=525032 foreground=DeskKit.Note
-screenshot BMP bfOffBits=150; all 14400 RGB pixels match
-standard V5 bfOffBits=138; mask-like initial pixels and trailing bytes preserved
-PASS guest screen 160x90, focused native Ctrl+V, all 14400 RGB pixels match, body and normal exit verified

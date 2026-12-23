@@ -4,6 +4,7 @@ publish/
 .vs/
 .vscode/
 /openspec/.obsidian/
+/openspec/changes/
 *.user
 *.suo
 TestResults/

@@ -1,1 +1,0 @@
-- [x] win-x64 Native AOT 发布通过；fence-opacity-settings.py 采集同一格子 HWND 的 DirectWrite 标题区域像素：设计默认、微软雅黑、Consolas 三者不同，单格默认覆盖、取消与重启读回均通过。

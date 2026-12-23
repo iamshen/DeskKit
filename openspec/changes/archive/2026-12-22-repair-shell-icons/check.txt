@@ -1,3 +1,0 @@
-﻿old menu=DeskKit icon=
-new menu=DeskKit icon="C:\Users\WDAGUtilityAccount\AppData\Local\Programs\DeskKit\DeskKit.exe",0
-pid=6944 firstTray=66224 restartedTray=393922 exit=0 iconsRemoved=True

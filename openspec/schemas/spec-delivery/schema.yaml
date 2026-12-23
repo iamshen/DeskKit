@@ -35,4 +35,4 @@ artifacts:
 apply:
   requires: [tasks, delivery]
   tracks: tasks.md
-  instruction: 依次实施、实测、主控审阅、归档、本地提交及快进合并。
+  instruction: 依次实施、实测、主控审阅、同步正式规格、本地归档、排除 openspec/changes/ 后提交及快进合并。

@@ -1,1 +1,0 @@
-Identical resources [(16, 1, 1033), (24, 2, 1033)]

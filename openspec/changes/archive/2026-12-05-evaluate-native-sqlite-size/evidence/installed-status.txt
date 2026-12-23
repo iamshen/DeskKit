@@ -1,1 +1,0 @@
-PASS paired MSI installs, real four-window working set, pixel refresh and Explorer recovery

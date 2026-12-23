@@ -1,8 +1,0 @@
-base empty-8afc5356 run=1 startup_ms=104 redraw_ms=0 ws_before=14057472 private_before=9977856 ws_after=14057472 private_after=9977856 children=0
-base mixed-8afc5356 run=1 startup_ms=139 redraw_ms=72 ws_before=14778368 private_before=11042816 ws_after=16916480 private_after=10969088 children=0
-new empty-8afc5356 run=1 startup_ms=129 redraw_ms=0 ws_before=14274560 private_before=10072064 ws_after=14274560 private_after=10072064 children=0
-new mixed-8afc5356 run=1 startup_ms=148 redraw_ms=77 ws_before=14770176 private_before=11087872 ws_after=16904192 private_after=11022336 children=0
-base empty-8afc5356 run=2 startup_ms=85 redraw_ms=0 ws_before=14045184 private_before=10129408 ws_after=14045184 private_after=10129408 children=0
-base mixed-8afc5356 run=2 startup_ms=132 redraw_ms=77 ws_before=14757888 private_before=10727424 ws_after=16879616 private_after=11051008 children=0
-new empty-8afc5356 run=2 startup_ms=73 redraw_ms=0 ws_before=14123008 private_before=10100736 ws_after=14123008 private_after=10100736 children=0
-new mixed-8afc5356 run=2 startup_ms=134 redraw_ms=74 ws_before=14868480 private_before=10977280 ws_after=17043456 private_after=10776576 children=0

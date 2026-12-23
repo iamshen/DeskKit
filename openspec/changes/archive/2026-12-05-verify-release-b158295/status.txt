@@ -1,1 +1,0 @@
-MEASURED installed four-window samples with PNG and text variants; see raw thresholds

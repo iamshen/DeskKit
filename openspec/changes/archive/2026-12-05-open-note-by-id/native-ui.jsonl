@@ -1,6 +1,0 @@
-{"pair": 1, "variant": "baseline", "peers": 12000, "create_ms": 131.201, "search_enter_ms": 123.4442, "recycle_restore_ms": 133.2186}
-{"pair": 1, "variant": "candidate", "peers": 12000, "create_ms": 30.2859, "search_enter_ms": 38.7973, "recycle_restore_ms": 22.5352}
-{"pair": 2, "variant": "candidate", "peers": 12000, "create_ms": 29.476, "search_enter_ms": 28.046, "recycle_restore_ms": 27.3504}
-{"pair": 2, "variant": "baseline", "peers": 12000, "create_ms": 146.6681, "search_enter_ms": 133.4913, "recycle_restore_ms": 127.4817}
-{"pair": 3, "variant": "baseline", "peers": 12000, "create_ms": 124.9149, "search_enter_ms": 132.2584, "recycle_restore_ms": 125.7418}
-{"pair": 3, "variant": "candidate", "peers": 12000, "create_ms": 29.8381, "search_enter_ms": 34.078, "recycle_restore_ms": 28.6276}

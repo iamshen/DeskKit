@@ -1,7 +1,0 @@
-2026/12/21  14:56           904,824 sqlite!1.pgc
-正在合并 o2\sqlite!1.pgc
-o2\sqlite!1.pgc: 已使用总预留空间的  4.3%(904824/20856832)。因溢出原因，放弃了  0.0% 的计数。
-149 of 3949 (  3.77%) profiled functions will be compiled for speed, and the rest of the functions will be compiled for size
-1324 of 8930 inline instances were from dead/cold paths
-3949 of 3949 functions (100.0%) were optimized using profile data
-25721509 of 25721509 instructions (100.0%) were optimized using profile data

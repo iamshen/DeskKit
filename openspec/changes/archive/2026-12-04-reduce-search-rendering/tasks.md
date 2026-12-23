@@ -1,1 +1,0 @@
-- [x] App/CLI 真 Native AOT。quick-search.py --measure-rendering 读取三个 FTS 结果并验证绘制后静置一秒，关闭五秒。三对交错测量的字节值见 delivery.md。--files --fallback 冒烟验证了目录变化、搜索结果选择、Enter 打开、Esc 和失焦销毁。

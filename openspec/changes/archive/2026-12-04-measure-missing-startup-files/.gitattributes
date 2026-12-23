@@ -1,2 +1,0 @@
-*.jsonl -text whitespace=cr-at-eol
-boundaries.json -text whitespace=cr-at-eol

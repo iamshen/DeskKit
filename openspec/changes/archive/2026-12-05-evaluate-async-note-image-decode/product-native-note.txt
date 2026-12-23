@@ -1,2 +1,0 @@
-PASS: DirectWrite emphasis/color/highlight pixels, list projection, MSAA, scroll, font, attachment, markup undo/reset and restart
-Native save dialog: cancel and export passed byte-identical original
