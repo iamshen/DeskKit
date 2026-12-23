@@ -114,8 +114,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
                 throw new Win32Exception();
             if (!AppendMenuW(menu, 0, PreviewBodyCommand, "预览正文\tF4"))
                 throw new Win32Exception();
-            AddFormatMenu();
-            AddFontSizeMenu();
+            AddFormatMenu(menu);
+            fontSizeMenu = AddFontSizeMenu(menu);
 
             AddRollupMenu();
             AddLayerMenu();
@@ -601,8 +601,8 @@ internal sealed unsafe partial class NoteWindow : IDisposable
             case 0x02A2: // WM_NCMOUSELEAVE
                 note.TrackEdgePointer(hwnd, message);
                 break;
-            case 0x00A5 when note.embedded && wp == 2: // WM_NCRBUTTONUP, HTCAPTION
-                note.ShowEmbeddedSystemMenu(lp);
+            case 0x00A5 when note.desktopHosted && wp == 2: // WM_NCRBUTTONUP, HTCAPTION
+                Try(hwnd, () => note.ShowWidgetMenu(lp));
                 return 0;
             case 0x0084 when note.rollup.IsClipped: // WM_NCHITTEST
                 return 1; // Let the strip receive hover without becoming a resize handle.
@@ -675,10 +675,10 @@ internal sealed unsafe partial class NoteWindow : IDisposable
         }
         if (hwnd == note.editor && message is 0x010D or 0x010E)
             note.composing = message == 0x010D; // WM_IME_STARTCOMPOSITION / WM_IME_ENDCOMPOSITION.
-        if (note.embedded && ((message == 0x104 && wp == 32) ||
-            (message == 0x7B && (lp == -1 || hwnd == note.colorPreset))))
+        if (note.desktopHosted && ((message == 0x104 && wp == 32) ||
+            (message == 0x7B && (lp == -1 && note.embedded || hwnd == note.colorPreset))))
         {
-            note.ShowEmbeddedSystemMenu(lp == -1 || message == 0x104 ? -1 : lp);
+            Try(note.window, () => note.ShowWidgetMenu(lp == -1 || message == 0x104 ? -1 : lp));
             return 0;
         }
         if (message is 0x0200 or 0x02A3)

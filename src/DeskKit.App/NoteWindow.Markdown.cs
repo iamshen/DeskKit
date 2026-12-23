@@ -12,7 +12,7 @@ internal sealed unsafe partial class NoteWindow
     private const uint HighlightCommand = 0x3470;
     private delegate bool MatchesInlineOpening(ReadOnlySpan<char> opening);
 
-    private void AddFormatMenu()
+    private static void AddFormatMenu(nint parent)
     {
         nint menu = CreatePopupMenu();
         if (menu == 0) throw new Win32Exception();
@@ -21,14 +21,16 @@ internal sealed unsafe partial class NoteWindow
             if (!AppendMenuW(menu, 0, BoldCommand, "加粗") ||
                 !AppendMenuW(menu, 0, ItalicCommand, "斜体") ||
                 !AppendMenuW(menu, 0, StrikeCommand, "删除线") ||
+                !AppendMenuW(menu, 0x800, 0, "") ||
                 !AppendMenuW(menu, 0, BulletCommand, "无序列表") ||
                 !AppendMenuW(menu, 0, NumberCommand, "编号列表") ||
                 !AppendMenuW(menu, 0, ChecklistCommand, "勾选清单") ||
-                !AppendMenuW(menu, 0, ToggleCheckCommand, "切换勾选状态"))
+                !AppendMenuW(menu, 0, ToggleCheckCommand, "切换勾选状态") ||
+                !AppendMenuW(menu, 0x800, 0, ""))
                 throw new Win32Exception();
             AppendForegroundMenu(menu);
             if (!AppendMenuW(menu, 0, HighlightCommand, "切换高亮") ||
-                !AppendMenuW(GetSystemMenu(window, false), 0x10, (nuint)menu, "正文格式"))
+                !AppendMenuW(parent, 0x10, (nuint)menu, "正文格式"))
                 throw new Win32Exception();
         }
         catch { DestroyMenu(menu); throw; }

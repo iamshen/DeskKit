@@ -147,10 +147,8 @@ internal sealed unsafe partial class NoteWindow
             throw new Win32Exception();
     }
 
-    private void ShowEmbeddedSystemMenu(nint coordinates)
+    private void ShowWidgetMenu(nint coordinates)
     {
-        if (!embedded)
-            return;
         int x = unchecked((short)coordinates);
         int y = unchecked((short)(coordinates >> 16));
         if (coordinates == -1)
@@ -161,9 +159,25 @@ internal sealed unsafe partial class NoteWindow
             y = bounds.Top + Dip(24);
         }
 
-        uint command = TrackPopupMenuEx(GetSystemMenu(window, false), 0x0102, x, y, window, 0);
-        if (command != 0)
-            SendMessageW(window, 0x112, command, 0);
+        using var menu = new WidgetMenu(window);
+        menu.Command(NewNoteCommand);
+        menu.Command(AllNotesCommand);
+        menu.Divider();
+        menu.Command(PreviewBodyCommand);
+        AddFormatMenu(menu.Handle);
+        CheckFontSize(AddFontSizeMenu(menu.Handle), note.FontSize);
+        menu.Command(0x3100);
+        menu.Divider();
+        menu.Command(OpacityCommand);
+        menu.Command(CollapseCommand);
+        menu.Command(EdgeAutoHideCommand);
+        menu.Command(LayerCommand);
+        menu.Command(MonitorCommand);
+        menu.Divider();
+        menu.WindowActions("此便签");
+        menu.Divider();
+        menu.Command(0x1100);
+        menu.Show(x, y, MenuSwatch);
     }
 
     [DllImport("user32", SetLastError = true)] private static extern nint SetParent(nint hwnd, nint parent);

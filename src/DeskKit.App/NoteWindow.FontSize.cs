@@ -8,7 +8,7 @@ internal sealed unsafe partial class NoteWindow
 {
     private const int FirstFontSize = 0x3200, LastFontSize = FirstFontSize + (NoteFontSizes.Maximum - NoteFontSizes.Minimum) * 16;
 
-    private void AddFontSizeMenu()
+    private static nint AddFontSizeMenu(nint parent)
     {
         nint menu = CreatePopupMenu();
         if (menu == 0) throw new Win32Exception();
@@ -17,9 +17,9 @@ internal sealed unsafe partial class NoteWindow
             for (int size = NoteFontSizes.Minimum; size <= NoteFontSizes.Maximum; size++)
                 if (!AppendMenuW(menu, 0, (nuint)(FirstFontSize + (size - NoteFontSizes.Minimum) * 16), $"{size} DIP"))
                     throw new Win32Exception();
-            if (!AppendMenuW(GetSystemMenu(window, false), 0x10, (nuint)menu, "正文字号"))
+            if (!AppendMenuW(parent, 0x10, (nuint)menu, "正文字号"))
                 throw new Win32Exception();
-            fontSizeMenu = menu;
+            return menu;
         }
         catch { DestroyMenu(menu); throw; }
     }
@@ -45,9 +45,12 @@ internal sealed unsafe partial class NoteWindow
         bodyFont = size == NoteFontSizes.Default ? 0 : CreateNoteFont(size);
         SendMessageW(editor, 0x30, (nuint)(bodyFont != 0 ? bodyFont : font), 1);
         if (previous != 0) DeleteObject(previous);
-        CheckMenuRadioItem(fontSizeMenu, FirstFontSize, LastFontSize, (uint)(FirstFontSize + (size - NoteFontSizes.Minimum) * 16), 0);
+        CheckFontSize(fontSizeMenu, size);
         if (previewBody != 0) InvalidateRect(previewBody, 0, true);
     }
+
+    private static void CheckFontSize(nint menu, int size) =>
+        CheckMenuRadioItem(menu, FirstFontSize, LastFontSize, (uint)(FirstFontSize + (size - NoteFontSizes.Minimum) * 16), 0);
 
     [DllImport("user32")] private static extern bool CheckMenuRadioItem(nint menu, uint first, uint last, uint selected, uint flags);
 }
