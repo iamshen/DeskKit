@@ -73,7 +73,7 @@ WS_EX_TOOLWINDOW 会隐藏标题图标并缩小关闭按钮，即使大小图标
 
 - beta05 在审时 beta07 返回 403，前者转为 Exempted 后原包重推成功。FindPackagesById 会漏掉待审的 beta07，须按标签查询精确版本。运行 scripts/checks/wait-chocolatey.ps1 验证跳号、轮询与失败保护。Submitted 仅表示已提交。
 
-- v1.0.23 的 Chocolatey 作业 159085436284 返回 403。Git 默认版本倒序把 beta.8 放在同号正式版之前，误用已通过的 beta08 放行。改用 PowerShell [semver] 对原始标签倒序，再转 Chocolatey 包名。实查目标 404、1.0.22 为 Submitted，脚本进入 120 秒等待。旧标签重跑仍用旧脚本，应先独立确认上一正式版已通过且目标缺失，仅重跑原 Chocolatey 作业。
+- v1.0.23 的 Chocolatey 作业 159085436284 返回 403。Git 默认版本倒序把 beta.8 放在同号正式版之前，误用已通过的 beta08 放行。改用 PowerShell [semver] 对原始标签倒序，再转 Chocolatey 包名。实查目标 404、1.0.22 为 Submitted，脚本进入 120 秒等待。旧标签重跑仍用旧脚本。补发工作流 retry-chocolatey-1.0.23.yml 由 main 独立检查上一版和目标，验证原工件后只重跑对应作业。通过 Actions 摘要和原运行的 run_attempt 核对进度。
 
 ## 2026-12-22 网格选中名称
 

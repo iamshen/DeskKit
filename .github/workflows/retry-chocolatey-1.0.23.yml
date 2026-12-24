@@ -1,0 +1,74 @@
+name: Chocolatey 1.0.23 retry
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency: deskkit-retry-chocolatey-1.0.23
+
+jobs:
+  check:
+    if: github.repository == 'iamshen/DeskKit' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Check moderation and retry only the original Chocolatey job
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          . ./scripts/chocolatey-status.ps1
+          $api = "repos/$env:GITHUB_REPOSITORY/actions"
+          function Report([string]$Message) {
+              Write-Host $Message
+              Add-Content $env:GITHUB_STEP_SUMMARY $Message
+          }
+          function Stop-Schedule {
+              gh api -X PUT "$api/workflows/retry-chocolatey-1.0.23.yml/disable"
+          }
+
+          $target = Get-DeskKitPackageStatus '1.0.23'
+          if ($target -in 'Submitted','Approved','Exempted') {
+              Report "DeskKit 1.0.23 is $target. No further uploads."
+              Stop-Schedule
+              return
+          }
+          if ($target -ne 'Missing') { throw "Unexpected 1.0.23 status: $target" }
+
+          $run = gh api "$api/runs/51477928361" | ConvertFrom-Json
+          if ($run.head_sha -ne 'dc1af2060b83b5e358085455cd5aa0526290c218' -or
+              $run.head_branch -ne 'v1.0.23' -or $run.event -ne 'push') { throw 'Unexpected release run' }
+          if ($run.status -ne 'completed') { Report 'Release retry in progress.'; return }
+          if ($run.run_attempt -gt 1) {
+              Report "Retry finished with $($run.conclusion). No second retry. $($run.html_url)"
+              Stop-Schedule
+              if ($run.conclusion -ne 'success') { throw 'Check the Chocolatey job log' }
+              return
+          }
+          $previous = Get-DeskKitPackageStatus '1.0.22'
+          Report "DeskKit 1.0.22: $previous. DeskKit 1.0.23: $target."
+          if ($previous -eq 'Submitted') { return }
+          if ($previous -notin 'Approved','Exempted') { throw 'Previous release not approved' }
+
+          $job = gh api "$api/jobs/159085436284" | ConvertFrom-Json
+          $artifact = gh api "$api/artifacts/17723634491" | ConvertFrom-Json
+          if ($run.run_attempt -ne 1 -or $run.conclusion -ne 'failure' -or
+              $job.run_id -ne $run.id -or $job.conclusion -ne 'failure' -or
+              $job.name -ne 'channels (chocolatey, CHOCOLATEY_API_KEY)' -or
+              $artifact.workflow_run.id -ne $run.id -or $artifact.expired -or
+              $artifact.name -ne 'DeskKit-channels' -or
+              $artifact.digest -ne 'sha256:c3e0a268115e211b5239daf1d2794e2916f7f1d654de0db11954d92a09b49f88') {
+              throw 'Check the original release job and artifact'
+          }
+          gh api -X POST "$api/jobs/159085436284/rerun"
+          Report "Requested the original Chocolatey job. $($run.html_url)"
