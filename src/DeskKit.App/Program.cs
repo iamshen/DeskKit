@@ -275,7 +275,7 @@ internal static class Program
 
 internal sealed class MountedDesktop : IDisposable
 {
-#if DESKKIT_BETA
+#if DESKKIT_RELEASE
     private static bool IsPackageManaged(bool portable)
     {
         if (portable)
@@ -312,7 +312,7 @@ internal sealed class MountedDesktop : IDisposable
         try
         {
             tray = new TrayIcon(hwnd, restart, fences.NewFence, fences.MapFolder);
-#if DESKKIT_BETA
+#if DESKKIT_RELEASE
             if (!IsPackageManaged(paths.IsPortable))
                 tray.EnableUpdates(cacheDirectory);
 #endif

@@ -3,11 +3,8 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 & "$PSScriptRoot/release.ps1" -Tag $Tag -ValidateOnly
 $version = $Tag.Substring(1)
-$base, $beta = $version -split '-beta\.'
-$parts = [version]$base
-$display = "$($parts.Major).$($parts.Minor).$(100 * $parts.Build + [int]$beta)"
-# Chocolatey uses SemVer 1. Pad the suffix so beta10 sorts after beta09.
-$chocoVersion = "$base-beta$($beta.PadLeft(2, '0'))"
+$parts = [version]$version
+$display = "$($parts.Major).$($parts.Minor).$(100 * ($parts.Build + 1))"
 $homePage = 'https://github.com/iamshen/DeskKit'
 $url = "$homePage/releases/download/$Tag"
 $msi = 'DeskKit-win-x64.msi'
@@ -32,7 +29,7 @@ $product = Read-MsiProperty ProductCode
 $upgrade = Read-MsiProperty UpgradeCode
 
 $out = "$root/channels"
-$id = 'iamshen.DeskKit.Beta'
+$id = 'iamshen.DeskKit'
 New-Item -ItemType Directory -Force "$out/winget","$out/scoop","$out/chocolatey/tools" | Out-Null
 $header = "PackageIdentifier: $id`nPackageVersion: $version"
 $schema = 'ManifestVersion: 1.28.0'
@@ -95,7 +92,7 @@ $schema
 <package>
   <metadata>
     <id>deskkit</id>
-    <version>$chocoVersion</version>
+    <version>$version</version>
     <title>DeskKit</title>
     <authors>iamshen</authors>
     <projectUrl>$homePage</projectUrl>
@@ -105,7 +102,7 @@ $schema
     <releaseNotes>$homePage/releases/tag/$Tag</releaseNotes>
     <tags>desktop organizer notes calendar windows x64</tags>
     <summary>Desktop organizer for Windows x64</summary>
-    <description>DeskKit organizes desktop files into groups and includes sticky notes, tasks, a calendar and quick search. This beta installs for the current user. Exit DeskKit before upgrading.</description>
+    <description>DeskKit organizes desktop files into groups and includes sticky notes, tasks, a calendar and quick search. DeskKit installs for the current user. Exit DeskKit before upgrading.</description>
   </metadata>
   <files><file src="tools\*.ps1" target="tools" /></files>
 </package>

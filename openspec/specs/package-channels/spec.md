@@ -2,15 +2,15 @@
 
 ## Purpose
 
-让 Windows 用户通过 WinGet、Scoop 和 Chocolatey 获取同一公测版本，并由安装渠道负责后续升级。
+让 Windows 用户通过 WinGet、Scoop 和 Chocolatey 获取同一正式版本，并由安装渠道负责后续升级。
 
 ## Requirements
 
-### Requirement: 公测包管理器分发
-DeskKit SHALL 从同一次公测的 MSI、ZIP 和 SHA256SUMS 生成 WinGet、Scoop、Chocolatey 包，只有官方仓库标签预发布成功后才能向对应源提交。
+### Requirement: 正式包管理器分发
+DeskKit SHALL 从同一次正式的 MSI、ZIP 和 SHA256SUMS 生成 WinGet、Scoop、Chocolatey 包，只有官方仓库标签发布成功后才能向对应源提交。
 
 #### Scenario: 生成及发布
-- **WHEN** 发布一个公测标签
+- **WHEN** 发布一个正式标签
 - **THEN** 三个渠道使用该标签的固定地址和实测哈希，缺少密钥时明确提示并保留产物，普通构建和手动演练不提交
 
 #### Scenario: 管理升级
@@ -21,7 +21,7 @@ DeskKit SHALL 从同一次公测的 MSI、ZIP 和 SHA256SUMS 生成 WinGet、Sco
 新发布清单 SHALL 在 WinGet、Scoop 标识 MIT，并在 WinGet、Chocolatey 引用该版本的 LICENSE。
 
 #### Scenario: 打包渠道
-- **WHEN** 生成采用 MIT 的公测包清单
+- **WHEN** 生成采用 MIT 的正式包清单
 - **THEN** 三个渠道均反映该许可，许可证链接与下载标签一致。
 
 ### Requirement: 渠道清单校验环境
@@ -32,7 +32,7 @@ DeskKit SHALL 从同一次公测的 MSI、ZIP 和 SHA256SUMS 生成 WinGet、Sco
 - **THEN** 更新校验工具并执行完整的清单校验，失败时不发布
 
 ### Requirement: Chocolatey 审核等待
-Chocolatey 发布作业 SHALL 串行检查最近已提交的公测包，等待其离开审核队列后才上传，其他渠道独立执行。
+Chocolatey 发布作业 SHALL 串行检查最近已提交的包（含历史正式包），等待其离开审核队列后才上传，其他渠道独立执行。
 
 #### Scenario: 上一包仍在审核
 - **WHEN** 最近已提交版本处于 Submitted，即使中间存在未上传的标签

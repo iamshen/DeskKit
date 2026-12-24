@@ -27,7 +27,7 @@ internal sealed unsafe partial class TrayIcon
             {
                 CreateNoWindow = true,
                 WorkingDirectory = updateCache,
-                ArgumentList = { "--check-beta", Environment.ProcessId.ToString(), window.ToString(), manual ? "manual" : "auto" }
+                ArgumentList = { "--check-update", Environment.ProcessId.ToString(), window.ToString(), manual ? "manual" : "auto" }
             });
         }
         catch (Exception)

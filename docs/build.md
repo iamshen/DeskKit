@@ -23,24 +23,24 @@ Windows 11 桌面空白处的一级菜单需要随 MSI 提供已签名且受目�
 
 应用图标保存在 `src/DeskKit.App/Assets`。修改矢量绘制脚本后运行 `pwsh -NoProfile -File scripts/draw-app-icon.ps1` 重建 ICO 和标识包 PNG。执行 `python scripts/checks/app-icon.py <发布目录>/DeskKit.exe` 核对成品资源。
 
-## GitHub 公测发布
+## GitHub 正式发布
 
-分支推送和 PR 执行 Release 构建、Chocolatey 审核等待逻辑核对与 AOT 检查。在 Actions 手动运行 DeskKit 可下载试打包产物，不会创建 Release。发版前把 README 中的公测版本及两个直链一起改为目标标签并提交。确认 main 已推送后，在对应提交上创建并推送标签，例如：
+分支推送和 PR 执行 Release 构建、Chocolatey 审核等待逻辑核对与 AOT 检查。在 Actions 手动运行 DeskKit 可下载试打包产物，不会创建 Release。发版前把 README 中的正式版本及两个直链一起改为目标标签并提交。确认 main 已推送后，在对应提交上创建并推送标签，例如：
 
 ~~~powershell
-git tag -a v1.0.22-beta.1 -m "DeskKit 1.0.22 公测 1"
-git push origin refs/tags/v1.0.22-beta.1
+git tag -a v1.0.22 -m "DeskKit 1.0.22 正式版"
+git push origin refs/tags/v1.0.22
 ~~~
 
-仅接受 vX.Y.Z-beta.N，X、Y 为 0–255，Z 为 0–654，N 为 1–99，各段无多余前导零。标签不可复用，修订时递增 N。Actions 用自带 GITHUB_TOKEN 创建预发布版，上传 MSI、便携 ZIP 和 SHA256SUMS.txt。建议限制公测标签的创建与修改权限。公测不使用 latest 下载链接。
+仅接受 `vX.Y.Z`，X、Y 为 0–255，Z 为 0–654，各段无多余前导零。禁止复用或移动标签。Actions 使用 GITHUB_TOKEN 创建正式版，设为 Latest，并上传 MSI、便携 ZIP 和 SHA256SUMS.txt。README 使用固定标签直链。
 
-本地复验用 PowerShell 7.4 以上执行 `./scripts/release.ps1 -Tag v1.0.22-beta.1`，需要 Python 3、WiX 4.0.6 及上述工具链。EXE 产品版本保留公测后缀，文件和 MSI 版本用 X.Y.(100×Z+N)，例如 1.0.2201，确保连续公测可升级。将来开放正式通道前需沿用单调递增的数字映射。
+本地使用 PowerShell 7.4 以上执行 `./scripts/release.ps1 -Tag v1.0.22`，需要 Python 3、WiX 4.0.6 及上述工具链。产品版本为 X.Y.Z，MSI 版本为 X.Y.(100×(Z+1))，文件版本再追加 .0。1.0.22 对应 1.0.2300，高于历史正式的 1.0.2201–1.0.2299，下一正式版 1.0.23 对应 1.0.2400。
 
-## 公测包管理器
+## 正式包管理器
 
-仅从包含渠道支持的新公测标签开始分发。旧版 MSI 不识别安装来源。手动运行 DeskKit 工作流可用测试版本演练生成和检查，下载 Actions 的 DeskKit-channels 工件查看清单及 nupkg。演练不向任何源发布。
+仅从包含渠道支持的新正式标签开始分发。旧版 MSI 不识别安装来源。手动运行 DeskKit 工作流可用测试版本演练生成和检查，下载 Actions 的 DeskKit-channels 工件查看清单及 nupkg。演练不向任何源发布。
 
-自动提交前，在 iamshen/DeskKit 的 Settings → Secrets and variables → Actions 配置仓库密钥。限制公测标签创建权限，仅允许受信任的发布提交使用这些密钥。
+自动提交前，在 iamshen/DeskKit 的 Settings → Secrets and variables → Actions 配置仓库密钥。限制正式标签创建权限，仅允许受信任的发布提交使用这些密钥。
 
 | 渠道 | 密钥 | 一次性准备 |
 | --- | --- | --- |
@@ -48,30 +48,30 @@ git push origin refs/tags/v1.0.22-beta.1
 | Scoop | SCOOP_BUCKET_TOKEN | 向 [iamshen/scoop-bucket](https://github.com/iamshen/scoop-bucket) 授予仅该仓库 Contents 读写权限，允许向 main 提交。 |
 | Chocolatey | CHOCOLATEY_API_KEY | 使用 Chocolatey Community 维护者账户的推包密钥，确认 deskkit 包名可用或已有维护权限。 |
 
-DeskKit 自有代码采用 [MIT](../LICENSE) 许可。新标签须包含 LICENSE，渠道清单使用同一许可。签名前参阅 [SignPath 申请与接入准备](signpath.md)。发布流程复用已校验的公测产物。GitHub 预发布成功后三个作业独立执行，缺密钥的渠道会在摘要中标为跳过。WinGet 提交 PR，Scoop 更新 bucket/deskkit.json，Chocolatey 上传预发布包。提交成功仍需检查各源收录状态。失败时核对已有 PR 和版本后仅重跑失败作业，避免重复提交。跳过的渠道可用本次原始工件手动补交，不重建同一标签的 MSI。
+DeskKit 自有代码采用 [MIT](../LICENSE) 许可。新标签须包含 LICENSE，渠道清单使用同一许可。签名前参阅 [SignPath 申请与接入准备](signpath.md)。发布流程复用已校验的正式产物。GitHub 发布成功后三个作业独立执行，缺密钥的渠道会在摘要中标为跳过。WinGet 提交 PR，Scoop 更新 bucket/deskkit.json，Chocolatey 上传发布包。提交成功仍需检查各源收录状态。失败时核对已有 PR 和版本后仅重跑失败作业，避免重复提交。跳过的渠道可用本次原始工件手动补交，不重建同一标签的 MSI。
 
 Chocolatey 作业按仓库排队。社区列表可能隐藏待审包，因此按标签从新到旧逐个查询精确包版本，跳过未上传的版本。已有目标包不重复推送。最近一次提交仍为 Submitted 时每 2 分钟复查一次，转为 Approved 或 Exempted 后继续。检查步骤上限 120 分钟，每次请求失败后间隔 30 秒重试，最多尝试 3 次。超时或状态异常时停止上传，核实社区状态后仅重跑 Chocolatey 作业。WinGet 和 Scoop 独立执行。
 
 在 Windows PowerShell 7.4+、Chocolatey CLI 和支持 1.28 清单的 WinGet 环境下，完成上节同标签构建后可本地复验。示例标签仅用于演练。
 
 ```powershell
-./scripts/package-channels.ps1 -Tag v1.0.22-beta.3
-./scripts/checks/package-channels.ps1 -Tag v1.0.22-beta.3
+./scripts/package-channels.ps1 -Tag v1.0.22
+./scripts/checks/package-channels.ps1 -Tag v1.0.22
 ```
 
-收录后在独立环境分别验证，升级或卸载前先退出 DeskKit。同一用户选择一种安装方式。WinGet 和 Chocolatey 共用当前用户 MSI，使用同一 Windows 账户运行。Scoop 保留 data 和 cache。以上渠道由包管理器升级，直接下载安装保留托盘更新入口。Chocolatey 的 beta.3 写作 beta03，以保证 beta09 到 beta10 的顺序。
+收录后在独立环境分别验证，升级或卸载前先退出 DeskKit。同一用户选择一种安装方式。WinGet 和 Chocolatey 共用当前用户 MSI，使用同一 Windows 账户运行。Scoop 保留 data 和 cache。以上渠道由包管理器升级，直接下载安装保留托盘更新入口。
 
 ```powershell
-winget install --id iamshen.DeskKit.Beta -e
-winget upgrade --id iamshen.DeskKit.Beta -e
-winget uninstall --id iamshen.DeskKit.Beta -e
+winget install --id iamshen.DeskKit -e
+winget upgrade --id iamshen.DeskKit -e
+winget uninstall --id iamshen.DeskKit -e
 
 scoop bucket add iamshen https://github.com/iamshen/scoop-bucket
 scoop install iamshen/deskkit
 scoop update deskkit
 scoop uninstall deskkit
 
-choco install deskkit --pre
-choco upgrade deskkit --pre
+choco install deskkit
+choco upgrade deskkit
 choco uninstall deskkit
 ```

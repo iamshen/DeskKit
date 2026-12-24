@@ -2,7 +2,7 @@ name: DeskKit
 on:
   push:
     branches: ['**']
-    tags: ['v*.*.*-beta.*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   pull_request:
   workflow_dispatch:
 
@@ -38,7 +38,7 @@ jobs:
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v0.0.0-beta.1' }
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v0.0.0' }
           ./scripts/release.ps1 -Tag $tag -ValidateOnly
           dotnet tool install wix --tool-path "$env:RUNNER_TEMP/wix" --version 4.0.6
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -80,8 +80,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false --generate-notes \
-            --notes "[MIT](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/LICENSE) · [Code signing policy](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/code-signing.md)" \
+          notes="[MIT](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/LICENSE) · [代码签名政策](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/code-signing.md)"
+          if [[ "$GITHUB_REF_NAME" == v1.0.22 ]]; then
+            notes="DeskKit 首个正式版，适用于 Windows x64。
+
+          - 格内选中文件或文件夹后，按 F2 可原地重命名。
+          - 统一格子、托盘和组件菜单，改善设置中心和菜单的中文显示。
+          - 点击桌面空白处可清除选中状态。
+
+          **从公测版升级**：旧版托盘不会提示正式版。直接安装的用户请下载 MSI 覆盖升级。便携版请退出后解压 ZIP，保留 data 和 cache。包管理器用户请从原渠道更新。
+
+          安装包和便携包尚未签名。可使用 SHA256SUMS.txt 核对下载完整性。
+
+          $notes"
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --generate-notes --notes "$notes" \
             --title "DeskKit $GITHUB_REF_NAME" DeskKit-win-x64.msi DeskKit-win-x64-portable.zip SHA256SUMS.txt
 
   channels:
@@ -168,7 +181,7 @@ jobs:
         run: |
           $publish = ./scripts/wait-chocolatey.ps1 -Tag $env:GITHUB_REF_NAME
           "publish=$publish" >> $env:GITHUB_OUTPUT
-      - name: Publish Chocolatey prerelease
+      - name: Publish Chocolatey release
         if: steps.moderation.outputs.publish == 'True'
         env:
           KEY: ${{ secrets.CHOCOLATEY_API_KEY }}

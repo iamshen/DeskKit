@@ -28,8 +28,7 @@ if ($scoop.license -cne 'MIT' -or $scoop.version -cne $version -or $arch.url -cn
     $scoop.shortcuts[0][0] -ne 'DeskKit.exe' -or !$scoop.post_install.Contains('scoop.flag')) {
     throw 'Scoop metadata mismatch'
 }
-$base, $beta = $version -split '-beta\.'
-$package = "$out/deskkit.$base-beta$($beta.PadLeft(2,'0')).nupkg"
+$package = "$out/deskkit.$version.nupkg"
 $archive = [IO.Compression.ZipFile]::OpenRead($package)
 try {
     $reader = [IO.StreamReader]::new($archive.GetEntry('deskkit.nuspec').Open())

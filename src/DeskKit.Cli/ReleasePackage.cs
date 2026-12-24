@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace DeskKit.Cli;
 
-internal sealed record BetaPackage(string Tag, Version Version, string Url, long Size, string Digest)
+internal sealed record ReleasePackage(string Tag, Version Version, string Url, long Size, string Digest)
 {
     internal const int Limit = 64 * 1024 * 1024;
     internal const string Feed = "https://api.github.com/repos/iamshen/DeskKit/releases?per_page=100";
@@ -12,22 +12,19 @@ internal sealed record BetaPackage(string Tag, Version Version, string Url, long
 
     internal static Version? Parse(string? tag)
     {
-        if (tag is not { Length: >= 13 and <= 20 } || tag[0] != 'v') return null;
-        var parts = tag[1..].Split("-beta.");
-        if (parts.Length != 2 || !System.Version.TryParse(parts[0], out var v) ||
-            v.Major > 255 || v.Minor > 255 || v.Build is < 0 or > 654 || v.Revision != -1 ||
-            !int.TryParse(parts[1], out int beta) || beta is < 1 or > 99 ||
-            tag != $"v{v}-beta.{beta}") return null;
-        return new Version(v.Major, v.Minor, v.Build * 100 + beta);
+        if (tag is not { Length: >= 6 and <= 12 } || tag[0] != 'v' ||
+            !System.Version.TryParse(tag.AsSpan(1), out var v) || v.Major > 255 || v.Minor > 255 ||
+            v.Build is < 0 or > 654 || v.Revision != -1 || tag != $"v{v}") return null;
+        return v;
     }
 
-    internal static BetaPackage? Find(JsonElement releases, Version current, bool portable)
+    internal static ReleasePackage? Find(JsonElement releases, Version current, bool portable)
     {
         string name = portable ? "DeskKit-win-x64-portable.zip" : "DeskKit-win-x64.msi";
-        BetaPackage? best = null;
+        ReleasePackage? best = null;
         foreach (var release in releases.EnumerateArray())
         {
-            if (release.GetProperty("draft").GetBoolean() || !release.GetProperty("prerelease").GetBoolean()) continue;
+            if (release.GetProperty("draft").GetBoolean() || release.GetProperty("prerelease").GetBoolean()) continue;
             var tag = release.GetProperty("tag_name").GetString();
             if (Parse(tag) is not { } version || version <= (best?.Version ?? current)) continue;
             string url = $"https://github.com/iamshen/DeskKit/releases/download/{tag}/{name}";
@@ -40,7 +37,7 @@ internal sealed record BetaPackage(string Tag, Version Version, string Url, long
                 if (length is <= 0 or > Limit || digest is not { Length: 71 } ||
                     !digest.StartsWith("sha256:", StringComparison.Ordinal))
                     throw new InvalidDataException();
-                best = new BetaPackage(tag!, version, url, length, digest[7..]);
+                best = new ReleasePackage(tag!, version, url, length, digest[7..]);
             }
         }
         return best;

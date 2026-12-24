@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace DeskKit.Cli;
 
-internal static class BetaUpdater
+internal static class ReleaseUpdater
 {
     [DllImport("user32")]
     private static extern uint GetWindowThreadProcessId(nint window, out int pid);
@@ -35,18 +35,18 @@ internal static class BetaUpdater
                 throw new InvalidOperationException();
 
             string current = Product(app);
-            Version version = BetaPackage.Parse(current) ?? throw new InvalidDataException();
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = BetaPackage.Limit };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DeskKit-BetaUpdater");
-            using var releases = JsonDocument.Parse(await client.GetByteArrayAsync(BetaPackage.Feed));
-            var update = BetaPackage.Find(releases.RootElement, version, portable);
+            Version version = ReleasePackage.Parse(current) ?? throw new InvalidDataException();
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = ReleasePackage.Limit };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DeskKit-ReleaseUpdater");
+            using var releases = JsonDocument.Parse(await client.GetByteArrayAsync(ReleasePackage.Feed));
+            var update = ReleasePackage.Find(releases.RootElement, version, portable);
             if (host.HasExited || !OwnsTray()) return 0;
             if (update == null)
             {
-                if (manual) WindowIcon.Prompt(0, "DeskKit 更新", "已是最新公测版", $"当前版本：{current}", information: true);
+                if (manual) WindowIcon.Prompt(0, "DeskKit 更新", "已是最新正式版", $"当前版本：{current}", information: true);
                 return 0;
             }
-            if (!WindowIcon.Prompt(0, "DeskKit 更新", "发现新公测版",
+            if (!WindowIcon.Prompt(0, "DeskKit 更新", "发现新正式版",
                 $"当前版本：{current}\n目标版本：{update.Tag}\n\n下载并校验通过后，DeskKit 将自动重启。", "下载并升级", information: true)) return 0;
 
             interactive = true;
@@ -59,7 +59,7 @@ internal static class BetaUpdater
             string msi = Path.Combine(stage, "DeskKit.msi");
             if (portable)
             {
-                BetaPackage.Extract(bytes, stage);
+                ReleasePackage.Extract(bytes, stage);
                 if (Product(Path.Combine(stage, "DeskKit.exe")) != update.Tag) throw new InvalidDataException();
             }
             else File.WriteAllBytes(msi, bytes);
@@ -70,14 +70,14 @@ internal static class BetaUpdater
             // WM_COMMAND, tray ExitCommand. Never terminate the host or the guard.
             if (!PostMessageW(tray, 0x111, 2, 0) || !host.WaitForExit(30000)) throw new IOException();
             heading = "升级失败";
-            error = "请从 GitHub 公测发布页重新下载。";
+            error = "请从 GitHub 发布页重新下载。";
             try
             {
                 WaitForGuard(root);
                 if (portable)
                 {
                     preserve = true;
-                    BetaPackage.ReplacePortable(root, stage);
+                    ReleasePackage.ReplacePortable(root, stage);
                     preserve = false;
                 }
                 else

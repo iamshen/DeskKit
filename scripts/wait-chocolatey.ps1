@@ -26,6 +26,7 @@ function Get-DeskKitPackageStatus([string]$Version) {
 }
 
 function ConvertTo-DeskKitPackageVersion([string]$ReleaseTag) {
+    if ($ReleaseTag -match '^v(\d+\.\d+\.\d+)$') { return $Matches[1] }
     if ($ReleaseTag -notmatch '^v(\d+\.\d+\.\d+)-beta\.([1-9]\d?)$') { throw "Invalid tag: $ReleaseTag" }
     return "$($Matches[1])-beta$($Matches[2].PadLeft(2, '0'))"
 }
@@ -39,9 +40,9 @@ if ($current -in 'Submitted', 'Approved', 'Exempted') {
 }
 if ($current -ne 'Missing') { throw "Check existing DeskKit $target status: $current" }
 
-$tags = git tag --list 'v*-beta.*' --sort=-version:refname
+$tags = git tag --list 'v*.*.*' --sort=-version:refname
 foreach ($candidate in $tags) {
-    if ($candidate -eq $Tag -or $candidate -notmatch '^v\d+\.\d+\.\d+-beta\.[1-9]\d?$') { continue }
+    if ($candidate -eq $Tag -or $candidate -notmatch '^v\d+\.\d+\.\d+(-beta\.[1-9]\d?)?$') { continue }
     $version = ConvertTo-DeskKitPackageVersion $candidate
     $status = Get-DeskKitPackageStatus $version
     if ($status -eq 'Missing') { continue }

@@ -1,15 +1,15 @@
 param([Parameter(Mandatory)][string]$Tag, [string]$Wix = 'wix', [switch]$ValidateOnly,
       [string]$SigningDirectory, [string]$Publisher, [string]$SdkBin)
 $ErrorActionPreference = 'Stop'
-if ($Tag -cnotmatch '\Av(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})-beta\.([1-9][0-9]?)\z' -or
+if ($Tag -cnotmatch '\Av(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\z' -or
     [int]$Matches[1] -gt 255 -or [int]$Matches[2] -gt 255 -or [int]$Matches[3] -gt 654) {
-    throw "Invalid beta release tag: $Tag"
+    throw "Invalid stable release tag: $Tag"
 }
 if (($Publisher -or $SdkBin) -and !$SigningDirectory) { throw 'Signing preparation requires a new SigningDirectory' }
 if ($ValidateOnly) { return }
-$env:DeskKitBeta = 'true'
+$env:DeskKitRelease = 'true'
 $env:Version = $Tag.Substring(1)
-$build = 100 * [int]$Matches[3] + [int]$Matches[4]
+$build = 100 * (1 + [int]$Matches[3])
 $msiVersion = "$($Matches[1]).$($Matches[2]).$build"
 $env:FileVersion = "$msiVersion.0"
 $PSNativeCommandUseErrorActionPreference = $true
