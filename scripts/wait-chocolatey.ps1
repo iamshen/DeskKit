@@ -40,9 +40,13 @@ if ($current -in 'Submitted', 'Approved', 'Exempted') {
 }
 if ($current -ne 'Missing') { throw "Check existing DeskKit $target status: $current" }
 
-$tags = git tag --list 'v*.*.*' --sort=-version:refname
-foreach ($candidate in $tags) {
-    if ($candidate -eq $Tag -or $candidate -notmatch '^v\d+\.\d+\.\d+(-beta\.[1-9]\d?)?$') { continue }
+# Git's version:refname can put beta tags ahead of the corresponding final release.
+# Sort the original SemVer tags before converting beta.8 to Chocolatey's beta08.
+$tags = git tag --list 'v*.*.*'
+$candidates = $tags |
+    Where-Object { $_ -ne $Tag -and $_ -cmatch '^v\d+\.\d+\.\d+(-beta\.[1-9]\d?)?$' } |
+    Sort-Object { [semver]$_.Substring(1) } -Descending
+foreach ($candidate in $candidates) {
     $version = ConvertTo-DeskKitPackageVersion $candidate
     $status = Get-DeskKitPackageStatus $version
     if ($status -eq 'Missing') { continue }
