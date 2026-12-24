@@ -9,7 +9,7 @@ using Windows.Win32.Graphics.Gdi;
 
 namespace DeskKit.Host.Rendering;
 
-public enum CalendarElementKind { Text, Button, Day, Clock, ListRow }
+public enum CalendarElementKind { Text, Button, Day, Clock, ListRow, Gift }
 
 public readonly record struct CalendarElement(Rectangle Bounds, string Text, CalendarElementKind Kind = CalendarElementKind.Text,
     string Subtitle = "", string Holiday = "", bool Selected = false, bool Today = false, bool Dimmed = false, bool Focused = false);
@@ -139,6 +139,11 @@ internal sealed unsafe partial class FenceDrawing
                     if (element.Holiday.Length != 0)
                         Text(element.Holiday, gridText, x + ew - 13, dateTop, 13, 20,
                             FenceTokens.Color(element.Holiday == "休" ? 0x10B981u : 0xEF4444u, 1), true);
+                }
+                else if (element.Kind == CalendarElementKind.Gift)
+                {
+                    SetColor(foreground);
+                    CalendarGiftIcon(x + ew / 2, y + eh / 2);
                 }
                 else
                 {

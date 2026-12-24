@@ -7,7 +7,7 @@ namespace DeskKit.App;
 
 internal sealed unsafe partial class CalendarPanel
 {
-    private const int CalendarCloseId = 17, CalendarMenuId = 18, ClockId = 19;
+    private const int CalendarCloseId = 17, CalendarMenuId = 18, ClockId = 19, DailyEggId = 27;
     private const uint SurfaceMessage = 0x805A;
     private const nuint ClockTimer = 0xD403;
     private CalendarDesktopRenderer? surface;
@@ -82,7 +82,8 @@ internal sealed unsafe partial class CalendarPanel
             if (!SetWindowPos(GetDlgItem(window, id), 0, DesktopDip(x), DesktopDip(y), DesktopDip(width), DesktopDip(height), 0x14))
                 throw new Win32Exception();
         }
-        Move(ClockId, 14, 4, 210, 64);
+        Move(ClockId, 14, 4, 206, 64);
+        Move(DailyEggId, 222, 8, 26, 28);
         Move(CalendarMenuId, 250, 8, 26, 28);
         Move(CalendarCloseId, 278, 8, 24, 28);
         Move(4, 14, 72, 83, 28);
@@ -177,6 +178,7 @@ internal sealed unsafe partial class CalendarPanel
                 elements.Add(new(Bounds(id), label ?? ReadInput(window, id), kind, Focused: focus == control));
         }
         Add(ClockId, CalendarElementKind.Clock);
+        Add(DailyEggId, CalendarElementKind.Gift, "");
         Add(CalendarMenuId, CalendarElementKind.Button, "≡");
         Add(CalendarCloseId, CalendarElementKind.Button, "×");
         Add(4, CalendarElementKind.Text);

@@ -14,6 +14,16 @@ public static class MonthCalendar
         return first.AddDays(-((int)first.DayOfWeek + 6) % 7);
     }
 
+    public static (int Month, int Day) LunarFestivalDate(DateTime date)
+    {
+        if (date < Lunar.MinSupportedDateTime || date > Lunar.MaxSupportedDateTime)
+            return default;
+        int leap = Lunar.GetLeapMonth(Lunar.GetYear(date));
+        int month = Lunar.GetMonth(date);
+        if (month == leap) return default;
+        return (leap > 0 && month > leap ? month - 1 : month, Lunar.GetDayOfMonth(date));
+    }
+
     public static string LunarLabel(DateTime date)
     {
         if (date < Lunar.MinSupportedDateTime || date > Lunar.MaxSupportedDateTime)

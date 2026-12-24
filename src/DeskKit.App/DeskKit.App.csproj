@@ -13,6 +13,7 @@
     <IlcOrderFile>$(MSBuildProjectDirectory)/NativeLayout/win-x64.order</IlcOrderFile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="DailyFacts.txt" LogicalName="DailyFacts.txt" />
     <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
     <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="1572864" />
     <ProjectReference Include="../DeskKit.Core/DeskKit.Core.csproj" />

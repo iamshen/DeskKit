@@ -6,7 +6,7 @@ internal sealed unsafe partial class CalendarPanel
     {
         const uint visibleChild = 0x50000000, tabStop = 0x10000;
         using var template = new NativeDialogTemplate(editor ? "新建日程" : "桌面月历", 252,
-            (short)(editor ? 175 : CalendarCollapsedHeight), (ushort)(editor ? 17 : desktop ? 68 : 65), desktopWidget: desktop && !editor);
+            (short)(editor ? 175 : CalendarCollapsedHeight), (ushort)(editor ? 17 : desktop ? 69 : 66), desktopWidget: desktop && !editor);
         if (editor)
         {
             string[] labels = ["标题", "开始（年-月-日 时:分）", "结束（年-月-日 时:分）", "提前分钟", "提醒方式", "重复", "分类"];
@@ -24,11 +24,12 @@ internal sealed unsafe partial class CalendarPanel
             return template.Bytes();
         }
         template.Item(5, 5, 35, 15, 1, 0x80, "上个月", visibleChild | tabStop);
-        template.Item(41, 7, 75, 14, 4, 0x82, "", visibleChild | 1);
-        template.Item(117, 5, 35, 15, 2, 0x80, "下个月", visibleChild | tabStop);
-        template.Item(153, 5, 32, 15, 3, 0x80, "今天", visibleChild | tabStop);
-        template.Item(188, 7, 24, 14, 16, 0x82, "视图", visibleChild);
-        template.Item(212, 5, 34, 60, ViewId, 0x85, "", visibleChild | tabStop | 3);
+        template.Item(41, 7, 57, 14, 4, 0x82, "", visibleChild | 1);
+        template.Item(99, 5, 35, 15, 2, 0x80, "下个月", visibleChild | tabStop);
+        template.Item(135, 5, 32, 15, 3, 0x80, "今天", visibleChild | tabStop);
+        template.Item(170, 7, 24, 14, 16, 0x82, "视图", visibleChild);
+        template.Item(194, 5, 34, 60, ViewId, 0x85, "", visibleChild | tabStop | 3);
+        template.Item(230, 5, 16, 15, DailyEggId, 0x80, "今日彩蛋", visibleChild | tabStop | 0xB);
         for (int i = 0; i < 7; i++)
             template.Item((short)(4 + i * 35), 23, 35, 12, (ushort)(20 + i), 0x82, "一二三四五六日"[i].ToString(), visibleChild | 1);
         for (int i = 0; i < 42; i++)

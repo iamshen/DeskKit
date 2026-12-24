@@ -54,9 +54,10 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 for (int i = 100; i < 142; i++)
                     if (!SetWindowSubclass(GetDlgItem(window, i), &DateKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
-                foreach (int id in new[] { 1, 2, 3, ViewId, 6, 7, UpcomingToggleId, UpcomingListId, MilestoneButtonId, OrganizeId, NewNoteId, SearchId })
+                foreach (int id in new[] { 1, 2, 3, ViewId, DailyEggId, 6, 7, UpcomingToggleId, UpcomingListId, MilestoneButtonId, OrganizeId, NewNoteId, SearchId })
                     if (!SetWindowSubclass(GetDlgItem(window, id), &FooterKeyProc, 1, GCHandle.ToIntPtr(self)))
                         throw new Win32Exception();
+                ActionHint.Attach(GetDlgItem(window, DailyEggId));
                 display = CalendarDisplay.Read(directory);
                 milestone = CalendarMilestone.Read(directory);
                 InitializeViews();
@@ -113,6 +114,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
 
     public void Dispose()
     {
+        if (window != 0) DailyEggCard.Close();
         surfaceReady = surfacePending = false;
         placement?.Dispose();
         placement = null;
@@ -246,7 +248,8 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
         {
             if (key == 9)
             {
-                SetFocus(GetDlgItem(panel.window, GetKeyState(0x10) < 0 ? ViewId : 7));
+                int previous = panel.modern ? ViewId : DailyEggId;
+                SetFocus(GetDlgItem(panel.window, GetKeyState(0x10) < 0 ? previous : 7));
                 return 0;
             }
             DateTime date = panel.selected;
@@ -321,6 +324,7 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                     else if (id == OrganizeId) panel.OrganizeDesktop?.Invoke(hwnd);
                     else if (id == NewNoteId) panel.NewNote?.Invoke(hwnd);
                     else if (id == SearchId) panel.Search?.Invoke(hwnd);
+                    else if (id == DailyEggId) DailyEgg.Open(hwnd);
                     else if (id == CalendarCloseId) panel.Dispose();
                     else if (id == CalendarMenuId) panel.placement?.ShowMenu(GetDlgItem(hwnd, CalendarMenuId));
                     else if (id is >= 100 and < 142) panel.SelectDate(panel.firstCell.AddDays(id - 100));
@@ -348,6 +352,14 @@ internal sealed unsafe partial class CalendarPanel(string directory, bool deskto
                 case 0x2B:
                     if (panel.modern) return 1;
                     var item = (DrawItem*)lParam;
+                    if (item->Id == DailyEggId)
+                    {
+                        panel.drawingIdle.Mark(hwnd);
+                        (panel.renderer ??= new()).DrawGift(item->Dc, item->Bounds.Right, item->Bounds.Bottom,
+                            GetDpiForWindow(hwnd), (item->State & 1) != 0);
+                        if ((item->State & 0x10) != 0) DrawFocusRect(item->Dc, in item->Bounds);
+                        return 1;
+                    }
                     if (item->Id < 100 || item->Id >= 100 + panel.VisibleDays) return 0;
                     var date = panel.firstCell.AddDays(item->Id - 100);
                     panel.drawingIdle.Mark(hwnd);

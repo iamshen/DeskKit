@@ -83,14 +83,20 @@ internal sealed unsafe partial class CalendarPanel
             return 0;
         if (message == 0x102 && key == 9)
             return 0;
+        if (message == 0x100 && key == 13 && GetDlgCtrlID(hwnd) == DailyEggId)
+        {
+            if ((lParam & (1 << 30)) == 0) SendMessageW(hwnd, 0xF5, 0, 0); // BM_CLICK
+            return 0;
+        }
         if (message == 0x100 && key == 9 && GCHandle.FromIntPtr((nint)reference).Target is CalendarPanel panel)
         {
-            Span<int> order = stackalloc int[15];
+            Span<int> order = stackalloc int[16];
             int count = 0;
             order[count++] = 1;
             order[count++] = 2;
             order[count++] = 3;
             order[count++] = ViewId;
+            if (!panel.modern) order[count++] = DailyEggId;
             if (panel.VisibleDays > 0) order[count++] = panel.DateFocusId;
             order[count++] = 7;
             if (!panel.modern || panel.dailyHeight > 0) order[count++] = DayListId;
@@ -102,6 +108,7 @@ internal sealed unsafe partial class CalendarPanel
             if (panel.upcomingExpanded) order[count++] = UpcomingListId;
             if (panel.modern)
             {
+                order[count++] = DailyEggId;
                 order[count++] = CalendarMenuId;
                 order[count++] = CalendarCloseId;
             }
